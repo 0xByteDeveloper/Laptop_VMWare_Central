@@ -22,7 +22,21 @@ kendi derlemesi olan `Test_64.exe` (MiniPac — konsol tabanlı labirent oyunu).
 | Yürütme | Konukta usermode fonksiyon çağrısı (thread açmadan) | **Trap-frame hijack**: KTRAP_FRAME fiziksel taraması + code-cave shellcode + RIP/RSP slot yaması | `vmxgate/src/cli/calluser.cpp` |
 | Yürütme | Konukta program başlatma | explorer.exe içinde `WinExec` çağrısı (yukarıdaki yöntemle) | `evidence/moveplayer_kanit_zinciri*.txt` |
 | Yürütme | Oyun fonksiyonunu çağırma: `MovePlayer(yön)` | Test_64.exe export tablosundan çözümleme + yukarıdaki yöntem + UYANDIRMA disiplini | `evidence/move_v2_log.txt`, rapor §9 |
+| Veri | Konuk THREAD listesi (TID/durum/TEB/başlangıç) | ETHREAD fiziksel taraması + alan oylaması (Cid/Teb/State kendini kanıtlayan çapalarla) | `vmxgate/src/core/vg_threads.cpp` |
+| Veri | Handle tabloları (nesne VA + erişim + tip) | Kalibre edilmiş çözücü: kodlamayı canlı EPROCESS çapasından ÖĞRENİR | `vmxgate/src/core/vg_handles.cpp` |
+| Veri | Serbest bellek haritası | Sayfa tablosundan VA-uzay bölge haritası (commit/standby/free) | `vmxgate/src/core/vg_regions.cpp` |
+| Kernel | KPCR / KERNEL CR3 / ntoskrnl / SSDT / SSN keşfi | PDB'siz: self-ref PML4, fiziksel PE taraması, export + SSN çapraz doğrulaması | `evidence/kernel_kesif_zinciri_29112026.txt` |
+| Kernel | NtOpenProcess yakala & engelle (CE-GUARD) | SSDT kanca + gs:188 çağıran-filtreli stub + host MessageBox telemetrisi | `vmxgate/docs/CE_GUARD.md` |
 | Operasyon | Host'u uzaktan sürme (pencere/klavye/VM güç) | MQTT köprüsü (zbx4) + vmrun + SendInput + VLM ekran analizi | `zbx4_work/zbx4_kit/` |
+
+## v1.5 (30.11.2026 oturumu)
+
+`vmxgate v1.5` — 13 yeni komut (psfull/threads/handles v2/pe/vads/free/search/
+peek/ver/vms/vmstart/vmstop/vmsuspend/kernel/guard), kök-neden düzeltmeleri
+(linksVa flink kayması, transition sayfalar, KPTI kernel CR3, handle
+kodlaması) ve CE-GUARD. Dokümanlar: `vmxgate/docs/METHODS.md`
+(ring/hipervizör mimarisi — "bunu nasıl yapıyoruz?"un cevabı),
+`CE_GUARD.md`, `DEPTH_ROADMAP.md` (derinlik katmanları L0-L5).
 
 ## MovePlayer sonucu (29.11.2026)
 
