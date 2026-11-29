@@ -22,16 +22,19 @@
   #define VG_EXPORT extern "C"
 #endif
 
-#define VG_API_VERSION        1u
+#define VG_API_VERSION        2u
 #define VG_MAX_GPA_RANGES     8u
 #define VG_MAX_PROCESSES      1024u
-#define VG_MAX_HANDLES        4096u
+#define VG_MAX_HANDLES        8192u
+#define VG_MAX_THREADS        8192u
+#define VG_MAX_REGIONS        16384u
 #define VG_NAME_LEN           16u
 #define VG_PATH_LEN           512u
+#define VG_TYPE_LEN           24u
 
 #define VG_VERSION_MAJOR 1
-#define VG_VERSION_MINOR 0
-#define VG_VERSION_STR  "1.4"
+#define VG_VERSION_MINOR 5
+#define VG_VERSION_STR  "1.5"
 
 // ---------------------------------------------------------------------------
 // Hata kodları
@@ -125,5 +128,101 @@ struct VgHandleEntry {
     uint64_t rawEntryQ1;          // HANDLE_TABLE_ENTRY[1] ham
     uint32_t grantedAccess;       // en iyi tahmin (Q1 alt bitleri)
     uint32_t typeIndex;           // en iyi tahmin (Q1 üst bitleri)
+};
+
+// ---------------------------------------------------------------------------
+// v1.5 — derin introspection yapıları
+// ---------------------------------------------------------------------------
+
+// Konuk thread'i (ETHREAD fiziksel taraması + alan oylamasıyla çözülür)
+struct VgThreadInfo {
+    uint64_t kthreadPhys;         // KTHREAD/ETHREAD gövdesinin konuk GPA'sı
+    uint64_t ownerEprocVa;        // KTHREAD->Process (sahip EPROCESS VA)
+    int32_t  tid;                 // Cid.UniqueThread
+    int32_t  pid;                 // sahibinin PID'si (eproc haritasından)
+    int32_t  state;               // KTHREAD.State (5=beklemede)
+    int32_t  waitReason;          // KTHREAD.WaitReason
+    int32_t  priority;            // KTHREAD.Priority
+    int32_t  basePriority;
+    uint64_t startAddress;        // ETHREAD.StartAddress
+    uint64_t win32StartAddress;   // ETHREAD.Win32StartAddress (0 = sistem thread'i)
+    uint64_t teb;                 // KTHREAD.Teb (0 = sistem thread'i)
+    uint64_t createTime;          // ETHREAD.CreateTime (FILETIME, 0=bilinmiyor)
+};
+
+// v2 handle girdisi — kalibre edilmiş çözücü + nesne başlığı çözümlemesi
+struct VgHandleInfo {
+    uint64_t handle;
+    uint64_t object;              // çözülen kernel VA
+    uint64_t objectGpa;           // çevrilmiş GPA (0 = çevrilemedi)
+    uint64_t rawQ0, rawQ1;
+    uint32_t grantedAccess;
+    uint32_t pointerCount;        // OBJECT_HEADER.PointerCount
+    uint32_t hdrHandleCount;      // OBJECT_HEADER.HandleCount
+    uint8_t  typeIndexRaw;        // saklanan (kodlanmış) tip indeksi
+    uint8_t  typeIndexDec;        // çözülen tip indeksi
+    uint16_t flags;
+    char     typeName[VG_TYPE_LEN];
+};
+
+// Süreç VA uzayı bölge haritası (sayfa tablosu yürüyüşünden)
+enum VgRegionKind {
+    VG_REGION_FREE     = 0,       // hiç PTE yok (serbest)
+    VG_REGION_COMMIT   = 1,       // present sayfalar
+    VG_REGION_STANDBY  = 2,       // transition (beklemede, sayfalanabilir)
+    VG_REGION_LARGE    = 3        // 2M/1G büyük sayfa eşlemesi
+};
+struct VgRegionInfo {
+    uint64_t vaStart;
+    uint64_t vaEnd;               // dahil değil
+    uint32_t kind;                // VgRegionKind
+    uint32_t pageCount;
+};
+
+// Konuk kernel keşfi (ntoskrnl tabanı, SSDT, KPCR, tipler, mağara)
+struct VgKernelInfo {
+    uint32_t structSize;
+    uint64_t kpcrVa;              // CPU0 KPCR (self-pointer taraması)
+    uint64_t idleThreadVa;        // KPCR->Prcb.CurrentThread (doğrulama)
+    uint64_t ntBase;              // ntoskrnl.exe taban VA
+    uint64_t ntEnd;
+    uint64_t ssdtDescVa;          // &KeServiceDescriptorTable
+    uint64_t ssdtArrayVa;         // SSDT[0].Base (hizmet işaretçi dizisi)
+    uint32_t ssdtLimit;
+    uint32_t ntBuild;             // PEB->OSBuildNumber (System PEB)
+    uint64_t ntOpenProcessVa;     // export: nt!NtOpenProcess
+    uint64_t zwOpenProcessVa;     // export: nt!ZwOpenProcess (SSN stub)
+    uint32_t openProcessIndex;    // SSDT indeksi (Zw stub'tan)
+    uint64_t ssdtOpenProcessVa;   // SSDT[index] çözümü (NtOpenProcess == olmalı)
+    uint32_t kthreadProcOff;      // kalibre: KTHREAD->Process
+    uint32_t eprocNameOff;        // EPROCESS+ImageFileName
+    uint64_t psProcessTypeVa;     // OBJECT_TYPE("Process")
+    uint64_t obTypeIndexTableVa;  // tip indeks tablosu
+    uint32_t obTypeCount;
+    uint8_t  obHeaderCookie;      // çözüldüyse
+    uint8_t  cookieSolved;
+    uint64_t kernelCaveVa;        // nt .text sonu ölü-dolgu mağarası
+    uint32_t kernelCaveLen;
+};
+
+// CE-GUARD: NtOpenProcess'i yakala-engelle (x3)
+struct VgGuardConfig {
+    uint32_t structSize;
+    char     namePrefix[8];       // çağıran adı ön eki (küçük harf, 4+ karakter)
+    uint32_t blockAll;            // 1 = tüm çağıranları engelle (tehlikeli)
+    uint32_t reserved;
+};
+struct VgGuardState {
+    uint64_t stubVa;              // mağaradaki stub VA
+    uint64_t dataVa;              // telemetri bloğu VA
+    uint64_t ssdtEntryVa;         // yamalanan &SSDT[index]
+    uint64_t originalEntry;       // orijinal değer (geri yükleme için)
+    uint32_t index;
+    uint32_t installed;
+};
+struct VgGuardStats {
+    uint64_t blockedCount;        // engellenen deneme sayısı
+    uint64_t lastTargetPid;       // son denemenin hedef PID'si
+    uint64_t lastDesiredAccess;   // son denemenin erişim maskesi
 };
 #pragma pack(pop)

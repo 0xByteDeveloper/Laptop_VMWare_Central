@@ -40,6 +40,12 @@ struct VgState {
     uint64_t      systemDtb;    // System (PID 4) DTB'si — kernel VA çevirileri için
     uint32_t      processCount; // son taramadaki süreç sayısı
     int32_t       lastError;
+
+    // v1.5 — kernel keşfi önbelleği (vg_kernel.cpp)
+    bool          kernelInit;
+    VgKernelInfo  kernel;
+    // guard durumu
+    VgGuardState  guard;
 };
 
 extern VgState g_vg;
@@ -95,9 +101,40 @@ int  VgDumpHandles(uint64_t eprocessPhys, uint64_t systemDtb,
 int  VgDiagnose(void);                                   // canlı teşhis (PML4/KDBG/tag oylaması)
 
 // ---------------------------------------------------------------------------
+// v1.5 — vg_threads.cpp: ETHREAD taraması + alan oylaması
+// ---------------------------------------------------------------------------
+int  VgScanThreads(const VgProcess* procs, uint32_t nProcs,
+                   VgThreadInfo* out, uint32_t max, uint32_t* actual);
+
+// ---------------------------------------------------------------------------
+// v1.5 — vg_handles.cpp: kalibre edilmiş handle çözücü (v2)
+// ---------------------------------------------------------------------------
+int  VgDumpHandles2(const VgProcess* procs, uint32_t nProcs,
+                    const VgProcess* target, VgHandleInfo* out, uint32_t max,
+                    uint32_t* actual, uint32_t rawMode);
+
+// ---------------------------------------------------------------------------
+// v1.5 — vg_regions.cpp: süreç VA uzayı bölge haritası
+// ---------------------------------------------------------------------------
+int  VgEnumRegions(uint64_t dtb, VgRegionInfo* out, uint32_t max, uint32_t* actual);
+
+// ---------------------------------------------------------------------------
+// v1.5 — vg_kernel.cpp: konuk kernel keşfi + CE-GUARD
+// ---------------------------------------------------------------------------
+int  VgInitKernel(const VgProcess* procs, uint32_t nProcs, VgKernelInfo* out);
+int  VgGetKernelInfo(VgKernelInfo* out);
+int  VgGuardInstall(const VgGuardConfig* cfg, VgGuardState* out);
+int  VgGuardRemove(uint64_t* blockedOut);
+int  VgGuardGetStats(VgGuardStats* out);
+
+// ---------------------------------------------------------------------------
 // vg_scan.cpp — desen tarama
 // ---------------------------------------------------------------------------
 int  VgScanVirt(uint64_t dtb, const void* pattern, uint32_t patternLen,
                 uint32_t maxResults, uint64_t* results, uint32_t* found);
 int  VgScanPhys(const void* pattern, uint32_t patternLen,
                 uint32_t maxResults, uint64_t* results, uint32_t* found);
+// v1.5: maskeli desen (mask[i]=0 -> joker) + transition sayfalar dahil
+int  VgSearchVirtEx(uint64_t dtb, const uint8_t* pat, const uint8_t* mask,
+                    uint32_t patLen, uint32_t maxResults, uint64_t* results,
+                    uint32_t* found, uint32_t includeTransition);

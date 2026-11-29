@@ -8,9 +8,26 @@
 
 #define PTE_PRESENT    0x1ull
 #define PTE_PSLARGE    0x80ull
+#define PTE_TRANSITION 0x800ull    // v1.5: standby (sayfalanmaya hazır) sayfa
+#define PTE_PROTOTYPE  0x400ull    // prototype PTE (VAD bağlantılı — bizde geçersiz)
 #define PHYS_MASK_4K   0x000FFFFFFFFFF000ull
 #define PHYS_MASK_2MB  0x000FFFFFFFE00000ull
 #define PHYS_MASK_1GB  0x000FFFFFC0000000ull
+
+// v1.5 DÜZELTME (x1 kök- neden analizi): askıya alınan bir VM'de hedef
+// sürecin KULLANICI SAYFALARI (yığın, ntdll stub sayfası...) "transition"
+// (standby) durumuna düşebilir: PTE.present=0 ama bit11=1 ve PFN geçerli —
+// içerik RAM'DEDİR ve okunabilir/yazılabilir. Eski kod present=1 arıyordu;
+// bu yüzden trap-frame taraması "RSP/RIP çevrilemedi" diyerek ÇERÇEVEYİ
+// kaçırıyordu ("hedefe ait trap frame bulunamadi" hatası). Artık
+// transition sayfalar çeviriye kabul ediliyor.
+static inline bool pteReadable(uint64_t pte)
+{
+    if (pte & PTE_PRESENT) return true;
+    if ((pte & PTE_TRANSITION) && !(pte & PTE_PROTOTYPE) && (pte & PHYS_MASK_4K))
+        return true;                              // standby: veri RAM'de
+    return false;
+}
 
 static inline bool canonicalVa(uint64_t va)
 {
@@ -64,7 +81,13 @@ bool VgVirtToPhys(uint64_t dtb, uint64_t va, uint64_t* gpaOut, uint64_t* pageSiz
 
     if (!VgReadPhys64((pde & PHYS_MASK_4K) + 8 * idx(va, 12), &pte)) return false;
     VGTRC("PAGE", "        PTE   = 0x%016llX", pte);
-    if (!(pte & PTE_PRESENT)) return false;
+    if (!pteReadable(pte)) return false;
+    // transition sayfasıysa PS biti anlamsızdır — yalnız 4K yaprak
+    if (!(pte & PTE_PRESENT)) {
+        *gpaOut = (pte & PHYS_MASK_4K) + (va & 0xFFF);
+        if (pageSizeOut) *pageSizeOut = 1ull << 12;
+        return true;
+    }
 
     *gpaOut = (pte & PHYS_MASK_4K) + (va & 0xFFF);
     if (pageSizeOut) *pageSizeOut = 1ull << 12;
@@ -159,7 +182,8 @@ bool VgWalkUserPages(uint64_t dtb, bool (*cb)(uint64_t, uint64_t, uint64_t, uint
                 for (uint32_t t = 0; t < 512; t++) {
                     uint64_t pte = 0;
                     if (!VgReadPhys64(pt + 8 * t, &pte)) continue;
-                    if (!(pte & PTE_PRESENT)) continue;
+                    // v1.5: present VEYA transition (standby) sayfalar taranır
+                    if (!pteReadable(pte)) continue;
                     uint64_t va3 = va2 | ((uint64_t)t << 12);
                     if (!cb(dtb, va3, pte & PHYS_MASK_4K, 1ull << 12, user)) return true;
                 }

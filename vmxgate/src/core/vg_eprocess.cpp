@@ -254,9 +254,15 @@ int VgCalibrateOffsets(void)
 // ---------------------------------------------------------------------------
 // Süreç listesi: psscan (fiziksel tarama) + pslist (zincir yürüyüşü)
 // ---------------------------------------------------------------------------
+// v1.5: pslist yuruyusunden toplanan (GPA -> EPROCESS VA) haritasi
+static uint64_t g_mapGpa[2048];
+static uint64_t g_mapVa[2048];
+static uint32_t g_nMapVa = 0;
+
 int VgScanProcesses(VgProcess* out, uint32_t max, uint32_t* actual)
 {
     *actual = 0;
+    g_nMapVa = 0;
     int rc = VgCalibrateOffsets();
     if (rc != VG_OK) return rc;
 
@@ -381,8 +387,18 @@ int VgScanProcesses(VgProcess* out, uint32_t max, uint32_t* actual)
               list[sysIdx].eprocessPhys, g_vg.systemDtb);
         VGINF("PROC", "pslist zinciri yurunuyor (ActiveProcessLinks)...");
 
-        // zincir: her flink bir sonraki EPROCESS+links
-        uint64_t curLinks = list[sysIdx].linksVa;
+        // v1.5 KOK-NEDEN DUZELTMESI:
+        //   oncesinde p.linksVa alanina surecin KENDI links alanindan okunan
+        //   deger (yani FLINK = bir SONRAKI surecin links VA'si) yaziliyordu.
+        //   "linksVa - offsLinks" bu yuzden BIR SONRAKI surecin EPROCESS VA'si
+        //   uretiyordu — thread/handle/kernel capalari hep bir kayiydi.
+        //   Cozum: yuruyus sirasinda (eprocGpa -> eprocVa) haritasi topla,
+        //   sonra her surece KENDI links VA'sini ata.
+        static uint64_t mapGpa[MAX_WALK_STEPS > 2048 ? 2048 : MAX_WALK_STEPS];
+        static uint64_t mapVa[MAX_WALK_STEPS > 2048 ? 2048 : MAX_WALK_STEPS];
+        uint32_t nMap = 0;
+
+        uint64_t curLinks = list[sysIdx].linksVa;   // System'in flink'i
         for (uint32_t step = 0; step < MAX_WALK_STEPS; step++) {
             uint64_t eprocVa = curLinks - g_vg.offsLinks;
             uint64_t eprocGpa = 0;
@@ -393,16 +409,36 @@ int VgScanProcesses(VgProcess* out, uint32_t max, uint32_t* actual)
             for (uint32_t i = 0; i < count; i++)
                 if (list[i].eprocessPhys == eprocGpa) list[i].active = 1;
 
+            if (nMap < 2048) { mapGpa[nMap] = eprocGpa; mapVa[nMap] = eprocVa; nMap++; }
+            if (g_nMapVa < 2048) { g_mapGpa[g_nMapVa] = eprocGpa; g_mapVa[g_nMapVa] = eprocVa; g_nMapVa++; }
+
             uint64_t next = 0;
             if (!VgReadPhys64(eprocGpa + g_vg.offsLinks, &next)) break;
-            if (next == list[sysIdx].linksVa) break;        // zincir kapandı
+            if (next == list[sysIdx].linksVa) break;        // zincir kapandi
             curLinks = next;
         }
         uint32_t act = 0;
         for (uint32_t i = 0; i < count; i++) act += (list[i].active ? 1 : 0);
         VGINF("PROC", "pslist: %u aktif surec isaretlendi (psscan toplam: %u)", act, count);
+        (void)nMap;   // harita asagida, birlestirmeden SONRA uygulanir
     } else {
         VGWRN("PROC", "System (PID 4) bulunamadi — pslist yuruyusu atlandi");
+    }
+
+    // ---- v1.5: her surece KENDI EPROCESS VA'sindan linksVa ata ----------
+    // (mapGpa/mapVa yuruyus tarafindan dolduruldu; burada dosya kapsaminda)
+    {
+        for (uint32_t i = 0; i < count; i++) {
+            bool hit = false;
+            for (uint32_t m = 0; m < g_nMapVa; m++) {
+                if (g_mapGpa[m] == list[i].eprocessPhys) {
+                    list[i].linksVa = g_mapVa[m] + g_vg.offsLinks;   // KENDI links VA'si
+                    hit = true;
+                    break;
+                }
+            }
+            if (!hit) list[i].linksVa = 0;   // zincirde yok (psscan-only) -> VA bilinmiyor
+        }
     }
 
     // ---- aynı PID'li kopyaları birleştir (pslist-aktif olan tercih edilir) --

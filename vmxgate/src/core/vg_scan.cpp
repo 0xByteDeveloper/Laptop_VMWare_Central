@@ -133,3 +133,74 @@ int VgScanPhys(const void* pattern, uint32_t patternLen,
     VGINF("SCAN", "Fiziksel tarama bitti: %llu MB, %u eslesme", (unsigned long long)(total >> 20), hits);
     return VG_OK;
 }
+
+// ---------------------------------------------------------------------------
+// v1.5 — maskeli desen arama: mask[i]==0 ise o bayt joker (??).
+// (transition/standby sayfalar walker sayesinde dahil)
+// ---------------------------------------------------------------------------
+struct MaskScanCtx {
+    const uint8_t* pat;
+    const uint8_t* mask;
+    uint32_t  patLen;
+    uint64_t* results;
+    uint32_t  maxResults;
+    uint32_t  found;
+    uint64_t  bytesScanned;
+    uint8_t*  buf;
+};
+
+static bool maskMatch(const uint8_t* hay, const uint8_t* pat, const uint8_t* mask, uint32_t len)
+{
+    for (uint32_t i = 0; i < len; i++)
+        if (mask[i] && hay[i] != pat[i]) return false;
+    return true;
+}
+
+static bool maskScanPageCb(uint64_t /*dtb*/, uint64_t va, uint64_t gpa, uint64_t size, void* user)
+{
+    MaskScanCtx* c = (MaskScanCtx*)user;
+    const uint32_t CHUNK = 256 * 1024;
+    for (uint64_t off = 0; off < size; off += CHUNK) {
+        uint64_t n = size - off < CHUNK ? size - off : CHUNK;
+        if (VgReadPhys(gpa + off, c->buf, (uint32_t)n) != VG_OK) continue;
+        c->bytesScanned += n;
+        for (uint64_t i = 0; i + c->patLen <= n; i++) {
+            if (!maskMatch(c->buf + i, c->pat, c->mask, c->patLen)) continue;
+            if (c->found < c->maxResults)
+                c->results[c->found] = va + off + i;
+            c->found++;
+            if (c->found >= c->maxResults) return false;
+        }
+    }
+    return true;
+}
+
+int VgSearchVirtEx(uint64_t dtb, const uint8_t* pat, const uint8_t* mask,
+                   uint32_t patLen, uint32_t maxResults, uint64_t* results,
+                   uint32_t* found, uint32_t includeTransition)
+{
+    (void)includeTransition;   // v1.5 walker zaten transition sayfalari gezer
+    *found = 0;
+    if (!pat || !mask || patLen == 0 || !results || maxResults == 0)
+        return g_vg.lastError = VG_ERR_INVALID_PARAM;
+
+    MaskScanCtx c;
+    ZeroMemory(&c, sizeof(c));
+    c.pat = pat; c.mask = mask; c.patLen = patLen;
+    c.results = results; c.maxResults = maxResults;
+    c.buf = (uint8_t*)HeapAlloc(GetProcessHeap(), 0, 256 * 1024);
+    if (!c.buf) return g_vg.lastError = VG_ERR_INTERNAL;
+
+    uint32_t wild = 0;
+    for (uint32_t i = 0; i < patLen; i++) wild += mask[i] ? 0 : 1;
+    VGINF("SCAN", "Maskeli desen araniyor (DTB=0x%llX, %u bayt, joker=%u)...",
+          dtb, patLen, wild);
+
+    VgWalkUserPages(dtb, maskScanPageCb, &c);
+
+    HeapFree(GetProcessHeap(), 0, c.buf);
+    *found = c.found;
+    VGINF("SCAN", "Arama bitti: %llu MB, %u eslesme",
+          (unsigned long long)(c.bytesScanned >> 20), c.found);
+    return VG_OK;
+}

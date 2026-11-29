@@ -1,0 +1,55 @@
+KONUK KERNEL KEŞİF ZİNCİRİ — vmxgate v1.5 (29-30.11.2026)
+=========================================================
+Yöntem: tamamı agentless, PDB/sembol YOK, canlı RAM'den kendini kanıtlayan çapalarla.
+Ortam: VMware Workstation 15.5.7 build-171714 / konuk Win10 1909 (18363) 2GB / host Win10 1909.
+
+[0] KERNEL CR3 = 0x1AA000
+    Bulunuş: self-referans PML4 taraması + "nt başlığını eşleyen tablo" testi
+    (KPTI'da EPROCESS+0x28 gölge görünüm verebilir — nt imaj sayfaları
+     yalnız gerçek kernel tablosunda tam eşli)
+
+[1] ntoskrnl taban VA = 0xFFFFF80132E0A000
+    Bulunuş: fiziksel PE başlık taraması (4-32MB imaj filtresi) →
+             PML4 slot 0x1F0 phys→VA çözümü → EXPORT doğrulaması
+    Kanıt: nt!NtOpenProcess EXPORT = 0xFFFFF80133426A30 (çözüldü, doğrulandı)
+    NOT: nt tabanı 64K hizalı DEĞİL (0x...A000) — 64K adımlı MZ propları
+         bu yüzden hiç bulamıyordu; 4K'lık fiziksel tarama çözdü.
+
+[2] KPCR = 0xFFFFB601719A0000 (gs tabanı)
+    Bulunuş: sayfa hizalı P'de *(P+0x30) == translate⁻¹(P) self-göstergesi
+    Doğrulama: gs:0x188 → Prcb.CurrentThread = 0xFFFF9E8E63D78080 (askı anındaki
+    çalışan thread — herhangi bir sürece ait olabilir, doğrulama tüm EPROCESS
+    setine göre), KTHREAD→Process = +0xB8 (bilinen EPROCESS VA setiyle)
+
+[3] SSN (ZwOpenProcess) = 0x26
+    Bulunuş: nt!ZwOpenProcess = 0xFFFFF80132FC7CB0, stub baytları:
+    48 8B C4 FA 48 83 EC 10 50 9C 6A 10 48 8D 05 9D 73 00 00 50
+    B8 26 00 00 00 E9 F2 48 01 00 C3 90
+    (mov rax,rsp; cli; ... lea rax,[KiSystemService]; push; mov eax,0x26; jmp)
+
+[4] EPROCESS ofsetleri (18363, canlı kalibrasyon): pid=0x2E8 links=0x2F0
+    name=0x450 dtb=0x28 | ETHREAD: Cid=+0x648 Teb=+0xF0 State=+0x184
+    StartAddress=+0x2A8 Win32Start=+0x2D0 CreateTime=+0x600 owner=+0x220/+0xB8
+    (KTHREAD->Process iki ayrı alanda; guard stub +0xB8 kullanır)
+
+[5] Handle girdi kodlaması (18363): nesne = 0xFFFF000000000000 | (q0 >> 16)
+    Bulunuş: 5 dönüşüm adayı (ham ptr / shift16 / low32 / shift4 / shift4-left)
+    canlı EPROCESS çapasıyla yarıştırıldı; T1 kazandı (95/96 örnek geçerli).
+    Örnek (csrss): 325 handle, girdi q0=0x9E8E615F1330FFFF →
+    nesne VA=0xFFFF9E8E615F1330 (kernel havuz nesnesi, elle doğrulandı).
+
+[6] KÖK-NEDEN: VgProcess.linksVa flink kayması
+    v1.4 ve öncesinde süreç listesindeki linksVa alanına FLINK değeri
+    yazılıyordu → türetilen EPROCESS VA'leri bir sonraki sürece aitti →
+    thread atfı/handle çapası/kernel doğrulaması hep kaymıştı.
+    Düzeltme: pslist yürüyüşünden (GPA→VA) haritası; TEB ClientId
+    (PID=4172/TID=2356) ile çapraz doğrulandı.
+
+[7] Transition sayfalar: askı görüntüsünde kullanıcı sayfaları transition'a
+    düşebilir (PTE.present=0, bit11=1, PFN geçerli) — veri RAM'de. Sayfa
+    gezgini artık bunları çevirir. "Hedefe ait trap frame bulunamadı"
+    hatasının (x1 kabul testi adım 2) kök nedeni.
+
+Durum: [0]-[3] canlı kanıtlandı; SSDT dizi-imza taraması + CE-Guard
+kurulumu kodlandı, son canlı test host köprüsü (zbx4 agent) yanıt
+vermediği için bekliyor.

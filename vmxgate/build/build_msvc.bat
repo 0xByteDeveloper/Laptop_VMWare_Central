@@ -1,31 +1,13 @@
 @echo off
-REM ============================================================================
-REM  vmxgate — MSVC derleme betiği (x64)
-REM  Gereksinim: "x64 Native Tools Command Prompt for VS 2022"
-REM ============================================================================
+REM build_msvc.bat — vmxgate v1.5 (x64 Native Tools Command Prompt icinde calistir)
 setlocal
-
+cd /d "%~dp0.."
+set SRC_CORE=src\core\vg_dll.cpp src\core\vg_core.cpp src\core\vg_vmx.cpp src\core\vg_vmem.cpp src\core\vg_phys.cpp src\core\vg_pagewalk.cpp src\core\vg_eprocess.cpp src\core\vg_scan.cpp src\core\vg_threads.cpp src\core\vg_handles.cpp src\core\vg_regions.cpp src\core\vg_kernel.cpp src\common\vg_log.cpp
+set SRC_CLI=src\cli\main.cpp src\cli\calluser.cpp src\cli\cli_inspect.cpp src\cli\cli_host.cpp src\cli\cli_guard.cpp src\common\vg_log.cpp
+set FLAGS=/std:c++17 /O2 /EHsc /W3 /DUNICODE /D_UNICODE /DPSAPI_VERSION=1 /utf-8
 if not exist bin mkdir bin
-
-set CXXFLAGS=/nologo /W4 /O2 /EHsc /std:c++17 /D_CRT_SECURE_NO_WARNINGS /D_WIN64
-set LIBS=psapi.lib
-
-echo [1/3] vmxgate.dll derleniyor...
-cl %CXXFLAGS% /LD src\core\vg_dll.cpp src\core\vg_core.cpp src\core\vg_vmx.cpp src\core\vg_vmem.cpp src\core\vg_phys.cpp src\core\vg_pagewalk.cpp src\core\vg_eprocess.cpp src\core\vg_scan.cpp src\common\vg_log.cpp /Fe:bin\vmxgate.dll /Fo:bin\ /link %LIBS%
-if errorlevel 1 goto :err
-
-echo [2/3] vmxgate.exe derleniyor...
-cl %CXXFLAGS% /DUNICODE /D_UNICODE src\cli\main.cpp src\common\vg_log.cpp /Fe:bin\vmxgate.exe /Fo:bin\ /link %LIBS%
-if errorlevel 1 goto :err
-
-echo [3/3] Temizlik...
-del bin\*.obj 2>nul
-
-echo.
-echo TAMAM: bin\vmxgate.exe + bin\vmxgate.dll hazir.
-echo Kullanim: cd bin ^&^& vmxgate.exe -v ps
-exit /b 0
-
-:err
-echo HATA: derleme basarisiz.
-exit /b 1
+echo [1/2] vmxgate3.dll...
+cl %FLAGS% /LD %SRC_CORE% /Fe:bin\vmxgate3.dll /link psapi.lib
+echo [2/2] vmxgate3.exe...
+cl %FLAGS% %SRC_CLI% /Fe:bin\vmxgate3.exe /link psapi.lib version.lib shell32.lib
+endlocal

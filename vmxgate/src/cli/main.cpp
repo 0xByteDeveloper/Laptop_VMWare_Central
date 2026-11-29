@@ -38,6 +38,40 @@ ApiTable A;
 int cmdCallUser(int argc, wchar_t** argv, int argi);
 int cmdMods(const wchar_t* sel);
 
+// v1.5 — cli_inspect.cpp / cli_host.cpp / cli_guard.cpp
+int cmdPsFull(const wchar_t* sel);
+int cmdThreads(const wchar_t* sel);
+int cmdHandles2(const wchar_t* sel, uint32_t rawMode);
+int cmdPe(const wchar_t* sel, const wchar_t* modName, int sec, int exp,
+          int imp, const wchar_t* expFilter);
+int cmdVads(const wchar_t* sel, int onlyFree);
+int cmdSearch(const wchar_t* sel, const wchar_t* pattern, const wchar_t* strPat,
+              const wchar_t* valPat, uint32_t maxResults);
+int cmdPeek(const wchar_t* sel, uint64_t va, uint32_t len);
+int cmdHostVer(void);
+int cmdVms(void);
+int cmdVmStart(const wchar_t* vmxPath, int gui);
+int cmdVmStop(const wchar_t* vmxPath, int hard);
+int cmdVmSuspend(const wchar_t* vmxPath);
+int cmdGuard(int argc, wchar_t** argv, int argi, const wchar_t* vmemPath, uint32_t vmid);
+int cmdKernelInfo(void);
+
+// diğer CLI dosyalarına sunulan çözümleyiciler (cli_inspect.cpp extern kullanır)
+extern "C" bool cliParseHex64(const wchar_t* s, uint64_t* out)
+{
+    if (!s || !*s) return false;
+    wchar_t* end = NULL;
+    *out = _wcstoui64(s, &end, 16);
+    return end && *end == 0;
+}
+extern "C" bool cliParseDec32(const wchar_t* s, uint32_t* out)
+{
+    if (!s || !*s) return false;
+    wchar_t* end = NULL;
+    *out = (uint32_t)wcstoul(s, &end, 10);
+    return end && *end == 0;
+}
+
 static bool loadApi(void)
 {
     A.h = LoadLibraryW(L"vmxgate3.dll");          // v3 dağitimi (exe ile eş)
@@ -71,6 +105,15 @@ static bool loadApi(void)
     RESOLVE(scanPhys,    PFN_vgScanPhys,      "vgScanPhys")
     RESOLVE(dumpHandles, PFN_vgDumpHandles,   "vgDumpHandles")
     RESOLVE(diagnose,    PFN_vgDiagnose,      "vgDiagnose")
+    RESOLVE(scanThreads, PFN_vgScanThreads,   "vgScanThreads")
+    RESOLVE(dumpHandles2,PFN_vgDumpHandles2,  "vgDumpHandles2")
+    RESOLVE(enumRegions, PFN_vgEnumRegions,   "vgEnumRegions")
+    RESOLVE(searchVirtEx,PFN_vgSearchVirtEx,  "vgSearchVirtEx")
+    RESOLVE(initKernel,  PFN_vgInitKernel,    "vgInitKernel")
+    RESOLVE(getKernelInfo,PFN_vgGetKernelInfo,"vgGetKernelInfo")
+    RESOLVE(guardInstall,PFN_vgGuardInstall,  "vgGuardInstall")
+    RESOLVE(guardRemove, PFN_vgGuardRemove,   "vgGuardRemove")
+    RESOLVE(guardStats,  PFN_vgGuardStats,    "vgGuardStats")
 #undef RESOLVE
     return true;
 }
@@ -80,17 +123,11 @@ static bool loadApi(void)
 // ---------------------------------------------------------------------------
 static bool parseHex64(const wchar_t* s, uint64_t* out)
 {
-    if (!s || !*s) return false;
-    wchar_t* end = NULL;
-    *out = _wcstoui64(s, &end, 16);
-    return end && *end == 0;
+    return cliParseHex64(s, out);
 }
 static bool parseDec32(const wchar_t* s, uint32_t* out)
 {
-    if (!s || !*s) return false;
-    wchar_t* end = NULL;
-    *out = (uint32_t)wcstoul(s, &end, 10);
-    return end && *end == 0;
+    return cliParseDec32(s, out);
 }
 
 // "AABBCC" veya "AA BB CC" veya "aa:bb" -> baytlar
@@ -478,10 +515,34 @@ static void usage(void)
     printf("  --offs links=0x448[,name=0x450][,ppid=0x540]  ofsetleri elle zorla\n");
     printf("  --yes                             yazma onayini atla\n");
     printf("  --logfile <dosya>                 loglari dosyaya da yaz\n");
+    printf("  psfull [pid|*ad]                  surec listesi TUM degerlerle (x2)\n");
+    printf("  threads <pid|*ad>                 surecin thread'leri (ETHREAD taramasi)\n");
+    printf("  handles <pid|*ad> [--raw]         handle tablosu v2 (kalibre + tip adlari)\n");
+    printf("  pe <pid|*ad> <mod> [--sec|--exp|--imp|--find X]\n");
+    printf("                                    modul PE cozumlemesi (python27.dll!Py_None)\n");
+    printf("  vads <pid|*ad> / free <pid|*ad>   VA uzayi haritasi / serbest bellek\n");
+    printf("  search <pid|*ad> <hex> [--str s] [--val u32=..] [--max N]\n");
+    printf("                                    jokerli (??) desen/dize/deger arama\n");
+    printf("  peek <pid|*ad> <va> [n]           adresin ilk n bayti (varsayilan 5)\n");
+    printf("  ver                               VMware surumu + host bilgisi\n");
+    printf("  vms                               VM envanteri (calisan/kapali/guestOS)\n");
+    printf("  vmstart <vmx> [gui] / vmstop <vmx> [hard] / vmsuspend <vmx>\n");
+    printf("  kernel                            konuk kernel kesfi (KPCR/SSDT/nt/SSN)\n");
+    printf("  guard [--dur 180] [--prefix chea] [--all]\n");
+    printf("                                    CE-GUARD: NtOpenProcess yakala+engelle,\n");
+    printf("                                    host'ta 3dk MessageBox, canli telemetri\n");
     printf("\nORNEKLER:\n");
     printf("  vmxgate.exe -v ps\n");
     printf("  vmxgate.exe read *explorer.exe 0x400000 200\n");
     printf("  vmxgate.exe -vv scan *notepad.exe 4883EC2857\n");
+    printf("  vmxgate.exe psfull *explorer.exe\n");
+    printf("  vmxgate.exe threads *Test_64.exe\n");
+    printf("  vmxgate.exe handles *csrss.exe\n");
+    printf("  vmxgate.exe pe *Test_64.exe Test_64.exe --exp\n");
+    printf("  vmxgate.exe free *explorer.exe\n");
+    printf("  vmxgate.exe search *Test_64.exe \"48 8B ?? 05\"\n");
+    printf("  vmxgate.exe peek *Test_64.exe 7FF6073E14C0 5\n");
+    printf("  vmxgate.exe guard --dur 180\n");
     printf("  vmxgate.exe selftest\n");
 }
 
@@ -620,12 +681,63 @@ int wmain(int argc, wchar_t** argv)
         } else ret = cmdPhysScan(pat, plen);
     } else if (wcscmp(cmd, L"diag") == 0) {
         ret = A.diagnose() == VG_OK ? 0 : 1;
-    } else if (wcscmp(cmd, L"handles") == 0 && argi < argc) {
-        ret = cmdHandles(argv[argi]);
+    } else if (wcscmp(cmd, L"handles1") == 0 && argi < argc) {
+        ret = cmdHandles(argv[argi]);          // v1 (eski deneysel)
     } else if (wcscmp(cmd, L"mods") == 0 && argi < argc) {
         ret = cmdMods(argv[argi]);
     } else if (wcscmp(cmd, L"calluser") == 0 && argi < argc) {
         ret = cmdCallUser(argc, argv, argi);
+    } else if (wcscmp(cmd, L"psfull") == 0) {
+        ret = cmdPsFull(argi < argc ? argv[argi] : NULL);
+    } else if (wcscmp(cmd, L"threads") == 0 && argi < argc) {
+        ret = cmdThreads(argv[argi]);
+    } else if (wcscmp(cmd, L"handles") == 0 && argi < argc) {
+        uint32_t raw = (argi + 1 < argc && wcscmp(argv[argi+1], L"--raw") == 0) ? 1u : 0u;
+        ret = cmdHandles2(argv[argi], raw);
+    } else if (wcscmp(cmd, L"pe") == 0 && argi + 1 < argc) {
+        int s = 0, e = 0, m = 0; const wchar_t* filt = NULL;
+        for (int i = argi + 2; i < argc; i++) {
+            if (wcscmp(argv[i], L"--sec") == 0) s = 1;
+            else if (wcscmp(argv[i], L"--exp") == 0) e = 1;
+            else if (wcscmp(argv[i], L"--imp") == 0) m = 1;
+            else if (wcscmp(argv[i], L"--all") == 0) { s = e = m = 1; }
+            else if (wcscmp(argv[i], L"--find") == 0 && i + 1 < argc) filt = argv[++i];
+        }
+        ret = cmdPe(argv[argi], argv[argi+1], s, e, m, filt);
+    } else if ((wcscmp(cmd, L"vads") == 0 || wcscmp(cmd, L"free") == 0) && argi < argc) {
+        ret = cmdVads(argv[argi], wcscmp(cmd, L"free") == 0);
+    } else if (wcscmp(cmd, L"search") == 0 && argi + 1 < argc) {
+        const wchar_t *pat = argv[argi+1], *strp = NULL, *valp = NULL;
+        uint32_t mx = 512;
+        for (int i = argi + 2; i < argc; i++) {
+            if (wcscmp(argv[i], L"--str") == 0 && i + 1 < argc) strp = argv[++i];
+            else if (wcscmp(argv[i], L"--val") == 0 && i + 1 < argc) valp = argv[++i];
+            else if (wcscmp(argv[i], L"--max") == 0 && i + 1 < argc)
+                mx = (uint32_t)wcstoul(argv[++i], NULL, 10);
+        }
+        ret = cmdSearch(argv[argi], pat, strp, valp, mx);
+    } else if (wcscmp(cmd, L"peek") == 0 && argi + 1 < argc) {
+        uint64_t va2 = 0; uint32_t n2 = 5;
+        if (parseHex64(argv[argi+1], &va2)) {
+            if (argi + 2 < argc) parseDec32(argv[argi+2], &n2);
+            ret = cmdPeek(argv[argi], va2, n2 ? n2 : 5);
+        } else printf("[CLI] peek <pid|*ad> <va-hex> [n]\n");
+    } else if (wcscmp(cmd, L"ver") == 0) {
+        ret = cmdHostVer();
+    } else if (wcscmp(cmd, L"vms") == 0) {
+        ret = cmdVms();
+    } else if (wcscmp(cmd, L"vmstart") == 0 && argi < argc) {
+        ret = cmdVmStart(argv[argi],
+                         argi + 1 < argc && wcscmp(argv[argi+1], L"gui") == 0);
+    } else if (wcscmp(cmd, L"vmstop") == 0 && argi < argc) {
+        ret = cmdVmStop(argv[argi],
+                        argi + 1 < argc && wcscmp(argv[argi+1], L"hard") == 0);
+    } else if (wcscmp(cmd, L"vmsuspend") == 0 && argi < argc) {
+        ret = cmdVmSuspend(argv[argi]);
+    } else if (wcscmp(cmd, L"kernel") == 0) {
+        ret = cmdKernelInfo();
+    } else if (wcscmp(cmd, L"guard") == 0) {
+        ret = cmdGuard(argc, argv, argi, g.vmemPath, g.vmxPid);
     } else if (wcscmp(cmd, L"help") == 0 || wcscmp(cmd, L"--help") == 0) {
         usage(); ret = 0;
     } else {
@@ -636,4 +748,13 @@ int wmain(int argc, wchar_t** argv)
     A.shutdown();
     FreeLibrary(A.h);
     return ret;
+}
+
+// kernel bilgisi komutu (dispatch icin)
+int cmdKernelInfo(void)
+{
+    VgKernelInfo K;
+    printf("[KERN] konuk kernel kesfi basliyor (KPCR -> SSDT -> nt -> SSN)...\n");
+    if (A.initKernel(&K) != VG_OK) { printf("[KERN] kesif basarisiz\n"); return 1; }
+    return 0;
 }

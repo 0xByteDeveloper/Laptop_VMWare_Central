@@ -1,47 +1,26 @@
-#!/usr/bin/env bash
-# ============================================================================
-#  vmxgate — MinGW-w64 derleme betiği (x64, statik)
-#  Windows (MSYS2/Git-Bash) veya Linux çapraz derleme.
-#  Örnekler:
-#    CXX=x86_64-w64-mingw32-clang++ ./build/build_mingw.sh   (llvm-mingw)
-#    CXX=x86_64-w64-mingw32-g++      ./build/build_mingw.sh   (klasik mingw-w64)
-# ============================================================================
+#!/bin/bash
+# build_vmxgate.sh — vmxgate v1.5'i rootless MinGW x64 ile derle (posix thread modeli)
 set -e
+M="${MINGW64:-/home/z/my-project/scripts/mingw-setup/mingw64}"
+CXX="$M/usr/bin/x86_64-w64-mingw32-g++-posix"
+B="-B$M/usr/lib/gcc/x86_64-w64-mingw32/14-posix/"
 cd "$(dirname "$0")/.."
-
-# Derleyici tespiti
-if [ -z "$CXX" ]; then
-    for c in x86_64-w64-mingw32-clang++ x86_64-w64-mingw32-g++ \
-             /home/z/tools/llvm-mingw-*/bin/x86_64-w64-mingw32-clang++; do
-        if command -v "$c" >/dev/null 2>&1 || [ -x "$c" ]; then CXX="$c"; break; fi
-    done
-fi
-if [ -z "$CXX" ]; then
-    echo "HATA: x86_64 MinGW derleyici bulunamadi (CXX= ile verebilirsiniz)"; exit 1
-fi
-echo "Derleyici: $CXX"
-
-CXXFLAGS="-std=c++17 -O2 -Wall -Wextra -Wno-unused-parameter -DUNICODE -D_UNICODE -DPSAPI_VERSION=1"
-LIBS="-lpsapi"
-
+F="-std=c++17 -O2 -Wall -Wextra -Wno-unused-parameter -Wno-cast-function-type -DUNICODE -D_UNICODE -DPSAPI_VERSION=1 $B"
 mkdir -p bin
 
-echo "[1/3] vmxgate.dll derleniyor..."
-"$CXX" $CXXFLAGS -shared \
-    src/core/vg_dll.cpp src/core/vg_core.cpp src/core/vg_vmx.cpp \
+echo "[1/2] vmxgate3.dll..."
+"$CXX" $F -shared src/core/vg_dll.cpp src/core/vg_core.cpp src/core/vg_vmx.cpp \
     src/core/vg_vmem.cpp src/core/vg_phys.cpp src/core/vg_pagewalk.cpp \
-    src/core/vg_eprocess.cpp src/core/vg_scan.cpp src/common/vg_log.cpp \
-    -o bin/vmxgate.dll $LIBS -static-libgcc -static-libstdc++ \
+    src/core/vg_eprocess.cpp src/core/vg_scan.cpp src/core/vg_threads.cpp \
+    src/core/vg_handles.cpp src/core/vg_regions.cpp src/core/vg_kernel.cpp \
+    src/common/vg_log.cpp \
+    -o bin/vmxgate3.dll -lpsapi -static-libgcc -static-libstdc++ \
     -Wl,--out-implib,bin/libvmxgate.a
 
-echo "[2/3] vmxgate.exe derleniyor..."
-"$CXX" $CXXFLAGS -municode \
-    src/cli/main.cpp src/cli/calluser.cpp src/common/vg_log.cpp \
-    -o bin/vmxgate.exe $LIBS -static -static-libgcc -static-libstdc++
+echo "[2/2] vmxgate3.exe..."
+"$CXX" $F -municode src/cli/main.cpp src/cli/calluser.cpp src/cli/cli_inspect.cpp \
+    src/cli/cli_host.cpp src/cli/cli_guard.cpp src/common/vg_log.cpp \
+    -o bin/vmxgate3.exe -lpsapi -lversion -lshell32 -static -static-libgcc -static-libstdc++
 
-rm -f bin/libvmxgate.a   # CLI DLL'i LoadLibrary ile kullanir; import kutuphanesi gerekmez
-
-echo "[3/3] Bitti:"
+rm -f bin/libvmxgate.a
 ls -la bin/
-echo
-echo "Kullanim: cd bin && vmxgate.exe -v ps   (VM calisirken, yonetici konsolunda)"

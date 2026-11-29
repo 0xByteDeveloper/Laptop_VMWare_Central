@@ -178,3 +178,73 @@ VG_EXPORT int32_t vgDumpHandles(uint64_t eprocessPhys,
     }
     return VgDumpHandles(eprocessPhys, g_vg.systemDtb, entries, maxCount, actualCount);
 }
+
+// ---------------------------------------------------------------------------
+// v1.5 API — derin introspection
+// ---------------------------------------------------------------------------
+VG_EXPORT int32_t vgScanThreads(VgThreadInfo* out, uint32_t maxCount, uint32_t* actualCount)
+{
+    if (int rc = requireInit()) return rc;
+    if (!out || !actualCount || maxCount == 0) return VG_ERR_INVALID_PARAM;
+    return VgScanThreads(NULL, 0, out, maxCount, actualCount);
+}
+
+VG_EXPORT int32_t vgDumpHandles2(const VgProcess* target, VgHandleInfo* out,
+                                 uint32_t maxCount, uint32_t* actualCount, uint32_t rawMode)
+{
+    if (int rc = requireInit()) return rc;
+    if (!target || !out || !actualCount || maxCount == 0) return VG_ERR_INVALID_PARAM;
+    return VgDumpHandles2(NULL, 0, target, out, maxCount, actualCount, rawMode);
+}
+
+VG_EXPORT int32_t vgEnumRegions(uint64_t dtb, VgRegionInfo* out,
+                                uint32_t maxCount, uint32_t* actualCount)
+{
+    if (int rc = requireInit()) return rc;
+    if (!out || !actualCount || maxCount == 0) return VG_ERR_INVALID_PARAM;
+    return VgEnumRegions(dtb, out, maxCount, actualCount);
+}
+
+VG_EXPORT int32_t vgSearchVirtEx(uint64_t dtb, const uint8_t* pat, const uint8_t* mask,
+                                 uint32_t patLen, uint32_t maxResults,
+                                 uint64_t* results, uint32_t* found, uint32_t flags)
+{
+    if (int rc = requireInit()) return rc;
+    return VgSearchVirtEx(dtb, pat, mask, patLen, maxResults, results, found, flags);
+}
+
+VG_EXPORT int32_t vgInitKernel(VgKernelInfo* out)
+{
+    if (int rc = requireInit()) return rc;
+    return VgInitKernel(NULL, 0, out);
+}
+
+VG_EXPORT int32_t vgGetKernelInfo(VgKernelInfo* out)
+{
+    if (int rc = requireInit()) return rc;
+    return VgGetKernelInfo(out);
+}
+
+VG_EXPORT int32_t vgGuardInstall(const VgGuardConfig* cfg, VgGuardState* out)
+{
+    if (int rc = requireInit()) return rc;
+    if (!cfg) return VG_ERR_INVALID_PARAM;
+    if (cfg->structSize != sizeof(VgGuardConfig)) {
+        VGERR("API", "VgGuardConfig boyutu uyusmuyor (ABI)");
+        return VG_ERR_INVALID_PARAM;
+    }
+    return VgGuardInstall(cfg, out);
+}
+
+VG_EXPORT int32_t vgGuardRemove(uint64_t* blockedOut)
+{
+    if (int rc = requireInit()) return rc;
+    return VgGuardRemove(blockedOut);
+}
+
+VG_EXPORT int32_t vgGuardStats(VgGuardStats* out)
+{
+    if (int rc = requireInit()) return rc;
+    if (!out) return VG_ERR_INVALID_PARAM;
+    return VgGuardGetStats(out);
+}

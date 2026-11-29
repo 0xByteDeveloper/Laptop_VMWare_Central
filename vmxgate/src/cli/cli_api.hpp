@@ -25,6 +25,16 @@ typedef int32_t  (*PFN_vgScanVirt)(uint64_t, const void*, uint32_t, uint32_t, ui
 typedef int32_t  (*PFN_vgScanPhys)(const void*, uint32_t, uint32_t, uint64_t*, uint32_t*);
 typedef int32_t  (*PFN_vgDumpHandles)(uint64_t, VgHandleEntry*, uint32_t, uint32_t*);
 typedef int32_t  (*PFN_vgDiagnose)(void);
+// v1.5
+typedef int32_t  (*PFN_vgScanThreads)(VgThreadInfo*, uint32_t, uint32_t*);
+typedef int32_t  (*PFN_vgDumpHandles2)(const VgProcess*, VgHandleInfo*, uint32_t, uint32_t*, uint32_t);
+typedef int32_t  (*PFN_vgEnumRegions)(uint64_t, VgRegionInfo*, uint32_t, uint32_t*);
+typedef int32_t  (*PFN_vgSearchVirtEx)(uint64_t, const uint8_t*, const uint8_t*, uint32_t, uint32_t, uint64_t*, uint32_t*, uint32_t);
+typedef int32_t  (*PFN_vgInitKernel)(VgKernelInfo*);
+typedef int32_t  (*PFN_vgGetKernelInfo)(VgKernelInfo*);
+typedef int32_t  (*PFN_vgGuardInstall)(const VgGuardConfig*, VgGuardState*);
+typedef int32_t  (*PFN_vgGuardRemove)(uint64_t*);
+typedef int32_t  (*PFN_vgGuardStats)(VgGuardStats*);
 
 struct ApiTable {
     HMODULE h;
@@ -45,6 +55,16 @@ struct ApiTable {
     PFN_vgScanPhys      scanPhys;
     PFN_vgDumpHandles   dumpHandles;
     PFN_vgDiagnose      diagnose;
+    // v1.5
+    PFN_vgScanThreads   scanThreads;
+    PFN_vgDumpHandles2  dumpHandles2;
+    PFN_vgEnumRegions   enumRegions;
+    PFN_vgSearchVirtEx  searchVirtEx;
+    PFN_vgInitKernel    initKernel;
+    PFN_vgGetKernelInfo getKernelInfo;
+    PFN_vgGuardInstall  guardInstall;
+    PFN_vgGuardRemove   guardRemove;
+    PFN_vgGuardStats    guardStats;
 };
 
 extern ApiTable A;

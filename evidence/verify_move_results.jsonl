@@ -1,0 +1,8 @@
+{"i": 0, "dir": 3, "dirName": "YUKARI", "before": [1, 2], "after": [1, 1], "status": "OK", "enters": 1, "dt": 48.4, "t": "17:47:00"}
+{"i": 1, "dir": 2, "dirName": "SAGA", "before": [1, 1], "after": [2, 1], "status": "OK", "enters": 1, "dt": 46.2, "t": "17:47:59"}
+{"i": 2, "dir": 1, "dirName": "SOL", "before": [2, 1], "after": [2, 1], "status": "NO_MOVE", "enters": 3, "dt": 99.3, "t": "17:49:45"}
+{"i": 3, "dir": 4, "dirName": "ASAGI", "before": [2, 1], "after": [2, 1], "status": "BLOCKED_WALL", "enters": 0, "dt": 7.2, "t": "17:49:59"}
+{"i": 4, "dir": 3, "dirName": "YUKARI", "before": [2, 1], "after": [2, 1], "status": "BLOCKED_WALL", "enters": 0, "dt": 6.8, "t": "17:50:14"}
+{"i": 5, "dir": 2, "dirName": "SAGA", "before": [2, 1], "after": [3, 1], "status": "OK", "enters": 1, "dt": 50.3, "t": "17:51:12"}
+{"i": 6, "dir": 1, "dirName": "SOL", "before": [3, 1], "after": [2, 1], "status": "OK", "enters": 1, "dt": 49.8, "t": "17:52:09"}
+{"i": 7, "dir": 4, "dirName": "ASAGI", "before": [2, 1], "after": [2, 1], "status": "BLOCKED_WALL", "enters": 0, "dt": 6.8, "t": "17:52:23"}

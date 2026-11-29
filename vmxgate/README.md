@@ -443,3 +443,81 @@ park halindeydi — harici ENTER gerekmedi (bkz. §13.1/1).
 
 Kanıt: `evidence/moveplayer_kanit_zinciri.txt` (v2 günlükleri:
 `evidence/move_v2_log.txt`), ekran görüntüleri `evidence/screenshots/`.
+
+---
+
+## 14. v1.5 — DERİN INTROSPECTION PAKETİ (2026-11-29/30)
+
+### 14.1 Yeni komutlar (tam liste: `vmxgate3.exe help`)
+
+```text
+psfull [pid|*ad]      süreç listesi TÜM değerlerle: oturum, thread sayısı,
+                      token, EPROCESS VA, oluşturma zamanı, PEB, ImagePath,
+                      CommandLine (alanlar canlı oylamayla kalibre)
+threads <pid|*ad>     süreç thread'leri: TID, durum, bekleme nedeni,
+                      StartAddress, Win32Start, TEB, KTHREAD GPA
+                      (ETHREAD fiziksel taraması + alan oylaması)
+handles <pid|*ad>     handle tablosu v2: kalibre edilmiş nesne çözücü
+                      (5 dönüşüm adayı canlı EPROCESS çapasıyla yarışır),
+                      erişim maskesi, tip adı (ObTypeIndexTable destekli)
+pe <pid|*ad> <mod>    modül PE çözümlemesi: section tablosu, EXPORTLAR
+                      (python27.dll!Py_None gibi), importlar
+vads / free <pid|*ad> VA-uzay haritası: eşlenmiş/standby bölgeler +
+                      SERBEST boşluklar (sayfa tablosundan; metin2client
+                      örneğindeki "free bellek" görünümü)
+search <pid|*ad> ...  jokerli (??) desen, dize, değer (u32/u64/i32/i64)
+                      araması; --max sonuc sınırı
+peek <pid|*ad> <va>   adresin ilk N baytı (varsayılan 5)
+ver                   VMware sürümü (vmware-vmx.exe dosya sürümü) + host
+                      CPU/RAM/OS bilgisi
+vms                   VM envanteri: kayıtlı VM'ler (inventory.vmls),
+                      hangisi çalışıyor, guestOS, RAM ayarı
+vmstart/vmstop/vmsuspend   vmrun sarmalayıcı (başlat/durdur/askıya al)
+kernel                konuk kernel keşif zinciri (aşağıda)
+guard [--dur] [--prefix]   CE-GUARD: NtOpenProcess yakala&engelle (bkz.
+                      docs/CE_GUARD.md)
+```
+
+### 14.2 v1.5 kök-neden düzeltmeleri (canlı saha bulguları)
+
+1. **`VgProcess.linksVa` flink kayması**: eski kod süreç listesinde
+   `linksVa` alanına FLINK değerini (bir SONRAKİ sürecin links VA'sini)
+   yazıyordu → "linksVa - offsLinks" bir sonraki sürecin EPROCESS VA'sini
+   üretiyordu → thread/handle/kernel çapaları hep bir kaymış (thread'ler
+   yanlış sürece atfediliyor, handle çözücüsü çapa bulamıyordu). Düzeltme:
+   pslist yürüyüşünden (GPA→VA) haritası toplanır, her süreçe KENDİ VA'si
+   atanır. TEB ClientId ile çapraz doğrulandı.
+2. **Transition (standby) sayfalar**: askıdaki VM'de hedef sürecin kullanıcı
+   sayfaları transition'a düşebiliyor (PTE.present=0, bit11=1, PFN geçerli —
+   veri RAM'de!). Sayfa gezgini artık bunları çeviriyor → "hedefe ait trap
+   frame bulunamadı" hatasının kök nedeni çözüldü (x1).
+3. **KPTI KERNEL CR3 ayrımı**: System+0x28 (DirectoryTableBase) bazı
+   sistemlerde nt imajını eşlemeyen görünüm veriyor. Kernel CR3,
+   self-referans PML4'ler taranarak "nt başlığını eşleyen tablo" olarak
+   bulunur (kanıt: 0x1AA000).
+4. **Handle girdi kodlaması**: Win10 18363'te `nesne = 0xFFFF000000000000 |
+   (q0 >> 16)` (T1) — v1'in ham işaretçi varsayımı yanlıştı; v2 çözücü
+   kodlamayı canlı çapayla kendisi keşfeder.
+5. **Sayfa-parça okumaları**: nt imajının içinde eşlenmemiş sayfa delikleri
+   var — 64KB toplu okuma başarısız oluyor; sayfa-sayfa + kayan tampon.
+
+### 14.3 `kernel` keşif zinciri (hepsi PDB'siz, RAM'den)
+
+```
+[0] KERNEL CR3   self-ref PML4 + nt-başlığı eşleme testi (KPTI)
+[1] nt tabanı    fiziksel PE taraması (4-32MB) + phys→VA (slot 0x1F0) +
+                 NtOpenProcess EXPORT doğrulaması
+                 (örnek: nt=0xFFFFF80132E0A000, NtOpenProcess=0xFFFFF80133426A30)
+[2] KPCR         sayfa-hizalı self-gösterge taraması; gs:0x188 →
+                 CurrentThread; KTHREAD→Process ofseti System EPROCESS ile
+                 doğrulanır (18363: +0xB8)
+[3] SSN          nt!ZwOpenProcess stub'ından (örnek: 0x26)
+[4] SSDT dizisi  nt sayfalarında 64-girdi imza taraması +
+                 SSDT[SSN] == NtOpenProcess ALTIN çapraz doğrulaması
+[5] PsProcessType → ObTypeIndexTable (handle tip adları için)
+[6] nt .text sonu mağarası (guard stub yuvası)
+```
+
+Ayrıntılı dokümanlar: `docs/METHODS.md` (ring/hipervizör mimarisi),
+`docs/CE_GUARD.md` (OpenProcess yakalama), `docs/DEPTH_ROADMAP.md`
+(derinlik katmanları + yol haritası).

@@ -170,17 +170,20 @@ def move(direction, max_enters=3):
     log(f"[1] canli probe: {len(frames)} aday frame")
     for f in frames: log("    " + f.strip()[:120])
 
-    # 2) suspend (dogrulamali: calluser'in kendi donukluk denetimi de var)
-    ok_suspend = suspend_vm()
-    if not ok_suspend:
-        log("    ! vmrun list hala vm gosteriyor — bir kez daha suspend deneniyor")
-        ok_suspend = suspend_vm()
-
-    # 3) calluser (vmx canliysa --vmid, degilse --vmem) — VM calisiyorsa ASLA yamama
-    vmid = vmctl.vmx_pid()
+    # 2)+3) suspend + calluser — v1.5 SPAM KORUMALI yeniden deneme disiplini:
+    #    yama olusmazsa (orn. hedef thread o anda syscall parkinda degildi ve
+    #    RAM'de onun DTB'siyle cevrilen bir trap frame yoktu) VM RESUME edilir,
+    #    thread durumu degisir, butun dongu YENIDEN denenir (en fazla 3 kez).
+    #    Yama hic olusmazsa HICBIR ENTER gonderilmez — "konsol spam'i" imkansiz.
     rip_slot = None
+    cave = None
+    patch_ok = False
     out = ""
-    for deneme in range(2):
+    for deneme in range(3):
+        ok_suspend = suspend_vm()
+        if not ok_suspend:
+            log("    ! vmrun list hala vm gosteriyor — bir kez daha suspend")
+            suspend_vm()
         vmid = vmctl.vmx_pid()
         if vmid:
             cmd = f"C:\\ZaiBridgeFolder\\vmxgate3.exe --vmid {vmid} calluser *Test_64.exe --dll Test_64.exe --func MovePlayer --rcx {direction} --yes"
@@ -191,19 +194,27 @@ def move(direction, max_enters=3):
         out = sh(cmd, timeout=400)
         if "VM CALISIYOR" in out:
             log("    ! calluser: VM hala calisiyor — suspend tekrar")
-            suspend_vm()
             continue
-        break
-    key = [l for l in out.splitlines() if any(k in l for k in
-           ["[1]","[2]","[4]","[5]","[6]","[7]","[8]","[9]","SHELLCODE","rcx=","RIP slot","RSP slot","HATA","HAZIR","SECILEN"])]
-    for l in key: log("    " + l.strip()[:150])
-    m = re.search(r"ripSlot GPA 0x([0-9A-Fa-f]+)", out)
-    if m: rip_slot = int(m.group(1), 16)
-    m2 = re.search(r"RIP slot: 0x[0-9A-F]+ -> 0x([0-9A-Fa-f]+) OK", out)
-    cave = int(m2.group(1), 16) if m2 else None
-    log(f"    ripSlot GPA = {hex(rip_slot) if rip_slot else '?'}  cave = {hex(cave) if cave else '?'}")
-    if any("HATA" in l for l in key):
-        log("[3] HATA: yama olusamadi — VM yine de devam ettiriliyor")
+        m = re.search(r"ripSlot GPA 0x([0-9A-Fa-f]+)", out)
+        m2 = re.search(r"RIP slot: 0x[0-9A-F]+ -> 0x([0-9A-Fa-f]+) OK", out)
+        key = [l for l in out.splitlines() if any(k in l for k in
+               ["[1]","[4]","[5]","[6]","[7]","[9]","SHELLCODE","rcx=","RIP slot","RSP slot","HATA","HAZIR","SECILEN"])]
+        for l in key: log("    " + l.strip()[:150])
+        if m and m2:
+            rip_slot = int(m.group(1), 16)
+            cave = int(m2.group(1), 16)
+            patch_ok = True
+            log(f"    ripSlot GPA = {hex(rip_slot)}  cave = {hex(cave)}  (yama HAZIR)")
+            break
+        log(f"    ! deneme {deneme+1}/3: yama olusamadi — VM devam ettirilip tekrar denenecek")
+        resume_vm()
+        wait_guest_up(60)
+
+    if not patch_ok:
+        log("[3] HATA: 3 denemede yama olusamadi (frame yok) — ENTER GONDERILMIYOR (spam korumasi)")
+        log("    (VM suspend kaldiysa devam ettiriliyor)")
+        resume_vm()
+        return ("NO_PATCH", g0)
 
     # 4) resume
     resume_vm()
