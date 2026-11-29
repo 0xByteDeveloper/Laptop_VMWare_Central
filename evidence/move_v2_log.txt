@@ -1,0 +1,320 @@
+
+==============================================================
+===== MovePlayer(3) [YUKARI(-y)] =====
+==============================================================
+[0] ONCE: konum=(1,2) skor=9999 yem=80 can=3
+[.] hedef hucre (1,1) = '@' (serbest)
+[1] canli probe: 1 aday frame
+    [ 0] RIP=00007FF88A25C184 RSP=000000286C75F6C8 NtReadFile
+[*] VM askiya aliniyor (vmrun suspend)...
+    -> {"raw": ""}
+    19:13:18.428 INF [INIT    ] BAGLANTI HAZIR — konuk fiziksel bellegi okunabilir/yazilabilir.
+    [1] HEDEF: Test_64.exe (PID 4172)  EPROCESS GPA 0x308B3080  DTB 0x5A366000
+    [2] HATA: konuk SystemTime ilerliyor — VM CALISIYOR.
+    ripSlot GPA = ?  cave = ?
+[3] HATA: yama olusamadi — VM yine de devam ettiriliyor
+    -> {"raw": ""}
+[4] VM devam ettirildi, konuk ayaga kalkmasi bekleniyor...
+    konuk ayakta (3s) — konum=(1,2)
+    * VMware pencere rect=(474,67)-(2087,846) -> baslik cubugu tiklamasi (1280,79)
+    * Ctrl+G + ENTER gonderildi
+[5] ENTER #1: konum = (1, 2)
+    * VMware pencere rect=(474,67)-(2087,846) -> baslik cubugu tiklamasi (1280,79)
+    * Ctrl+G + ENTER gonderildi
+[5] ENTER #2: konum = (1, 2)
+    * VMware pencere rect=(474,67)-(2087,846) -> baslik cubugu tiklamasi (1280,79)
+    * Ctrl+G + ENTER gonderildi
+[5] ENTER #3: konum = (1, 2)
+[6] SONUC: konum degismedi — hareket tetiklenemedi veya oyun reddetti
+
+FINAL: NO_MOVE
+
+==============================================================
+===== MovePlayer(3) [YUKARI(-y)] =====
+==============================================================
+[0] ONCE: konum=(1,2) skor=9999 yem=80 can=3
+[.] hedef hucre (1,1) = '@' (serbest)
+[1] canli probe: 1 aday frame
+    [ 0] RIP=00007FF88A25C184 RSP=000000286C75F6C8 NtReadFile
+[*] VM askiya aliniyor (vmrun suspend)...
+    -> {"exit": 0, "out": "", "timeout": false, "vmx": "C:\\Users\\Admin\\Documents\\Virtual Machines\\Clone of Admib\\Clone of Admib.vmx", "name": "Clone of Admib"}
+    vmrun list: 0 calisan vm -> []
+    vmx yok -> vmem: C:\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib-d195f1ed.vmem
+    19:15:44.170 INF [INIT    ] BAGLANTI HAZIR — konuk fiziksel bellegi okunabilir/yazilabilir.
+    [1] HEDEF: Test_64.exe (PID 4172)  EPROCESS GPA 0x308B3080  DTB 0x5A366000
+    [2] Konuk donmus (SystemTime @0x7FFE0014 sabit: 0x1DD801CDC85A4E6) — guvenli
+    [4] test_64.exe!MovePlayer = 0x7FF6073E14C0 (RVA 0x14C0)
+    [5] SECILEN CERCEVE (aday 1/1): ripSlot GPA 0x38901C68
+    [6] CODE CAVE: 0x7FF6073E2690 (2416 bayt olum dolgu, sahibi: test_64.exe .text sonu)
+    [7] SHELLCODE (52 bayt) mağaraya yaziliyor:
+    rcx=0x3 rdx=0x0 r8=0x0 r9=0x0 -> 0x7FF6073E14C0
+    [7] yazildi + geri okundu (dogrulandi)
+    [8] userRSP 0x286C75F6C8 paritesi: 8 (temiz)
+    [9] TRAP FRAME YAMASI: RIP slot <- shellcode, RSP slot <- frameRsp
+    RIP slot: 0x7FF88A25C184 -> 0x7FF6073E2690 OK
+    RSP slot: 0x286C75F6C8 -> 0x286C75F6C8 OK
+    HAZIR. Simdi VM'i devam ettirin:  zbx vm start 0
+    ripSlot GPA = 0x38901c68  cave = 0x7ff6073e2690
+    -> {"exit": 0, "out": "", "timeout": false, "started": true, "vmx": "C:\\Users\\Admin\\Documents\\Virtual Machines\\Clone of Admib\\Clone of Admib.vmx", "name": "C
+[4] VM devam ettirildi, konuk ayaga kalkmasi bekleniyor...
+    konuk ayakta (3s) — konum=(1,2)
+    * VMware pencere rect=(474,67)-(2087,846) -> baslik cubugu tiklamasi (1280,79)
+    * Ctrl+G + ENTER gonderildi
+[5] ENTER #1: konum = (1, 1)
+[6] SONUC: (1,2) -> (1,1)  [YUKARI(-y)]  skor 9999->9999 yem 80->80
+
+FINAL: OK
+
+==============================================================
+===== MovePlayer(2) [SAGA(+x)] =====
+==============================================================
+[0] ONCE: konum=(1,1) skor=9999 yem=80 can=3
+[.] hedef hucre (2,1) = ' ' (serbest)
+[1] canli probe: 1 aday frame
+    [ 0] RIP=00007FF88A25C184 RSP=000000286C75F6C8 NtReadFile
+[*] VM askiya aliniyor (vmrun suspend)...
+    -> {"exit": 0, "out": "", "timeout": false, "vmx": "C:\\Users\\Admin\\Documents\\Virtual Machines\\Clone of Admib\\Clone of Admib.vmx", "name": "Clone of Admib"}
+    vmrun list: 0 calisan vm -> []
+    vmx yok -> vmem: C:\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib-d195f1ed.vmem
+    19:16:50.677 INF [INIT    ] BAGLANTI HAZIR — konuk fiziksel bellegi okunabilir/yazilabilir.
+    [1] HEDEF: Test_64.exe (PID 4172)  EPROCESS GPA 0x308B3080  DTB 0x5A366000
+    [2] Konuk donmus (SystemTime @0x7FFE0014 sabit: 0x1DD801D043CF9E6) — guvenli
+    [4] test_64.exe!MovePlayer = 0x7FF6073E14C0 (RVA 0x14C0)
+    [5] SECILEN CERCEVE (aday 1/1): ripSlot GPA 0x38901C68
+    [6] CODE CAVE: 0x7FF6073E2690 (2416 bayt olum dolgu, sahibi: test_64.exe .text sonu)
+    [7] SHELLCODE (52 bayt) mağaraya yaziliyor:
+    rcx=0x2 rdx=0x0 r8=0x0 r9=0x0 -> 0x7FF6073E14C0
+    [7] yazildi + geri okundu (dogrulandi)
+    [8] userRSP 0x286C75F6C8 paritesi: 8 (temiz)
+    [9] TRAP FRAME YAMASI: RIP slot <- shellcode, RSP slot <- frameRsp
+    RIP slot: 0x7FF88A25C184 -> 0x7FF6073E2690 OK
+    RSP slot: 0x286C75F6C8 -> 0x286C75F6C8 OK
+    HAZIR. Simdi VM'i devam ettirin:  zbx vm start 0
+    ripSlot GPA = 0x38901c68  cave = 0x7ff6073e2690
+    -> {"exit": 0, "out": "", "timeout": false, "started": true, "vmx": "C:\\Users\\Admin\\Documents\\Virtual Machines\\Clone of Admib\\Clone of Admib.vmx", "name": "C
+[4] VM devam ettirildi, konuk ayaga kalkmasi bekleniyor...
+    konuk ayakta (4s) — konum=(1,1)
+    * VMware pencere rect=(474,67)-(2087,846) -> baslik cubugu tiklamasi (1280,79)
+    * Ctrl+G + ENTER gonderildi
+[5] ENTER #1: konum = (2, 1)
+[6] SONUC: (1,1) -> (2,1)  [SAGA(+x)]  skor 9999->9999 yem 80->80
+
+FINAL: OK
+
+==============================================================
+===== MovePlayer(1) [SOL] =====
+==============================================================
+[0] ONCE: konum=(2,1) skor=9999 yem=80 can=3
+[.] hedef hucre (1,1) = '@' (serbest)
+[1] canli probe: 1 aday frame
+    [ 0] RIP=00007FF88A25C1C4 RSP=000000286C75E278 NtWriteFile
+[*] VM askiya aliniyor (vmrun suspend)...
+    -> {"exit": 0, "out": "", "timeout": false, "vmx": "C:\\Users\\Admin\\Documents\\Virtual Machines\\Clone of Admib\\Clone of Admib.vmx", "name": "Clone of Admib"}
+    vmrun list: 0 calisan vm -> []
+    vmx yok -> vmem: C:\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib-d195f1ed.vmem
+    19:17:46.410 INF [INIT    ] BAGLANTI HAZIR — konuk fiziksel bellegi okunabilir/yazilabilir.
+    [1] HEDEF: Test_64.exe (PID 4172)  EPROCESS GPA 0x308B3080  DTB 0x5A366000
+    [2] Konuk donmus (SystemTime @0x7FFE0014 sabit: 0x1DD801D25EB3EF0) — guvenli
+    [4] test_64.exe!MovePlayer = 0x7FF6073E14C0 (RVA 0x14C0)
+    [5] SECILEN CERCEVE (aday 1/1): ripSlot GPA 0x38901C68
+    [6] CODE CAVE: 0x7FF6073E2690 (2416 bayt olum dolgu, sahibi: test_64.exe .text sonu)
+    [7] SHELLCODE (52 bayt) mağaraya yaziliyor:
+    rcx=0x1 rdx=0x0 r8=0x0 r9=0x0 -> 0x7FF6073E14C0
+    [7] yazildi + geri okundu (dogrulandi)
+    [8] userRSP 0x286C75F6C8 paritesi: 8 (temiz)
+    [9] TRAP FRAME YAMASI: RIP slot <- shellcode, RSP slot <- frameRsp
+    RIP slot: 0x7FF88A25C184 -> 0x7FF6073E2690 OK
+    RSP slot: 0x286C75F6C8 -> 0x286C75F6C8 OK
+    HAZIR. Simdi VM'i devam ettirin:  zbx vm start 0
+    ripSlot GPA = 0x38901c68  cave = 0x7ff6073e2690
+    -> {"exit": 0, "out": "", "timeout": false, "started": true, "vmx": "C:\\Users\\Admin\\Documents\\Virtual Machines\\Clone of Admib\\Clone of Admib.vmx", "name": "C
+[4] VM devam ettirildi, konuk ayaga kalkmasi bekleniyor...
+    konuk ayakta (3s) — konum=(2,1)
+    * VMware pencere rect=(474,67)-(2087,846) -> baslik cubugu tiklamasi (1280,79)
+    * Ctrl+G + ENTER gonderildi
+[5] ENTER #1: konum = (1, 1)
+[6] SONUC: (2,1) -> (1,1)  [SOL]  skor 9999->9999 yem 80->80
+
+FINAL: OK
+
+==============================================================
+===== MovePlayer(4) [ASAGI(+y)] =====
+==============================================================
+[0] ONCE: konum=(1,1) skor=9999 yem=80 can=3
+[.] hedef hucre (1,2) = ' ' (serbest)
+[1] canli probe: 1 aday frame
+    [ 0] RIP=00007FF88A25C1C4 RSP=000000286C75DCD8 NtWriteFile
+[*] VM askiya aliniyor (vmrun suspend)...
+    -> {"exit": 0, "out": "", "timeout": false, "vmx": "C:\\Users\\Admin\\Documents\\Virtual Machines\\Clone of Admib\\Clone of Admib.vmx", "name": "Clone of Admib"}
+    vmrun list: 0 calisan vm -> []
+    vmx yok -> vmem: C:\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib-d195f1ed.vmem
+    19:18:53.909 INF [INIT    ] BAGLANTI HAZIR — konuk fiziksel bellegi okunabilir/yazilabilir.
+    [1] HEDEF: Test_64.exe (PID 4172)  EPROCESS GPA 0x308B3080  DTB 0x5A366000
+    [2] Konuk donmus (SystemTime @0x7FFE0014 sabit: 0x1DD801D4D72A91E) — guvenli
+    [4] test_64.exe!MovePlayer = 0x7FF6073E14C0 (RVA 0x14C0)
+    [5] SECILEN CERCEVE (aday 1/1): ripSlot GPA 0x38901C68
+    [6] CODE CAVE: 0x7FF6073E2690 (2416 bayt olum dolgu, sahibi: test_64.exe .text sonu)
+    [7] SHELLCODE (52 bayt) mağaraya yaziliyor:
+    rcx=0x4 rdx=0x0 r8=0x0 r9=0x0 -> 0x7FF6073E14C0
+    [7] yazildi + geri okundu (dogrulandi)
+    [8] userRSP 0x286C75E278 paritesi: 8 (temiz)
+    [9] TRAP FRAME YAMASI: RIP slot <- shellcode, RSP slot <- frameRsp
+    RIP slot: 0x7FF88A25C1C4 -> 0x7FF6073E2690 OK
+    RSP slot: 0x286C75E278 -> 0x286C75E278 OK
+    HAZIR. Simdi VM'i devam ettirin:  zbx vm start 0
+    ripSlot GPA = 0x38901c68  cave = 0x7ff6073e2690
+    -> {"exit": 0, "out": "", "timeout": false, "started": true, "vmx": "C:\\Users\\Admin\\Documents\\Virtual Machines\\Clone of Admib\\Clone of Admib.vmx", "name": "C
+[4] VM devam ettirildi, konuk ayaga kalkmasi bekleniyor...
+    konuk ayakta (4s) — konum=(1,2)
+    * VMware pencere rect=(474,67)-(2087,846) -> baslik cubugu tiklamasi (1280,79)
+    * Ctrl+G + ENTER gonderildi
+[5] ENTER #1: konum = (1, 2)
+[6] SONUC: (1,1) -> (1,2)  [ASAGI(+y)]  skor 9999->9999 yem 80->80
+
+FINAL: OK
+    * VMware pencere rect=(474,67)-(2087,846) -> baslik cubugu tiklamasi (1280,79)
+    * Ctrl+G + ENTER gonderildi
+
+==============================================================
+===== MovePlayer(3) [YUKARI(-y)] =====
+==============================================================
+[0] ONCE: konum=(1,2) skor=9999 yem=80 can=3
+[.] hedef hucre (1,1) = ' ' (serbest)
+[1] canli probe: 1 aday frame
+    [ 0] RIP=00007FF88A25C1C4 RSP=000000286C75E278 NtWriteFile
+[*] VM askiya aliniyor (vmrun suspend)...
+    -> {"exit": 0, "out": "", "timeout": false, "vmx": "C:\\Users\\Admin\\Documents\\Virtual Machines\\Clone of Admib\\Clone of Admib.vmx", "name": "Clone of Admib"}
+    vmrun list: 0 calisan vm -> []
+    vmx yok -> vmem: C:\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib-d195f1ed.vmem
+    19:28:50.816 INF [INIT    ] BAGLANTI HAZIR — konuk fiziksel bellegi okunabilir/yazilabilir.
+    [1] HEDEF: Test_64.exe (PID 4172)  EPROCESS GPA 0x308B3080  DTB 0x5A366000
+    [2] Konuk donmus (SystemTime @0x7FFE0014 sabit: 0x1DD801EAFE89255) — guvenli
+    [4] test_64.exe!MovePlayer = 0x7FF6073E14C0 (RVA 0x14C0)
+    [5] SECILEN CERCEVE (aday 1/1): ripSlot GPA 0x38901C68
+    [6] CODE CAVE: 0x7FF6073E2690 (2416 bayt olum dolgu, sahibi: test_64.exe .text sonu)
+    [7] SHELLCODE (52 bayt) mağaraya yaziliyor:
+    rcx=0x3 rdx=0x0 r8=0x0 r9=0x0 -> 0x7FF6073E14C0
+    [7] yazildi + geri okundu (dogrulandi)
+    [8] userRSP 0x286C75E238 paritesi: 8 (temiz)
+    [9] TRAP FRAME YAMASI: RIP slot <- shellcode, RSP slot <- frameRsp
+    RIP slot: 0x7FF88A25C1C4 -> 0x7FF6073E2690 OK
+    RSP slot: 0x286C75E238 -> 0x286C75E238 OK
+    HAZIR. Simdi VM'i devam ettirin:  zbx vm start 0
+    ripSlot GPA = 0x38901c68  cave = 0x7ff6073e2690
+    -> {"exit": 0, "out": "", "timeout": false, "started": true, "vmx": "C:\\Users\\Admin\\Documents\\Virtual Machines\\Clone of Admib\\Clone of Admib.vmx", "name": "C
+[4] VM devam ettirildi, konuk ayaga kalkmasi bekleniyor...
+    konuk ayakta (4s) — konum=(1,1)
+    * VMware pencere rect=(474,67)-(2087,846) -> baslik cubugu tiklamasi (1280,79)
+    * Ctrl+G + ENTER gonderildi
+[5] ENTER #1: konum = (1, 1)
+[6] SONUC: (1,2) -> (1,1)  [YUKARI(-y)]  skor 9999->9999 yem 80->80
+
+FINAL: OK
+
+==============================================================
+===== MovePlayer(2) [SAGA(+x)] =====
+==============================================================
+[0] ONCE: konum=(1,1) skor=9999 yem=80 can=3
+[.] hedef hucre (2,1) = ' ' (serbest)
+[1] canli probe: 1 aday frame
+    [ 0] RIP=00007FF88A25C1C4 RSP=000000286C75E278 NtWriteFile
+[*] VM askiya aliniyor (vmrun suspend)...
+    -> {"exit": 0, "out": "", "timeout": false, "vmx": "C:\\Users\\Admin\\Documents\\Virtual Machines\\Clone of Admib\\Clone of Admib.vmx", "name": "Clone of Admib"}
+    vmrun list: 0 calisan vm -> []
+    vmx yok -> vmem: C:\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib-d195f1ed.vmem
+    19:29:47.028 INF [INIT    ] BAGLANTI HAZIR — konuk fiziksel bellegi okunabilir/yazilabilir.
+    [1] HEDEF: Test_64.exe (PID 4172)  EPROCESS GPA 0x308B3080  DTB 0x5A366000
+    [2] Konuk donmus (SystemTime @0x7FFE0014 sabit: 0x1DD801ED30577DA) — guvenli
+    [4] test_64.exe!MovePlayer = 0x7FF6073E14C0 (RVA 0x14C0)
+    [5] SECILEN CERCEVE (aday 1/1): ripSlot GPA 0x38901C68
+    [6] CODE CAVE: 0x7FF6073E2690 (2416 bayt olum dolgu, sahibi: test_64.exe .text sonu)
+    [7] SHELLCODE (52 bayt) mağaraya yaziliyor:
+    rcx=0x2 rdx=0x0 r8=0x0 r9=0x0 -> 0x7FF6073E14C0
+    [7] yazildi + geri okundu (dogrulandi)
+    [8] userRSP 0x286C75E278 paritesi: 8 (temiz)
+    [9] TRAP FRAME YAMASI: RIP slot <- shellcode, RSP slot <- frameRsp
+    RIP slot: 0x7FF88A25C1C4 -> 0x7FF6073E2690 OK
+    RSP slot: 0x286C75E278 -> 0x286C75E278 OK
+    HAZIR. Simdi VM'i devam ettirin:  zbx vm start 0
+    ripSlot GPA = 0x38901c68  cave = 0x7ff6073e2690
+    -> {"exit": 0, "out": "", "timeout": false, "started": true, "vmx": "C:\\Users\\Admin\\Documents\\Virtual Machines\\Clone of Admib\\Clone of Admib.vmx", "name": "C
+[4] VM devam ettirildi, konuk ayaga kalkmasi bekleniyor...
+    konuk ayakta (3s) — konum=(2,1)
+    * VMware pencere rect=(474,67)-(2087,846) -> baslik cubugu tiklamasi (1280,79)
+    * Ctrl+G + ENTER gonderildi
+[5] ENTER #1: konum = (2, 1)
+[6] SONUC: (1,1) -> (2,1)  [SAGA(+x)]  skor 9999->9999 yem 80->80
+
+FINAL: OK
+
+==============================================================
+===== MovePlayer(1) [SOL] =====
+==============================================================
+[0] ONCE: konum=(2,1) skor=9999 yem=80 can=3
+[.] hedef hucre (1,1) = ' ' (serbest)
+[1] canli probe: 1 aday frame
+    [ 0] RIP=00007FF88A25C184 RSP=000000286C75F6C8 NtReadFile
+[*] VM askiya aliniyor (vmrun suspend)...
+    -> {"exit": 0, "out": "", "timeout": false, "vmx": "C:\\Users\\Admin\\Documents\\Virtual Machines\\Clone of Admib\\Clone of Admib.vmx", "name": "Clone of Admib"}
+    vmrun list: 0 calisan vm -> []
+    vmx yok -> vmem: C:\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib-d195f1ed.vmem
+    19:30:53.909 INF [INIT    ] BAGLANTI HAZIR — konuk fiziksel bellegi okunabilir/yazilabilir.
+    [1] HEDEF: Test_64.exe (PID 4172)  EPROCESS GPA 0x308B3080  DTB 0x5A366000
+    [2] Konuk donmus (SystemTime @0x7FFE0014 sabit: 0x1DD801EFAA9A15D) — guvenli
+    [4] test_64.exe!MovePlayer = 0x7FF6073E14C0 (RVA 0x14C0)
+    [5] SECILEN CERCEVE (aday 1/1): ripSlot GPA 0x38901C68
+    [6] CODE CAVE: 0x7FF6073E2690 (2416 bayt olum dolgu, sahibi: test_64.exe .text sonu)
+    [7] SHELLCODE (52 bayt) mağaraya yaziliyor:
+    rcx=0x1 rdx=0x0 r8=0x0 r9=0x0 -> 0x7FF6073E14C0
+    [7] yazildi + geri okundu (dogrulandi)
+    [8] userRSP 0x286C75E278 paritesi: 8 (temiz)
+    [9] TRAP FRAME YAMASI: RIP slot <- shellcode, RSP slot <- frameRsp
+    RIP slot: 0x7FF88A25C1C4 -> 0x7FF6073E2690 OK
+    RSP slot: 0x286C75E278 -> 0x286C75E278 OK
+    HAZIR. Simdi VM'i devam ettirin:  zbx vm start 0
+    ripSlot GPA = 0x38901c68  cave = 0x7ff6073e2690
+    -> {"exit": 0, "out": "", "timeout": false, "started": true, "vmx": "C:\\Users\\Admin\\Documents\\Virtual Machines\\Clone of Admib\\Clone of Admib.vmx", "name": "C
+[4] VM devam ettirildi, konuk ayaga kalkmasi bekleniyor...
+    konuk ayakta (3s) — konum=(1,1)
+    * VMware pencere rect=(474,67)-(2087,846) -> baslik cubugu tiklamasi (1280,79)
+    * Ctrl+G + ENTER gonderildi
+[5] ENTER #1: konum = (1, 1)
+[6] SONUC: (2,1) -> (1,1)  [SOL]  skor 9999->9999 yem 80->80
+
+FINAL: OK
+
+==============================================================
+===== MovePlayer(4) [ASAGI(+y)] =====
+==============================================================
+[0] ONCE: konum=(1,1) skor=9999 yem=80 can=3
+[.] hedef hucre (1,2) = '@' (serbest)
+[1] canli probe: 1 aday frame
+    [ 0] RIP=00007FF88A25C1C4 RSP=000000286C75E278 NtWriteFile
+[*] VM askiya aliniyor (vmrun suspend)...
+    -> {"exit": 0, "out": "", "timeout": false, "vmx": "C:\\Users\\Admin\\Documents\\Virtual Machines\\Clone of Admib\\Clone of Admib.vmx", "name": "Clone of Admib"}
+    vmrun list: 0 calisan vm -> []
+    vmx yok -> vmem: C:\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib-d195f1ed.vmem
+    19:31:55.205 INF [INIT    ] BAGLANTI HAZIR — konuk fiziksel bellegi okunabilir/yazilabilir.
+    [1] HEDEF: Test_64.exe (PID 4172)  EPROCESS GPA 0x308B3080  DTB 0x5A366000
+    [2] Konuk donmus (SystemTime @0x7FFE0014 sabit: 0x1DD801F1DCC6DDF) — guvenli
+    [4] test_64.exe!MovePlayer = 0x7FF6073E14C0 (RVA 0x14C0)
+    [5] SECILEN CERCEVE (aday 1/1): ripSlot GPA 0x38901C68
+    [6] CODE CAVE: 0x7FF6073E2690 (2416 bayt olum dolgu, sahibi: test_64.exe .text sonu)
+    [7] SHELLCODE (52 bayt) mağaraya yaziliyor:
+    rcx=0x4 rdx=0x0 r8=0x0 r9=0x0 -> 0x7FF6073E14C0
+    [7] yazildi + geri okundu (dogrulandi)
+    [8] userRSP 0x286C75E278 paritesi: 8 (temiz)
+    [9] TRAP FRAME YAMASI: RIP slot <- shellcode, RSP slot <- frameRsp
+    RIP slot: 0x7FF88A25C1C4 -> 0x7FF6073E2690 OK
+    RSP slot: 0x286C75E278 -> 0x286C75E278 OK
+    HAZIR. Simdi VM'i devam ettirin:  zbx vm start 0
+    ripSlot GPA = 0x38901c68  cave = 0x7ff6073e2690
+    -> {"exit": 0, "out": "", "timeout": false, "started": true, "vmx": "C:\\Users\\Admin\\Documents\\Virtual Machines\\Clone of Admib\\Clone of Admib.vmx", "name": "C
+[4] VM devam ettirildi, konuk ayaga kalkmasi bekleniyor...
+    konuk ayakta (3s) — konum=(1,2)
+    * VMware pencere rect=(474,67)-(2087,846) -> baslik cubugu tiklamasi (1280,79)
+    * Ctrl+G + ENTER gonderildi
+[5] ENTER #1: konum = (1, 2)
+[6] SONUC: (1,1) -> (1,2)  [ASAGI(+y)]  skor 9999->9999 yem 80->80
+
+FINAL: OK

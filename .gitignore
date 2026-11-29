@@ -1,0 +1,35 @@
+# --- gizli / ortam dosyalari (ASLA commit etme) ---
+.env
+**/zbx_config.json
+scripts/gh_askpass.sh
+**/gh_askpass.sh
+
+# --- sandbox calasma artiklari ---
+skills/
+node_modules/
+tool-results/
+download/
+upload/zbx4_kit.zip
+zbx4_kit/
+
+# agir toolchain / calisma dizinleri
+scripts/mingw-setup/
+scripts/bridge_test/
+scripts/chatdata/
+scripts/zbridge_cpp/
+
+# scripts/ altindaki gecici deney ciktilari (kurate edilmis kanitlar evidence/'ta)
+scripts/*.json
+scripts/*.err
+scripts/test64_*.bin
+scripts/moveplayer_live.bin
+scripts/zguest_ps.exe
+scripts/vshot.py
+scripts/ps_shot.sh
+scripts/move_v2.py
+scripts/vmctl.py
+scripts/zb.sh
+scripts/move_cycle.py
+scripts/launch_test64.py
+scripts/dump_test64_pages.py
+scripts/deploy_v*.py

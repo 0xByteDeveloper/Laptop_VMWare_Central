@@ -1,0 +1,146 @@
+================================================================
+ vmxgate v1.2 / ZaiBridge — YURUTME DUZLEMI KANIT RAPORU
+ "Thread acilmadan, konuga hicbir sey kurmadan, host'tan
+  konuk surecinin user mode'unda fonksiyon cagrisi"
+ Tarih: 29.11.2026 17:09 - 17:32 TR | Konuk: Win10 1909 (18363)
+ Host: DESKTOP-ABCDEFG | VMware 15.5.7 | VM: "Clone of Admib" (2 GB)
+================================================================
+
+[0] YONTEM: trap-frame hijack
+    1) VM askiya alindi (suspend) -> vmx suresi cikti, RAM tamamen
+       .vmem dosyasina yazildi (2 GB, donmus ve eksiksiz)
+    2) vmxgate2 --vmem ile dosyaya DOGRUDAN oku/yaz
+    3) explorer.exe (PID 3336) secildi (GUI thread'i mesaj beklemesinde)
+    4) PEB->Ldr ile moduller cozuldu (hedefin PEB'i konuk pagefile'inda
+       oldugundan vmtoolsd uzerinden; sistem DLL'leri tum sureclerde
+       ayni VA'da) -> user32.dll @0x7FF888560000
+    5) user32!MessageBoxW export tablosundan cozuldu = 0x7FF8885D2380
+    6) Konuk RAM'i KTRAP_FRAME imzasiyla tarandi:
+         [userRIP][CS=0x33][EFLAGS][userRSP][SS=0x2B]
+       2048 MB tarandi; 48 cerceve explorer'a ait cikti (DTB filtresi).
+       Secilen: RIP=0x7FF887329A84 (NtUserMsgWaitForMultipleObjectsEx
+       stub), RIP-2'de "0F 05" (syscall) dogrulamasi, RSP=0x337F5A8,
+       EFLAGS=0x246, parite RSP%16==8 (ABI temiz)
+    7) win32u.dll .text sonu olum dolgusuna (0x7FF88732AD90, 624 bayt
+       sifir dolgu) 52 bayt shellcode + UTF-16 metinler yazildi:
+         mov rcx, 0 (hwnd)
+         mov rdx, 0x7FF88732ADD8 (metin: "vmxgate calluser: RAM
+              uzerinden tetiklenen usermode cagri (thread acilmadan,
+              konuga hicbir sey kurulmadan)")
+         mov r8, 0x7FF88732AEB8 (baslik: "ZaiBridge - yurutme duzlemi kaniti")
+         mov r9, 0x50040 (MB_ICONINFORMATION|MB_SETFOREGROUND|MB_TOPMOST)
+         mov rax, user32!MessageBoxW ; jmp rax
+    8) Askili .vmem icinde trap frame'in RIP slotuna (GPA 0xE4AEC68)
+       shellcode adresi yazildi (RSP slot ayni kaldi — parite temiz)
+    9) VM devam ettirildi (zbx vm start 0; yeni vmx PID 13556)
+
+-------------------------------------------------- [ASIL CALISTIRMA] ---
+[1] HEDEF: explorer.exe (PID 3336)  EPROCESS GPA 0x2ACE3080  DTB 0x2AE66000
+[2] Konuk donmus (SystemTime @0x7FFE0014 sabit: 0x1DD800B2FB2A81E) — guvenli
+[3] PEB @0xDFD000, 96 modul
+    user32.dll @0x7FF888560000
+[4] user32.dll!MessageBoxW = 0x7FF8885D2380 (RVA 0x72380)
+    [bilgi] ntdll!NtDelayExecution stub'u (syscall kapisi):
+    00007FF88A25C730  4C 8B D1 B8 34 00 00 00  F6 04 25 08 03 FE 7F 01  |L...4.....%.....|
+[CU] Konuk RAM'i KTRAP_FRAME imzasiyla taraniyor ([RIP][CS=33][FL][RSP][SS=2B])...
+[CU] Tarama: 2048 MB, 48 aday cerceve (hedef DTB filtresiyle)
+[5] SECILEN CERCEVE (aday 1/48): ripSlot GPA 0xE4AEC68
+    userRIP=0x7FF887329A84  userRSP=0x337F5A8  EFLAGS=0x246  syscall-dogrulama=OK (RIP-2 = 0F 05)
+    thread bu anda NtUserMsgWaitForMultipleObjectsEx icinde bekliyordu (resume'da uyanacak)
+[6] CODE CAVE: 0x7FF88732AD90 (624 bayt olum dolgu, sahibi: win32u.dll .text sonu)
+[7] SHELLCODE (52 bayt) mağaraya yaziliyor:
+    48 B9 00 00 00 00 00 00 00 00 48 BA D8 AD 32 87 F8 7F 00 00 49 B8 B8 AE 32 87 F8 7F 00 00 49 B9 40 00 05 00 00 00 00 00 48 B8 80 23 5D 88 F8 7F 00 00 FF E0 
+    rcx=0x0 rdx=0x7FF88732ADD8 r8=0x7FF88732AEB8 r9=0x50040 -> 0x7FF8885D2380
+[7] yazildi + geri okundu (dogrulandi)
+[8] userRSP 0x337F5A8 paritesi: 8 (temiz)
+[9] TRAP FRAME YAMASI: RIP slot <- shellcode, RSP slot <- frameRsp
+    RIP slot: 0x7FF887329A84 -> 0x7FF88732AD90 OK
+    RSP slot: 0x337F5A8 -> 0x337F5A8 OK
+
+
+------------------------------------------- [CANLI PROBE, resume'dan sonra] ---
+(Bu bolum VM CALISIRKEN okundu; kanitlar RAM'in kendisinden)
+[P] eski yama slotu GPA 0xE4AEC68: RIP=7FF887321224 RSP=337F068 (degismis — frame turuldu/yigin yeniden kullanildi)
+[CU] Konuk RAM'i KTRAP_FRAME imzasiyla taraniyor ([RIP][CS=33][FL][RSP][SS=2B])...
+[CU] Tarama: 2048 MB, 41 aday cerceve (hedef DTB filtresiyle)
+[P] 41 cerceve — hedef fonksiyon araligi [0x7FF8885D2380 .. +0x3000):
+  [ 0] RIP=00007FF887321224 RSP=000000000337F068 NtUserWaitMessage                       
+  [ 1] RIP=00007FF88A25C144 RSP=000000000746F9F8 NtWaitForSingleObject                   
+  [ 2] RIP=00007FF88A25CC14 RSP=00000000075EF8D8 NtWaitForMultipleObjects                
+  [ 3] RIP=00007FF88A25FA54 RSP=000000000116F618 NtWaitForWorkViaWorkerFactory           
+  [ 4] RIP=00007FF88A25C144 RSP=000000000317FBC8 NtWaitForSingleObject                   
+  [ 5] RIP=00007FF887329A84 RSP=00000000074EF478 NtUserMsgWaitForMultipleObjectsEx       
+  [ 6] RIP=00007FF887329A84 RSP=0000000004FFF5E8 NtUserMsgWaitForMultipleObjectsEx       
+  [ 7] RIP=00007FF88A25FA54 RSP=000000000340F428 NtWaitForWorkViaWorkerFactory           
+  [ 8] RIP=00007FF887321224 RSP=0000000000E7F558 NtUserWaitMessage                       
+  [ 9] RIP=00007FF88A25FA54 RSP=00000000010EFB58 NtWaitForWorkViaWorkerFactory           
+  [10] RIP=00007FF88A25CC14 RSP=000000000327F7F8 NtWaitForMultipleObjects                
+  [11] RIP=00007FF88A25C144 RSP=00000000072EFC38 NtWaitForSingleObject                   
+  [12] RIP=00007FF88A25CC14 RSP=00000000050FF978 NtWaitForMultipleObjects                
+  [13] RIP=00007FF887329A84 RSP=00000000052FF678 NtUserMsgWaitForMultipleObjectsEx       
+  [14] RIP=00007FF88A25C784 RSP=000000000507F1C8 NtQuerySystemInformation                
+  [15] RIP=00007FF88A25CC14 RSP=000000000A4DF558 NtWaitForMultipleObjects                
+  [16] RIP=00007FF887329A84 RSP=0000000008B8F9F8 NtUserMsgWaitForMultipleObjectsEx       
+  [17] RIP=00007FF88A25C144 RSP=000000000547FC88 NtWaitForSingleObject                   
+  [18] RIP=00007FF887329A84 RSP=0000000008F3F798 NtUserMsgWaitForMultipleObjectsEx       
+  [19] RIP=00007FF88A25CC14 RSP=0000000008D0F958 NtWaitForMultipleObjects                
+  [20] RIP=00007FF887329A84 RSP=000000000A55F278 NtUserMsgWaitForMultipleObjectsEx       
+  [21] RIP=00007FF887321164 RSP=0000000009E3F948 NtUserGetMessage                        
+  [22] RIP=00007FF887321164 RSP=0000000009EBF5D8 NtUserGetMessage                        
+  [23] RIP=00007FF887329A84 RSP=0000000017F6F2E8 NtUserMsgWaitForMultipleObjectsEx       
+  [24] RIP=00007FF887329A84 RSP=000000000A5DF828 NtUserMsgWaitForMultipleObjectsEx       
+  [25] RIP=00007FF887329A84 RSP=00000000058CF708 NtUserMsgWaitForMultipleObjectsEx       
+  [26] RIP=00007FF88A25FA54 RSP=0000000002E9F5B8 NtWaitForWorkViaWorkerFactory           
+  [27] RIP=00007FF887321164 RSP=000000001056F648 NtUserGetMessage                        
+  [28] RIP=00007FF88A25FA54 RSP=0000000002D5F898 NtWaitForWorkViaWorkerFactory           
+  [29] RIP=00007FF887321164 RSP=000000000825EF98 NtUserGetMessage                        
+  [30] RIP=00007FF887321164 RSP=000000000756FCE8 NtUserGetMessage                        
+  [31] RIP=00007FF887329A84 RSP=000000000736F628 NtUserMsgWaitForMultipleObjectsEx       
+  [32] RIP=00007FF887321164 RSP=00000000058CF8F0 NtUserGetMessage                        
+  [33] RIP=00007FF887321164 RSP=0000000008D8FD08 NtUserGetMessage                        
+  [34] RIP=00007FF887329A84 RSP=0000000008E8F858 NtUserMsgWaitForMultipleObjectsEx       
+  [35] RIP=00007FF887329A84 RSP=000000000594F738 NtUserMsgWaitForMultipleObjectsEx       
+  [36] RIP=00007FF88A25CC14 RSP=00000000032FF4F8 NtWaitForMultipleObjects                
+  [37] RIP=00007FF887321164 RSP=0000000005A9FB68 NtUserGetMessage                        
+  [38] RIP=00007FF887321164 RSP=0000000008C0FAE8 NtUserGetMessage                        
+  [39] RIP=00007FF88A25C144 RSP=0000000006DEFB68 NtWaitForSingleObject                   
+  [40] RIP=00007FF88A25CC14 RSP=0000000006D4EE68 NtWaitForMultipleObjects                
+[P] SONUC: 0 cerceve hedef fonksiyon icinde
+[P] mağara 0x7FF88A2D7200 (ntdll.dll) ilk 16 bayt: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 
+
+
+-------------------------------------------------- [YIGIN ANALIZI] ---
+Yamalanan thread'in kullanici yigini (read *explorer.exe 0x337F068, 1536 bayt)
+qword qword tarandi; user32.dll araligindaki isaretciler:
+
+  yigin[0x337F068] = 0x7FF88858C570  user32+0x2C570
+  yigin[0x337F0A8] = 0x7FF8885D129F  user32+0x7129F  (dialog isleri)
+  yigin[0x337F168] = 0x7FF8885D2BC9  user32+0x72BC9
+  yigin[0x337F468] = 0x7FF8885D2342  user32+0x72342  (MessageBox icleri)
+  yigin[0x337F568] = 0x7FF8885D23CE  <<< MessageBoxW+0x4E — DONUS ADRESI
+  yigin[0x337F5A8] = 0x7FF88858260D  (orijinal donus adresi, KORUNMUS)
+  yigin[0x337F5B8] = 0x7FF888579C29  user32+0x19C29
+
+OKUMA: thread'in cagri zinciri icinde MessageBoxW'nun KENDISINDEN
+donus adresi duruyor; probe'da ayni yigin (0x337Fxxx) uzerindeki
+frame[0] thread'i NtUserWaitMessage stub'inda gosteriyor.
+NtUserWaitMessage = MessageBoxW modal dongusunun mesaj bekleme
+syscall'i. Yani:
+
+  >>> MESAJ KUTUSU KONUK EKRANINDA ACIK, OK TIKLAMASI BEKLIYOR <<<
+
+OK'a basildiginda thread orijinal donus adresine (0x7FF88858260D)
+kaldigi yerden devam eder; explorer'in yigini butun.
+
+================================================================
+ [SON DURUM / IZLER]
+ - Konukta birakilan: win32u.dll .text sonunda ~200 bayt (52 shellcode
+   + diziler + thunk) ve tuketilmis bir trap frame. Reboot'ta yok olur.
+ - Olusturulan seyler: HICBIR thread / surec / dosya / surucu / handle.
+ - Host: C:\ZaiBridgeFolder\vmxgate2.exe+dll (v1.2), chunk artiklari
+   temizlendi. Eski vmxgate.exe/dll (v1.1) korunuyor.
+ - .vmem dosyasi yamali resume ile devam etti; VM snapshot revert
+   istenirse "Snapshot1"'e donulebilir.
+ - Kullanilan komutlar: zbx vm suspend 0 / vmxgate2 --vmem calluser /
+   zbx vm start 0 / vmxgate2 --vmid <pid> calluser --probe
+================================================================

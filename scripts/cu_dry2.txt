@@ -1,0 +1,51 @@
+17:12:59.234 INF [DLL     ] vmxgate.dll yuklendi (surum: vmxgate 1.2)
+[CLI] vmxgate.dll yuklendi (LoadLibrary -> DLL yoluyla baglaniyoruz)
+[CLI] vmxgate v1.0 — komut: calluser
+[CLI] DLL'e baglaniliyor (vgInit -> tam erisim zinciri)...
+
+17:12:59.234 INF [INIT    ] ===============================================
+17:12:59.234 INF [INIT    ]  vmxgate — VMware konuk erisim zinciri basliyor
+17:12:59.234 INF [INIT    ]  (LeechCore device_vmware.c mimarisi, host usermode)
+17:12:59.234 INF [INIT    ] ===============================================
+17:12:59.234 INF [PRIV    ] SeDebugPrivilege isteniyor (yönetici/yükseltilmiş olmali)...
+17:12:59.234 INF [PRIV    ] SeDebugPrivilege etkinlestirildi (ring-3/yetki seviyesi OK)
+17:12:59.234 INF [INIT    ] .vmem DOSYA MODU: C:\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib-d195f1ed.vmem
+17:12:59.234 INF [INIT    ]   RAM boyutu: 2.00 GB — GPA = dosya ofseti (donmus, tam goruntu)
+17:12:59.238 INF [INIT    ] Oz-denetim: GPA 0x00000000 okundu (ilk 16 bayt):
+17:12:59.238 INF [INIT    ]   53 FF 00 00 53 FF 00 F0 C3 E2 00 F0 53 FF 00 F0
+17:12:59.238 INF [INIT    ] BAGLANTI HAZIR — konuk fiziksel bellegi okunabilir/yazilabilir.
+17:12:59.238 INF [INIT    ] NOT: konukta henuz HICBIR iz birakilmadi (agentless).
+==============================================================
+ vmxgate calluser — KONUK USERMODE CAGRISI (yurutme duzlemi)
+ hedef : *explorer.exe
+ dll   : user32.dll
+ fonk. : MessageBoxW  [KURU CALISTIRMA]
+==============================================================
+17:12:59.238 INF [PROC    ] EPROCESS ofset kalibrasyonu (4 aday set):
+17:12:59.238 INF [PROC    ]   set 0: Win10 2004+/Win11 (links=0x448)            links=0x448 name=0x458 ppid=0x540
+17:12:59.238 INF [PROC    ]   set 1: Win10 1903-1909 (links=0x2f0)              links=0x2F0 name=0x450 ppid=0x3C0
+17:12:59.238 INF [PROC    ]   set 2: Win10 1703-1809 (links=0x2e8)              links=0x2E8 name=0x450 ppid=0x3C0
+17:12:59.238 INF [PROC    ]   set 3: Win7 uyumluluk (links=0x188)               links=0x188 name=0x2E0 ppid=0x338
+17:12:59.238 INF [PROC    ] Konuk RAM'i EPROCESS yapi imzasiyla taraniyor (Type3 + DTB)...
+17:12:59.238 INF [PROC    ] (pool tag'e guvenilmiyor — bazi sistemlerde tag sifirlaniyor)
+17:13:01.992 INF [PROC    ] Toplam 333 EPROCESS yapi adayi bulundu
+17:13:01.992 INF [PROC    ]   set 0 dogrulama skoru: 0 / 333 aday
+17:13:01.996 INF [PROC    ]   set 1 dogrulama skoru: 87 / 333 aday
+17:13:01.996 INF [PROC    ]   set 2 dogrulama skoru: 0 / 333 aday
+17:13:01.996 INF [PROC    ]   set 3 dogrulama skoru: 0 / 333 aday
+17:13:01.996 INF [PROC    ] KAZANAN SET: Win10 1903-1909 (links=0x2f0) (skor 87)
+17:13:01.996 INF [PROC    ]   pid=0x2E8 links=0x2F0 name=0x450 ppid=0x3C0 dtb=0x28
+17:13:01.996 INF [PROC    ] Konuk RAM'i EPROCESS yapi imzasiyla taraniyor (Type3 + DTB)...
+17:13:01.996 INF [PROC    ] (pool tag'e guvenilmiyor — bazi sistemlerde tag sifirlaniyor)
+17:13:02.397 INF [PROC    ] Toplam 333 EPROCESS yapi adayi bulundu
+17:13:02.401 INF [PROC    ] Isim ofseti kalibrasyonu: 0x450 (109/110 surecte gecerli isim)
+17:13:02.401 INF [PROC    ] ppid ofseti: 0x3E8 (101/110 makul deger)
+17:13:02.401 INF [PROC    ] System (PID 4) EPROCESS @GPA 0x7CA80300, kernel DTB=0x1AA000
+17:13:02.401 INF [PROC    ] pslist zinciri yurunuyor (ActiveProcessLinks)...
+17:13:02.401 INF [PROC    ] pslist: 50 aktif surec isaretlendi (psscan toplam: 109)
+17:13:02.401 INF [PROC    ] ayni PID'li eski kopyalar birlestirildi: 109 -> 70 surec
+[1] HEDEF: explorer.exe (PID 3336)  EPROCESS GPA 0x2ACE3080  DTB 0x2AE66000
+[2] Konuk donmus (SystemTime @0x7FFE0014 sabit: 0x1DD800B2FB2A81E) — guvenli
+[3] HATA: PEB/modul listesi cozumlenemedi
+17:13:03.003 INF [INIT    ] .vmem dosya handle kapatiliyor (askidaki VM degismedi bile)
+17:13:03.003 INF [INIT    ] vmxgate kapatildi.

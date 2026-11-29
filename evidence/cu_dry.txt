@@ -1,0 +1,17 @@
+17:09:09.795 INF [DLL     ] vmxgate.dll yuklendi (surum: vmxgate 1.0)
+[CLI] vmxgate.dll yuklendi (LoadLibrary -> DLL yoluyla baglaniyoruz)
+[CLI] vmxgate v1.0 — komut: calluser
+[CLI] DLL'e baglaniliyor (vgInit -> tam erisim zinciri)...
+
+17:09:09.795 INF [INIT    ] ===============================================
+17:09:09.795 INF [INIT    ]  vmxgate — VMware konuk erisim zinciri basliyor
+17:09:09.795 INF [INIT    ]  (LeechCore device_vmware.c mimarisi, host usermode)
+17:09:09.795 INF [INIT    ] ===============================================
+17:09:09.795 INF [PRIV    ] SeDebugPrivilege isteniyor (yönetici/yükseltilmiş olmali)...
+17:09:09.795 INF [PRIV    ] SeDebugPrivilege etkinlestirildi (ring-3/yetki seviyesi OK)
+17:09:09.795 INF [VMX     ] Host surec listesi taraniyor (Toolhelp32, vmware-vmx.exe araniyor)...
+17:09:09.798 INF [VMX     ]   aday #1: PID 1268  (C:\Program Files (x86)\VMware\VMware Workstation\x64\vmware-vmx.exe)
+17:09:09.799 INF [VMX     ] Toplam 1 vmware-vmx sureci bulundu
+17:09:09.799 ERR [INIT    ] --vmid 9460 gecerli bir vmware-vmx PID'i degil
+
+[CLI] vgInit basarisiz (kod -4). Yukaridaki loglara bakin.

@@ -1,0 +1,75 @@
+17:22:15.177 INF [DLL     ] vmxgate.dll yuklendi (surum: vmxgate 1.2)
+[CLI] vmxgate.dll yuklendi (LoadLibrary -> DLL yoluyla baglaniyoruz)
+[CLI] vmxgate v1.0 — komut: calluser
+[CLI] DLL'e baglaniliyor (vgInit -> tam erisim zinciri)...
+
+17:22:15.177 INF [INIT    ] ===============================================
+17:22:15.177 INF [INIT    ]  vmxgate — VMware konuk erisim zinciri basliyor
+17:22:15.177 INF [INIT    ]  (LeechCore device_vmware.c mimarisi, host usermode)
+17:22:15.177 INF [INIT    ] ===============================================
+17:22:15.177 INF [PRIV    ] SeDebugPrivilege isteniyor (yönetici/yükseltilmiş olmali)...
+17:22:15.178 INF [PRIV    ] SeDebugPrivilege etkinlestirildi (ring-3/yetki seviyesi OK)
+17:22:15.178 INF [INIT    ] .vmem DOSYA MODU: C:\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib-d195f1ed.vmem
+17:22:15.178 INF [INIT    ]   RAM boyutu: 2.00 GB — GPA = dosya ofseti (donmus, tam goruntu)
+17:22:15.178 INF [INIT    ] Oz-denetim: GPA 0x00000000 okundu (ilk 16 bayt):
+17:22:15.178 INF [INIT    ]   53 FF 00 00 53 FF 00 F0 C3 E2 00 F0 53 FF 00 F0
+17:22:15.178 INF [INIT    ] BAGLANTI HAZIR — konuk fiziksel bellegi okunabilir/yazilabilir.
+17:22:15.178 INF [INIT    ] NOT: konukta henuz HICBIR iz birakilmadi (agentless).
+==============================================================
+ vmxgate calluser — KONUK USERMODE CAGRISI (yurutme duzlemi)
+ hedef : *explorer.exe
+ dll   : user32.dll
+ fonk. : MessageBoxW
+==============================================================
+17:22:15.178 INF [PROC    ] EPROCESS ofset kalibrasyonu (4 aday set):
+17:22:15.178 INF [PROC    ]   set 0: Win10 2004+/Win11 (links=0x448)            links=0x448 name=0x458 ppid=0x540
+17:22:15.178 INF [PROC    ]   set 1: Win10 1903-1909 (links=0x2f0)              links=0x2F0 name=0x450 ppid=0x3C0
+17:22:15.178 INF [PROC    ]   set 2: Win10 1703-1809 (links=0x2e8)              links=0x2E8 name=0x450 ppid=0x3C0
+17:22:15.178 INF [PROC    ]   set 3: Win7 uyumluluk (links=0x188)               links=0x188 name=0x2E0 ppid=0x338
+17:22:15.178 INF [PROC    ] Konuk RAM'i EPROCESS yapi imzasiyla taraniyor (Type3 + DTB)...
+17:22:15.178 INF [PROC    ] (pool tag'e guvenilmiyor — bazi sistemlerde tag sifirlaniyor)
+17:22:17.487 INF [PROC    ] Toplam 333 EPROCESS yapi adayi bulundu
+17:22:17.492 INF [PROC    ]   set 0 dogrulama skoru: 0 / 333 aday
+17:22:17.497 INF [PROC    ]   set 1 dogrulama skoru: 87 / 333 aday
+17:22:17.498 INF [PROC    ]   set 2 dogrulama skoru: 0 / 333 aday
+17:22:17.499 INF [PROC    ]   set 3 dogrulama skoru: 0 / 333 aday
+17:22:17.499 INF [PROC    ] KAZANAN SET: Win10 1903-1909 (links=0x2f0) (skor 87)
+17:22:17.499 INF [PROC    ]   pid=0x2E8 links=0x2F0 name=0x450 ppid=0x3C0 dtb=0x28
+17:22:17.499 INF [PROC    ] Konuk RAM'i EPROCESS yapi imzasiyla taraniyor (Type3 + DTB)...
+17:22:17.499 INF [PROC    ] (pool tag'e guvenilmiyor — bazi sistemlerde tag sifirlaniyor)
+17:22:19.913 INF [PROC    ] Toplam 333 EPROCESS yapi adayi bulundu
+17:22:19.918 INF [PROC    ] Isim ofseti kalibrasyonu: 0x450 (109/110 surecte gecerli isim)
+17:22:19.920 INF [PROC    ] ppid ofseti: 0x3E8 (101/110 makul deger)
+17:22:19.921 INF [PROC    ] System (PID 4) EPROCESS @GPA 0x7CA80300, kernel DTB=0x1AA000
+17:22:19.921 INF [PROC    ] pslist zinciri yurunuyor (ActiveProcessLinks)...
+17:22:19.923 INF [PROC    ] pslist: 50 aktif surec isaretlendi (psscan toplam: 109)
+17:22:19.924 INF [PROC    ] ayni PID'li eski kopyalar birlestirildi: 109 -> 70 surec
+[1] HEDEF: explorer.exe (PID 3336)  EPROCESS GPA 0x2ACE3080  DTB 0x2AE66000
+[2] Konuk donmus (SystemTime @0x7FFE0014 sabit: 0x1DD800B2FB2A81E) — guvenli
+[3] PEB @0xDFD000, 96 modul
+    user32.dll @0x7FF888560000
+[4] user32.dll!MessageBoxW = 0x7FF8885D2380 (RVA 0x72380)
+    [bilgi] ntdll!NtDelayExecution stub'u (syscall kapisi):
+    00007FF88A25C730  4C 8B D1 B8 34 00 00 00  F6 04 25 08 03 FE 7F 01  |L...4.....%.....|
+[CU] Konuk RAM'i KTRAP_FRAME imzasiyla taraniyor ([RIP][CS=33][FL][RSP][SS=2B])...
+[CU] Tarama: 2048 MB, 48 aday cerceve (hedef DTB filtresiyle)
+[5] SECILEN CERCEVE (aday 1/48): ripSlot GPA 0xE4AEC68
+    userRIP=0x7FF887329A84  userRSP=0x337F5A8  EFLAGS=0x246  syscall-dogrulama=OK (RIP-2 = 0F 05)
+    thread bu anda NtUserMsgWaitForMultipleObjectsEx icinde bekliyordu (resume'da uyanacak)
+[6] CODE CAVE: 0x7FF88732AD90 (624 bayt olum dolgu, sahibi: win32u.dll .text sonu)
+[7] SHELLCODE (52 bayt) mağaraya yaziliyor:
+    48 B9 00 00 00 00 00 00 00 00 48 BA D8 AD 32 87 F8 7F 00 00 49 B8 B8 AE 32 87 F8 7F 00 00 49 B9 40 00 05 00 00 00 00 00 48 B8 80 23 5D 88 F8 7F 00 00 FF E0 
+    rcx=0x0 rdx=0x7FF88732ADD8 r8=0x7FF88732AEB8 r9=0x50040 -> 0x7FF8885D2380
+[7] yazildi + geri okundu (dogrulandi)
+[8] userRSP 0x337F5A8 paritesi: 8 (temiz)
+[9] TRAP FRAME YAMASI: RIP slot <- shellcode, RSP slot <- frameRsp
+    RIP slot: 0x7FF887329A84 -> 0x7FF88732AD90 OK
+    RSP slot: 0x337F5A8 -> 0x337F5A8 OK
+==============================================================
+ HAZIR. Simdi VM'i devam ettirin:  zbx vm start 0
+ Thread usermode'a dönerken shellcode -> user32.dll!MessageBoxW calisacak,
+ donuste orijinal akisina kaldigi yerden devam edecek.
+ (iz: mağaradaki 52 bayt + tüketilen frame — reboot'ta yok olur)
+==============================================================
+17:22:23.132 INF [INIT    ] .vmem dosya handle kapatiliyor (askidaki VM degismedi bile)
+17:22:23.132 INF [INIT    ] vmxgate kapatildi.

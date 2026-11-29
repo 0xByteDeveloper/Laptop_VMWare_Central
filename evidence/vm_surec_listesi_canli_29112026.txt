@@ -1,0 +1,81 @@
+================================================================
+ ZaiBridge — VMware KONUK SUREC LISTESI (CANLI, askisiz)
+ Tarih: 29.11.2026 15:46 TR | vmware-vmx.exe PID 9460
+ VM: "Clone of Admib" (Win10 Education x64 18363.418, 2 GB RAM)
+ Yontem: agentless konuk bellek introspection (vmxgate)
+   - .vmem eslemesi uzerinden ReadProcessMemory
+   - EPROCESS yapi-imzasi taramasi (Type3+DTB) + otomatik
+     ofset kalibrasyonu: links=0x2F0 pid=0x2E8 name=0x450
+     ppid=0x3E8 dtb=0x28 (Win10 1909 seti, skor 49/217)
+   - pslist (ActiveProcessLinks) + psscan birlesimi
+ NOT: konuga HICBIR sey kurulmadi, iz birakilmadi.
+================================================================
+
+  AKT  PID    PPID   EPROCESS(GPA)      DTB                AD
+  ----------------------------------------------------------------------
+  *    436    424    0x0000000002B06080 0x0000000005E2C000 csrss.exe
+  *    520    424    0x0000000004A4D080 0x000000000D74F000 wininit.exe
+  *    528    512    0x0000000004A5C080 0x00000000101F0000 csrss.exe
+  *    312    4      0x0000000004C9D280 0x0000000007999000 smss.exe
+       360    312    0x000000000B495080 0x000000000B498000 autochk.exe
+  *    1460   600    0x000000000D743080 0x000000000C7AA000 vmtoolsd.exe
+  *    796    600    0x000000000EA30340 0x000000000E91F000 svchost.exe
+  *    828    628    0x000000000EB07240 0x000000000ECCC000 fontdrvhost.ex
+  *    820    520    0x000000000ED1A080 0x000000000EC5C000 fontdrvhost.ex
+  *    600    520    0x000000000F388180 0x000000000B3B4000 services.exe
+  *    628    512    0x000000000F9EB080 0x000000000FA3F000 winlogon.exe
+  *    668    520    0x0000000010103140 0x000000000FD70000 lsass.exe
+  *    1420   600    0x0000000010332400 0x000000001780B000 VGAuthService.
+  *    5100   600    0x0000000010C61080 0x0000000000F1F000 SgrmBroker.exe
+       1804   532    0x000000001113E080 0x0000000042267000 MusNotificatio
+  *    532    600    0x00000000112E5300 0x00000000112E0000 svchost.exe
+  *    596    600    0x00000000117D03C0 0x0000000013A66000 svchost.exe
+  *    916    600    0x000000001184A3C0 0x00000000119A6000 svchost.exe
+  *    1240   600    0x0000000012D973C0 0x00000000134C1000 svchost.exe
+  *    1408   600    0x000000001385F3C0 0x0000000016CFA000 svchost.exe
+  *    1468   600    0x000000001399E3C0 0x000000001838D000 svchost.exe
+  *    816    600    0x0000000013A423C0 0x0000000013A23000 svchost.exe
+  *    1088   600    0x00000000141B1340 0x0000000013EEB000 svchost.exe
+  *    1004   628    0x0000000014483080 0x0000000012613000 dwm.exe
+  *    1668   600    0x0000000018FC4340 0x0000000017062000 svchost.exe
+  *    1568   600    0x00000000196C2380 0x000000001A354000 vm3dservice.ex
+  *    2040   600    0x0000000019E2F480 0x000000001A108000 MpDefenderCore
+  *    2228   1568   0x000000001C8443C0 0x000000001903B000 vm3dservice.ex
+  *    2268   600    0x000000001C85D300 0x000000001B6C1000 svchost.exe
+  *    3988   796    0x000000001C99E380 0x000000003392E000 RuntimeBroker.
+  *    1684   600    0x000000001CD633C0 0x000000001B5E0000 svchost.exe
+  *    2636   600    0x0000000022C28380 0x000000002510A000 dllhost.exe
+  *    764    600    0x00000000231E60C0 0x0000000041629000 svchost.exe
+  *    3664   796    0x0000000025899240 0x0000000052657000 TiWorker.exe
+  *    3116   1088   0x0000000025E19400 0x00000000262DB000 ctfmon.exe
+       4504   532    0x0000000026491080 0x00000000445E0000 MusNotificatio
+  *    644    532    0x0000000026BDB440 0x000000002BC13000 sihost.exe
+  *    1664   600    0x0000000026BDD480 0x0000000029CAA000 svchost.exe
+  *    2828   796    0x0000000026FAE380 0x00000000299A2000 WmiPrvSE.exe
+  *    2480   532    0x000000002751D4C0 0x0000000029F00000 taskhostw.exe
+  *    2952   796    0x000000002790D380 0x00000000258C4000 dllhost.exe
+  *    3036   600    0x0000000028BBB380 0x0000000026A7B000 msdtc.exe
+  *    3204   796    0x000000002A6D5080 0x0000000035AAC000 SearchUI.exe
+  *    3336   3316   0x000000002ACE3080 0x000000002AE66000 explorer.exe
+  *    3316   628    0x000000002B7EA080 0x000000002AB10000 userinit.exe
+  *    4428   3336   0x000000002B7F4480 0x0000000033FAF000 vmtoolsd.exe
+       1444   3756   0x000000002E7BB080 0x000000004E97C000 MusNotificatio
+  *    3192   796    0x0000000030817480 0x0000000037993000 RuntimeBroker.
+  *    4572   600    0x0000000030A6A080 0x0000000037443000 svchost.exe
+  *    3188   600    0x00000000317460C0 0x0000000051E7A000 TrustedInstall
+  *    3852   796    0x00000000317D12C0 0x000000002EAED000 StartMenuExper
+  *    4      0      0x000000007CA80300 0x00000000001AA000 System
+  *    96     4      0x000000007CAC3080 0x0000000005931000 Registry
+  *    1764   600    0x000000007CACA080 0x000000001BF5D000 svchost.exe
+  *    1696   600    0x000000007CB1A080 0x000000001B531000 svchost.exe
+  *    4264   3336   0x000000007CB680C0 0x000000001DBCE000 Taskmgr.exe
+       3612   600    0x000000007CB6B080 0x000000004F9C5000 svchost.exe
+       1932   552    0x000000007CB9E080 0x00000000323A6000 MusNotifyIcon.
+
+  58 surec listelendi (* = pslist zincirinde aktif)
+  Bu oturumda ayrica OKUMA/YAZMA kanitlari alindi:
+    okuma : KSD 0x7FFE0000 (SystemTime=okuma ani), explorer heap NT yolu,
+            modul MZ+DOS stub (0x7FF888270000)
+    yazma : EPROCESS name explorer.exe->zai-bridge->explorer.exe
+            KSD SystemTime 11:30'a cekildi, konuk degeri BENIMSEDI ve
+            o degerden isledi; dogru FILETIME geri yazilarak kapatildi

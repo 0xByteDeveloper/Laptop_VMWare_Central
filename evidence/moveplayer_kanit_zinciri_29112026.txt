@@ -1,0 +1,160 @@
+================================================================
+ Laptop_VMWare_Central — MOVEPLAYER KANIT ZINCIRI (ham logler)
+ Deney: 29.11.2026, konuk "Clone of Admib" (Win10 1909, 2 GB)
+ Arac: vmxgate v1.3 (vmxgate3.exe + vmxgate3.dll, C:\ZaiBridgeFolder)
+ Tum zamanlar host (UTC+3) yerel saati.
+================================================================
+
+------------------------------------------------ [0] ORTAM] ---
+vmrun list (kopru): 2 VM
+  index 0: "Clone of Admib"  C:\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib.vmx
+  index 1: "Admib"          C:\Users\Admin\Documents\Virtual Machines\Admib\Admib.vmx
+vmware-vmx PID eslemesi (WMIC CommandLine ile):
+  1268  -> Admib.vmx        |  13556 -> Clone of Admib.vmx
+Hedef: C:\Users\Admib\Desktop\Test_64.exe (KONUK yolu)
+Not: "Admib" VM'inde WinExec denemesi CALISTI ama surec olusmadi
+     (dosya o VM'de yok). Dogru hedef "Clone of Admib" bulundu.
+
+------------------------------------- [1] YANLIS VM DENEMESI (kanit: yontem calisiyor)] ---
+vmxgate3.exe --vmem "...\Admib-2085d367.vmem" calluser *explorer.exe \
+    --dll kernel32.dll --func WinExec \
+    --rcxs "C:\Users\Admib\Desktop\Test_64.exe" --rdx 1 --yes
+  [1] HEDEF: explorer.exe (PID 3444)  EPROCESS GPA 0x1C5A8080  DTB 0x4D2C7000
+  [3] PEB @0x11C4000, 40 modul; kernel32.dll @0x7FFB30E40000
+  [4] kernel32.dll!WinExec = 0x7FFB30E9E800 (RVA 0x5E800)
+  [5] SECILEN CERCEVE (aday 3/35): ripSlot GPA 0x1A86DC68
+      userRIP=0x7FFB30C010C4  userRSP=0x36FF0D0  RIP-2 = 0F 05 (OK)
+  [6] CODE CAVE: 0x7FFB30C0AD90 (624 bayt olum dolgu, win32u.dll .text sonu)
+  [7] rcx=0x7FFB30C0ADD0 rdx=0x1 r8=0x0 r9=0x0 -> 0x7FFB30E9E800
+      (0x7FFB30C0ADD0 icerigi geri okundu:
+        "C:\Users\Admib\Desktop\Test_64.exe" + NUL  — DOGRU)
+  [8] userRSP 0x36FF0D0 paritesi: 0 (thunk ile duzeltiliyor)
+      [rsp-8] <- thunk 0x7FFB30C0ADC8 (ret duzeltici)
+  [9] RIP slot: 0x7FFB30C010C4 -> 0x7FFB30C0AD90 OK
+      RSP slot: 0x36FF0D0 -> 0x36FF0C8 OK
+  RESUME.
+  --- PROBE (canli, resume'dan sonra) ---
+  [P] eski yama slotu GPA 0x1A86DC68: RIP=7FFB30C09A84 RSP=36FF7D8
+      (degismis — frame turuldu = SHELLCODE CALISTI, thread usermode'a dondu)
+  [P] frame[3]: RIP=NtUserMsgWait stub, RSP=0x36FF7D8 — AYNI yigin canli:
+      thread bozulmamis, explorer ayni PID'de (3444) saglikli.
+  SONUC: WinExec calisti; dosya olmadigi icin surec olusmadi (beklenen).
+
+-------------------------- [2] DOGRU VM'DE BASLATMA — WinExec ile] ---
+(VM "Clone of Admib" askiya alindi: "SUSPEND: Completed suspend ... (0)")
+
+vmxgate3.exe --vmem "...\Clone of Admib-d195f1ed.vmem" calluser *explorer.exe \
+    --dll kernel32.dll --func WinExec \
+    --rcxs "C:\Users\Admib\Desktop\Test_64.exe" --rdx 1 --yes
+  [1] HEDEF: explorer.exe (PID 3336)  EPROCESS GPA 0x2ACE3080  DTB 0x2AE66000
+  [2] Konuk donmus (SystemTime @0x7FFE0014 sabit) — guvenli
+  [3] PEB @0xDFD000, 96 modul; kernel32.dll @0x7FF889CD0000
+  [4] kernel32.dll!WinExec = 0x7FF889D2E800 (RVA 0x5E800)
+  [5] SECILEN CERCEVE (aday 6/41): ripSlot GPA 0x132B9C68
+  [6] CODE CAVE: 0x7FF88A2D7200 (3584 bayt olum dolgu, ntdll.dll .text sonu)
+  [7] rcx=0x7FF88A2D7240 rdx=0x1 -> 0x7FF889D2E800
+      [7] yazildi + geri okundu (dogrulandi)
+  [8] userRSP 0x74EF478 paritesi: 8 (temiz)
+  [9] RIP slot: 0x7FF887329A84 -> 0x7FF88A2D7200 OK
+  RESUME (zbx vm start 0).
+
+--- ps (canli, resume sonrasi) — HEDEF SUREC OLUSTU: ---
+  *    PID    PPID   EPROCESS(GPA)      DTB                AD
+  *    4172   3336   0x00000000308B3080 0x000000005A366000 Test_64.exe
+  (PPID 3336 = explorer.exe → WinExec zinciri birebir dogrulandi)
+
+-------------------------- [3] TEST_64.EXE ANALIZI (RAM'den)] ---
+vmxgate3.exe --vmid <clone> mods *Test_64.exe
+  [CU] Test_64.exe (PID 4172, DTB 0x5A366000) — PEB @0x286C814000, 5 modul:
+    0  0x00007FF6073E0000 0x7000    test_64.exe
+    1  0x00007FF88A1C0000 0x1F0000  ntdll.dll
+    2  0x00007FF889CD0000 0xB2000   kernel32.dll
+    3  0x00007FF887B80000 0x2A3000  kernelbase.dll
+    4  0x00007FF887E30000 0xFA000   ucrtbase.dll
+
+Sayfa sayfa imaj dokumu (0x7000) → PE cozumleme:
+  Export: DLL adi "Test_64.exe" (MinGW --export-all-symbols)
+    CheckCollision RVA 0x1630   g_dots    RVA 0x4144
+    GameTick       RVA 0x1680   g_ghosts  RVA 0x4150
+    GhostStep      RVA 0x1560   g_lives   RVA 0x4000
+    MovePlayer     RVA 0x14C0   g_maze    RVA 0x4010
+    WrapPos        RVA 0x1470   g_px      RVA 0x4008
+                              g_py      RVA 0x400C
+                              g_score   RVA 0x4140
+                              g_seed    RVA 0x4004
+  MovePlayer(int dir): dir-1 → jmp tablolari (0x3230 dx, 0x3240 dy):
+    dir=1: dx=-1 (SOL)   dir=2: dx=+1 (SAGA)
+    dir=3: dy=-1 (YUKARI) dir=4: dy=+1 (ASAGI)
+  Labirent (g_maze, 11 satir): oyuncu '@' (1,1); (2,1) ve (1,2) acik.
+  Baslangic durumu (canli okuma @0x7FF6073E4000):
+    g_lives=3  g_seed=0x4F25  g_px=1  g_py=1  g_score=0  g_dots=82
+
+  --- PROBE: Test_64.exe thread durumu ---
+  [CU] Tarama: 2048 MB, 1 aday cerceve (hedef DTB filtresiyle)
+  [P] [ 0] RIP=00007FF88A25C184 RSP=000000286C75F6C8 NtReadFile
+      → tek thread konsol girisinde park (fgets) — cagri Enter ile tetiklenir
+  [P] magara 0x7FF6073E2690 (test_64.exe) ilk 16 bayt: CC CC ... (olum dolgu)
+
+-------------------------- [4] MovePlayer(2) — SAGA] ---
+vmxgate3.exe --vmem "..." calluser *Test_64.exe --dll Test_64.exe \
+    --func MovePlayer --rcx 2 --yes
+  [1] HEDEF: Test_64.exe (PID 4172)  DTB 0x5A366000
+  [4] test_64.exe!MovePlayer = 0x7FF6073E14C0 (RVA 0x14C0)  [EXPORT cozumleme]
+  [5] SECILEN CERCEVE: ripSlot GPA 0x38901C68 (RIP=NtReadFile stub, 0F 05 OK)
+  [6] CODE CAVE: 0x7FF6073E2690 (2416 bayt, test_64.exe .text sonu)
+  [7] rcx=0x2 rdx=0x0 r8=0x0 r9=0x0 -> 0x7FF6073E14C0
+  [8] userRSP 0x286C75F6C8 paritesi: 8 (temiz)
+  [9] RIP slot: 0x7FF88A25C184 -> 0x7FF6073E2690 OK
+  RESUME + tetikleme (konsol baslik cubugu tik + ENTER):
+  >> g_px,g_py @0x7FF6073E4008: 01 00 00 00 01 00 00 00 → 02 00 00 00 01 00 00 00
+  SONUC: (1,1) → (2,1)  |  g_score: 0→10  |  g_dots: 82→81  ✓ SAGA
+
+-------------------------- [5] MovePlayer(1) — SOL (vmx yeniden baslama testi)] ---
+vmxgate3.exe --vmid 14824 calluser *Test_64.exe --dll Test_64.exe \
+    --func MovePlayer --rcx 1 --yes      (askidaki VM, vmx sureci uzerinden)
+  [2] Konuk donmus (SystemTime sabit: 0x1DD80156E8BB882) — guvenli
+  [4] test_64.exe!MovePlayer = 0x7FF6073E14C0
+  [5] SECILEN CERCEVE: ripSlot GPA 0x38901C68
+  [6] CODE CAVE: 0x7FF6073E2690 (onceki kalinti YENIDEN KULLANILDI — v1.3)
+  [7] rcx=0x1 -> 0x7FF6073E14C0
+  [9] RIP slot: 0x7FF88A25C184 -> 0x7FF6073E2690 OK
+  NOT: vmx sureci bu askidan sonra cikti (VMX exit 0); yama .vmem'e
+       aktarildi; TAZE vmx (vmrun start) resume ettigi anda yama KORUNDU.
+  RESUME (ham vmrun start) + tetikleme (tik + ENTER):
+  >> g_px,g_py: 02 00 00 00 01 00 00 00 → 01 00 00 00 01 00 00 00
+  SONUC: (2,1) → (1,1)  |  skor 10 (baslangic hucredes yem yok)  ✓ SOL
+
+-------------------------- [6] MovePlayer(4) — ASAGI] ---
+vmxgate3.exe --vmem "..." calluser *Test_64.exe --dll Test_64.exe \
+    --func MovePlayer --rcx 4 --yes
+  [4] test_64.exe!MovePlayer = 0x7FF6073E14C0
+  [5] SECILEN CERCEVE: ripSlot GPA 0x38901C68
+  [6] CODE CAVE: 0x7FF6073E2690 (kalinti yeniden kullanildi)
+  [7] rcx=0x4 -> 0x7FF6073E14C0
+  [8] userRSP 0x286C75E278 paritesi: 8 (temiz)
+  [9] RIP slot: 0x7FF88A25C1C4 -> 0x7FF6073E2690 OK
+  RESUME + tetikleme:
+  >> g_px,g_py: 01 00 00 00 01 00 00 00 → 01 00 00 00 02 00 00 00
+  >> g_score,g_dots @0x7FF6073E4140: 14 00 00 00 51 00 00 00
+     (skor=20, yem=80 — asagi inerken yem yenildi: +10)
+  SONUC: (1,1) → (1,2)  |  skor 10→20  |  yem 81→80  ✓ ASAGI
+
+-------------------------- [7] CANLI VERI DUZLEMI — skor yazma] ---
+(VM calisirken, askisiz!)
+vmxgate3.exe --vmid 3324 --yes write *Test_64.exe 0x7FF6073E4140 0F270000
+  [CLI] MEVCUT icerik: 00007FF6073E4140  14 00 00 00
+  [CLI] YAZILDI. Dogrulama: 00007FF6073E4140  0F 27 00 00
+ENTER tetiklemesi sonrasi konuk ekrani (VLM ile okundu, kanit_final.png):
+  "Skor: 9999   Can: 3   Kalan yem: 80"  + "Komut >" istemi aktif.
+
+================================================================
+ [OZET] Uc yon de host'tan cagrildi, oyunun kendi kurallariyla:
+   SAGA (1,1)->(2,1) [skor 10, yem 81]
+   SOL  (2,1)->(1,1)
+   ASAGI(1,1)->(1,2) [skor 20, yem 80]
+   + canli skor yazma: 9999 (ekran goruntusuyle dogrulandi)
+ Konukta birakilan izler: test_64.exe .text sonunda ~60 bayt shellcode
+ (reboot'ta yok olur) + tuketilen trap frameler. HICBIR thread/surec/
+ dosya/surucu olusturulmadi (WinExec'in kendisinin Test_64.exe'i
+ baslatmasi haric — bu zaten deneyin amaciydi).
+================================================================

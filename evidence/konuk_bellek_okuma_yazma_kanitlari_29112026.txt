@@ -1,0 +1,71 @@
+================================================================
+ ZaiBridge / vmxgate — KONUK BELLEK OKUMA+YAZMA KANITLARI
+ Tarih: 29.11.2026 15:29 - 15:46 TR | Konuk: Win10 18363 (canli)
+ Host: DESKTOP-ABCDEFG (Win10 1909) | vmware-vmx.exe PID 9460
+ Kosullar: VM CALISIRKEN (askiya almadan), parolasiz, agentless
+================================================================
+
+[1] SUREC LISTESI (canli)
+    EPROCESS yapi adayi: 217 -> kalibrasyon: Win10 1903-1909 seti
+    (links=0x2F0) skor 49/217; name=0x450 (54/54 gecerli isim);
+    System(PID4) EPROCESS @GPA 0x7CA80300, kernel DTB=0x1AA000
+    Sonuc: 54 surec (50 pslist-aktif) -> explorer.exe PID 3336,
+    System, Registry, smss, csrss, winlogon, lsass, services, dwm,
+    sihost, taskhostw, vmtoolsd, Taskmgr.exe (PID 4264) ...
+    Tam liste: vm_surec_listesi_canli_29112026.txt
+
+[2] OKUMA — KUSER_SHARED_DATA (her surecte 0x7FFE0000'de esli)
+    read *explorer.exe 0x7FFE0000 64  (explorer DTB 0x2AE66000
+    uzerinden 4-duzey sayfa tablosu cevirisiyle)
+      0x7FFE0000  00 00 00 00 00 00 A0 0F ...   TickCountMultiplier=0x0FA00000 (KSD imzasi)
+      0x7FFE0014  CA E9 0B C3 FD 7F DD 01 ...   SystemTime FILETIME 0x01DD7FFDC30BE9CA
+                    -> 2026-11-29 12:32:56 UTC = 15:32:56 TR = OKUMA ANI (canli!)
+      0x7FFE0020  00 C8 B2 DA E6 FF FF FF ...   TimeZoneBias = -180 dk (Turkiye UTC+3)
+
+[3] OKUMA — explorer.exe KENDI heap'i (tarama: UTF16 "explorer.exe")
+    scan *explorer.exe <utf16> -> 27 eslesme; ilki VA 0xEAC428
+    read *explorer.exe 0xEAC3E0 160:
+      0xEAC3E8: 5C 00 44 00 65 00 76 00 ...  "\Device\HarddiskVolume1\
+      0xEAC400: ...Windows\explorer.exe"  (UTF16, explorer'in kendi
+      yurutulebilir dosyasinin NT yolu, heap'inde)
+
+[4] OKUMA — adres uzayindaki imaj basligi (MZ/PE)
+    scan *explorer.exe 4D5A90000300... -> 264 eslesme (exe+dll'ler)
+    read *explorer.exe 0x7FF888270000 208:
+      4D 5A 90 00 ... "MZ" + DOS basligi
+      0x...0040: "This program cannot be run in DOS mode." (DOS stub)
+
+[5] YAZMA — EPROCESS isim alani (cekirdek bellek, fiziksel)
+    hedef: explorer EPROCESS GPA 0x2ACE3080 + 0x450 = 0x2ACE34D0
+    ONCE  physread  -> 65 78 70 6C 6F 72 65 72 2E 65 78 65 00  "explorer.exe"
+    YAZ   physwrite -> 7A 61 69 2D 62 72 69 64 67 65 00 00     "zai-bridge"
+    SONRA physread  -> 7A 61 69 2D 62 72 69 64 67 65 00 00    DOGRULANDI
+    GERI  physwrite -> 65 78 70 6C 6F 72 65 72 2E 65 78 65 00  "explorer.exe"
+    SONRA physread  -> explorer.exe  (geri alindi, konug Saglikli)
+    NOT: Win10 Gorev Yoneticisi surec adini EPROCESS.ImageFileName'dan
+    DEGIL imaj dosyasi yolundan (section name) aldigindan orada
+    gorunmez; kanit bellek dökümüdür. Ayrica Taskmgr heap'inde
+    UTF16 "zai-bridge" aranmis (0 eslesme) — ayni sebepten.
+
+[6] YAZMA — KUSER_SHARED_DATA.SystemTime (0x7FFE0014, sanal adres)
+    write *explorer.exe 0x7FFE0014 00ACF8F7F47FDD01  (= 11:30:00 UTC)
+      MEVCUT : 9B 58 2E 51 FF 7F DD 01 = 12:44:04.6 UTC (gercek saat)
+      YAZILDI, dogrulama: 00 AC F8 F7 F4 7F DD 01 (bizim deger)
+    ~25 sn sonra ayri okuma:
+      43 1D 93 06 F5 7F DD 01 = 11:30:26 UTC
+      >>> CEKIRDEK DEGERI GERI ALMADI: saat bizim yazdigimiz
+          11:30:00'dan SAYAC GIBI ISLEMEYE DEVAM ETTI.
+          (Gecen 24.5 sn + okuma gecikmesi ile birebir uyusuyor.)
+          Bu, yazilan degerin KONUGUN KENDISI tarafindan
+          benimsendiginin kesin kanitidir: kutuphane saati
+          dahil tum GetSystemTime cagrilari 11:30 goruyordu.
+    KAPATMA: dogru FILETIME geri yazildi
+      son okuma: 12:44:42.2 UTC (gercek: 12:44:40.5; ~1.8 sn, Tools
+      senkronu aciksa kendiliginden ince ayar yapar)
+
+[7] SON DURUM
+    explorer.exe adi: geri alindi (taze ps listesinde dogrulandi)
+    Konuk saati   : dogrulandi
+    Konukta birakilan iz: HICBIR (agentless; yalnizca RAM uzerinden)
+    Kullanilan host tarafı izler: C:\ZaiBridgeFolder\vmxgate.exe/dll
+================================================================

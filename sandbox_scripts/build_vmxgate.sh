@@ -1,0 +1,23 @@
+#!/bin/bash
+# build_vmxgate.sh — vmxgate'i rootless MinGW x64 ile derle (posix thread modeli)
+set -e
+M="/home/z/my-project/scripts/mingw-setup/mingw64"
+CXX="$M/usr/bin/x86_64-w64-mingw32-g++-posix"
+B="-B$M/usr/lib/gcc/x86_64-w64-mingw32/14-posix/"
+cd /home/z/my-project/vmxgate
+F="-std=c++17 -O2 -Wall -Wextra -Wno-unused-parameter -Wno-cast-function-type -DUNICODE -D_UNICODE -DPSAPI_VERSION=1 $B"
+mkdir -p bin
+
+echo "[1/2] vmxgate3.dll..."
+"$CXX" $F -shared src/core/vg_dll.cpp src/core/vg_core.cpp src/core/vg_vmx.cpp \
+    src/core/vg_vmem.cpp src/core/vg_phys.cpp src/core/vg_pagewalk.cpp \
+    src/core/vg_eprocess.cpp src/core/vg_scan.cpp src/common/vg_log.cpp \
+    -o bin/vmxgate3.dll -lpsapi -static-libgcc -static-libstdc++ \
+    -Wl,--out-implib,bin/libvmxgate.a
+
+echo "[2/2] vmxgate3.exe..."
+"$CXX" $F -municode src/cli/main.cpp src/cli/calluser.cpp src/common/vg_log.cpp \
+    -o bin/vmxgate3.exe -lpsapi -static -static-libgcc -static-libstdc++
+
+rm -f bin/libvmxgate.a
+ls -la bin/

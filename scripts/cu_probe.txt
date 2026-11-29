@@ -1,0 +1,119 @@
+17:31:12.754 INF [DLL     ] vmxgate.dll yuklendi (surum: vmxgate 1.2)
+[CLI] vmxgate.dll yuklendi (LoadLibrary -> DLL yoluyla baglaniyoruz)
+[CLI] vmxgate v1.0 — komut: calluser
+[CLI] DLL'e baglaniliyor (vgInit -> tam erisim zinciri)...
+
+17:31:12.754 INF [INIT    ] ===============================================
+17:31:12.754 INF [INIT    ]  vmxgate — VMware konuk erisim zinciri basliyor
+17:31:12.754 INF [INIT    ]  (LeechCore device_vmware.c mimarisi, host usermode)
+17:31:12.754 INF [INIT    ] ===============================================
+17:31:12.754 INF [PRIV    ] SeDebugPrivilege isteniyor (yönetici/yükseltilmiş olmali)...
+17:31:12.755 INF [PRIV    ] SeDebugPrivilege etkinlestirildi (ring-3/yetki seviyesi OK)
+17:31:12.755 INF [VMX     ] Host surec listesi taraniyor (Toolhelp32, vmware-vmx.exe araniyor)...
+17:31:12.758 INF [VMX     ]   aday #1: PID 1268  (C:\Program Files (x86)\VMware\VMware Workstation\x64\vmware-vmx.exe)
+17:31:12.758 INF [VMX     ]   aday #2: PID 13556  (C:\Program Files (x86)\VMware\VMware Workstation\x64\vmware-vmx.exe)
+17:31:12.758 INF [VMX     ] Toplam 2 vmware-vmx sureci bulundu (birden fazla VM acik, --vmid ile secebilirsiniz)
+17:31:12.758 INF [INIT    ] Kullanici secimi: vmware-vmx PID 13556
+17:31:12.758 INF [VMX     ] vmware-vmx (PID 13556) aciliyor: OpenProcess(0x00001438) [okuma+YAZMA]...
+17:31:12.758 INF [VMX     ] vmware-vmx acildi (handle=000000000000009C) — konuk RAM'i artik bu surecin
+17:31:12.758 INF [VMX     ] adres alaninda .vmem destekli bir esleme olarak yatiyor.
+17:31:12.758 INF [VMEM    ] vmware-vmx adres alani VirtualQueryEx ile geziliyor
+17:31:12.758 INF [VMEM    ] (filtreler: MEM_COMMIT + PAGE_READWRITE + boyut >= 16MB + '.vmem' destegi)
+17:31:12.791 INF [VMEM    ] Toplam 1351 region gezildi, 2'su filtrelerden gecti.
+17:31:12.791 INF [VMEM    ] KONUK RAM'I BULUNDU:
+17:31:12.791 INF [VMEM    ]   host VA  : 0x23148FE0000 (vmware-vmx icinde)
+17:31:12.791 INF [VMEM    ]   boyut    : 0x80000000 (2.00 GB)
+17:31:12.791 INF [VMEM    ]   dosya    : \Device\HarddiskVolume3\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib-d195f1ed.vmem
+17:31:12.791 INF [VMEM    ] Erisilebilir konuk RAM'i: 2048 MB (2.00 GB)
+17:31:12.791 INF [INIT    ] Oz-denetim: GPA 0x00000000 okundu (ilk 16 bayt):
+17:31:12.791 INF [INIT    ]   53 FF 00 00 53 FF 00 F0 C3 E2 00 F0 53 FF 00 F0
+17:31:12.791 INF [INIT    ] BAGLANTI HAZIR — konuk fiziksel bellegi okunabilir/yazilabilir.
+17:31:12.791 INF [INIT    ] NOT: konukta henuz HICBIR iz birakilmadi (agentless).
+==============================================================
+ vmxgate calluser — KONUK USERMODE CAGRISI (yurutme duzlemi)
+ hedef : *explorer.exe
+ dll   : user32.dll
+ fonk. : MessageBoxW  [KURU CALISTIRMA]
+==============================================================
+17:31:12.792 INF [PROC    ] EPROCESS ofset kalibrasyonu (4 aday set):
+17:31:12.792 INF [PROC    ]   set 0: Win10 2004+/Win11 (links=0x448)            links=0x448 name=0x458 ppid=0x540
+17:31:12.792 INF [PROC    ]   set 1: Win10 1903-1909 (links=0x2f0)              links=0x2F0 name=0x450 ppid=0x3C0
+17:31:12.792 INF [PROC    ]   set 2: Win10 1703-1809 (links=0x2e8)              links=0x2E8 name=0x450 ppid=0x3C0
+17:31:12.792 INF [PROC    ]   set 3: Win7 uyumluluk (links=0x188)               links=0x188 name=0x2E0 ppid=0x338
+17:31:12.792 INF [PROC    ] Konuk RAM'i EPROCESS yapi imzasiyla taraniyor (Type3 + DTB)...
+17:31:12.792 INF [PROC    ] (pool tag'e guvenilmiyor — bazi sistemlerde tag sifirlaniyor)
+17:31:17.921 INF [PROC    ] Toplam 264 EPROCESS yapi adayi bulundu
+17:31:17.921 INF [PROC    ]   set 0 dogrulama skoru: 0 / 264 aday
+17:31:17.922 WRN [PHYS    ] GPA 0xD089FBE497020 eslemiyor (delik/bos bolge?) — okuma yarida kesildi
+17:31:17.922 WRN [PHYS    ] GPA 0x2006300690020 eslemiyor (delik/bos bolge?) — okuma yarida kesildi
+17:31:17.922 INF [PROC    ]   set 1 dogrulama skoru: 84 / 264 aday
+17:31:17.923 INF [PROC    ]   set 2 dogrulama skoru: 0 / 264 aday
+17:31:17.923 INF [PROC    ]   set 3 dogrulama skoru: 0 / 264 aday
+17:31:17.923 INF [PROC    ] KAZANAN SET: Win10 1903-1909 (links=0x2f0) (skor 84)
+17:31:17.924 INF [PROC    ]   pid=0x2E8 links=0x2F0 name=0x450 ppid=0x3C0 dtb=0x28
+17:31:17.924 INF [PROC    ] Konuk RAM'i EPROCESS yapi imzasiyla taraniyor (Type3 + DTB)...
+17:31:17.924 INF [PROC    ] (pool tag'e guvenilmiyor — bazi sistemlerde tag sifirlaniyor)
+17:31:18.352 INF [PROC    ] Toplam 264 EPROCESS yapi adayi bulundu
+17:31:18.354 INF [PROC    ] Isim ofseti kalibrasyonu: 0x450 (94/95 surecte gecerli isim)
+17:31:18.354 INF [PROC    ] ppid ofseti: 0x3E8 (87/95 makul deger)
+17:31:18.355 INF [PROC    ] System (PID 4) EPROCESS @GPA 0x7CA80300, kernel DTB=0x1AA000
+17:31:18.355 INF [PROC    ] pslist zinciri yurunuyor (ActiveProcessLinks)...
+17:31:18.355 INF [PROC    ] pslist: 54 aktif surec isaretlendi (psscan toplam: 94)
+17:31:18.355 INF [PROC    ] ayni PID'li eski kopyalar birlestirildi: 94 -> 63 surec
+[1] HEDEF: explorer.exe (PID 3336)  EPROCESS GPA 0x2ACE3080  DTB 0x2AE66000
+[2] --probe: donukluk kontrolu atlandi (canlı teşhis modu)
+[3] PEB @0xDFD000, 96 modul
+    user32.dll @0x7FF888560000
+[4] user32.dll!MessageBoxW = 0x7FF8885D2380 (RVA 0x72380)
+    [bilgi] ntdll!NtDelayExecution stub'u (syscall kapisi):
+    00007FF88A25C730  4C 8B D1 B8 34 00 00 00  F6 04 25 08 03 FE 7F 01  |L...4.....%.....|
+[P] eski yama slotu GPA 0xE4AEC68: RIP=7FF887321224 RSP=337F068 (degismis — frame turuldu/yigin yeniden kullanildi)
+[CU] Konuk RAM'i KTRAP_FRAME imzasiyla taraniyor ([RIP][CS=33][FL][RSP][SS=2B])...
+[CU] Tarama: 2048 MB, 41 aday cerceve (hedef DTB filtresiyle)
+[P] 41 cerceve — hedef fonksiyon araligi [0x7FF8885D2380 .. +0x3000):
+  [ 0] RIP=00007FF887321224 RSP=000000000337F068 NtUserWaitMessage                       
+  [ 1] RIP=00007FF88A25C144 RSP=000000000746F9F8 NtWaitForSingleObject                   
+  [ 2] RIP=00007FF88A25CC14 RSP=00000000075EF8D8 NtWaitForMultipleObjects                
+  [ 3] RIP=00007FF88A25FA54 RSP=000000000116F618 NtWaitForWorkViaWorkerFactory           
+  [ 4] RIP=00007FF88A25C144 RSP=000000000317FBC8 NtWaitForSingleObject                   
+  [ 5] RIP=00007FF887329A84 RSP=00000000074EF478 NtUserMsgWaitForMultipleObjectsEx       
+  [ 6] RIP=00007FF887329A84 RSP=0000000004FFF5E8 NtUserMsgWaitForMultipleObjectsEx       
+  [ 7] RIP=00007FF88A25FA54 RSP=000000000340F428 NtWaitForWorkViaWorkerFactory           
+  [ 8] RIP=00007FF887321224 RSP=0000000000E7F558 NtUserWaitMessage                       
+  [ 9] RIP=00007FF88A25FA54 RSP=00000000010EFB58 NtWaitForWorkViaWorkerFactory           
+  [10] RIP=00007FF88A25CC14 RSP=000000000327F7F8 NtWaitForMultipleObjects                
+  [11] RIP=00007FF88A25C144 RSP=00000000072EFC38 NtWaitForSingleObject                   
+  [12] RIP=00007FF88A25CC14 RSP=00000000050FF978 NtWaitForMultipleObjects                
+  [13] RIP=00007FF887329A84 RSP=00000000052FF678 NtUserMsgWaitForMultipleObjectsEx       
+  [14] RIP=00007FF88A25C784 RSP=000000000507F1C8 NtQuerySystemInformation                
+  [15] RIP=00007FF88A25CC14 RSP=000000000A4DF558 NtWaitForMultipleObjects                
+  [16] RIP=00007FF887329A84 RSP=0000000008B8F9F8 NtUserMsgWaitForMultipleObjectsEx       
+  [17] RIP=00007FF88A25C144 RSP=000000000547FC88 NtWaitForSingleObject                   
+  [18] RIP=00007FF887329A84 RSP=0000000008F3F798 NtUserMsgWaitForMultipleObjectsEx       
+  [19] RIP=00007FF88A25CC14 RSP=0000000008D0F958 NtWaitForMultipleObjects                
+  [20] RIP=00007FF887329A84 RSP=000000000A55F278 NtUserMsgWaitForMultipleObjectsEx       
+  [21] RIP=00007FF887321164 RSP=0000000009E3F948 NtUserGetMessage                        
+  [22] RIP=00007FF887321164 RSP=0000000009EBF5D8 NtUserGetMessage                        
+  [23] RIP=00007FF887329A84 RSP=0000000017F6F2E8 NtUserMsgWaitForMultipleObjectsEx       
+  [24] RIP=00007FF887329A84 RSP=000000000A5DF828 NtUserMsgWaitForMultipleObjectsEx       
+  [25] RIP=00007FF887329A84 RSP=00000000058CF708 NtUserMsgWaitForMultipleObjectsEx       
+  [26] RIP=00007FF88A25FA54 RSP=0000000002E9F5B8 NtWaitForWorkViaWorkerFactory           
+  [27] RIP=00007FF887321164 RSP=000000001056F648 NtUserGetMessage                        
+  [28] RIP=00007FF88A25FA54 RSP=0000000002D5F898 NtWaitForWorkViaWorkerFactory           
+  [29] RIP=00007FF887321164 RSP=000000000825EF98 NtUserGetMessage                        
+  [30] RIP=00007FF887321164 RSP=000000000756FCE8 NtUserGetMessage                        
+  [31] RIP=00007FF887329A84 RSP=000000000736F628 NtUserMsgWaitForMultipleObjectsEx       
+  [32] RIP=00007FF887321164 RSP=00000000058CF8F0 NtUserGetMessage                        
+  [33] RIP=00007FF887321164 RSP=0000000008D8FD08 NtUserGetMessage                        
+  [34] RIP=00007FF887329A84 RSP=0000000008E8F858 NtUserMsgWaitForMultipleObjectsEx       
+  [35] RIP=00007FF887329A84 RSP=000000000594F738 NtUserMsgWaitForMultipleObjectsEx       
+  [36] RIP=00007FF88A25CC14 RSP=00000000032FF4F8 NtWaitForMultipleObjects                
+  [37] RIP=00007FF887321164 RSP=0000000005A9FB68 NtUserGetMessage                        
+  [38] RIP=00007FF887321164 RSP=0000000008C0FAE8 NtUserGetMessage                        
+  [39] RIP=00007FF88A25C144 RSP=0000000006DEFB68 NtWaitForSingleObject                   
+  [40] RIP=00007FF88A25CC14 RSP=0000000006D4EE68 NtWaitForMultipleObjects                
+[P] SONUC: 0 cerceve hedef fonksiyon icinde
+[P] mağara 0x7FF88A2D7200 (ntdll.dll) ilk 16 bayt: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 
+[P] probe bitti (yazma yok)
+17:31:18.966 INF [INIT    ] vmware-vmx handle kapatiliyor (konuk etkilenmez)
+17:31:18.966 INF [INIT    ] vmxgate kapatildi.

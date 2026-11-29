@@ -1,0 +1,39 @@
+================================================================
+ ZaiBridge — VMware Konuk Surec Listesi (Canli RAM taramasi)
+ Tarih: 29.11.2026 | Kaynak: vmware-vmx.exe canli RAM (PID 9460)
+ VM: "Clone of Admib" (Win10 Education x64 18363.418, 2 GB RAM)
+ Yontem: EPROCESS havuz-taramasi, parolasiz (ampirik ofset keşfi:
+ UniqueProcessId=+0x354, ImageFileName=+0x4BC — System/PID=4
+ cangasi ile dogrulandi)
+================================================================
+
+PID      SUREC ADI
+--------------------------------
+4        System
+96       Registry
+312      smss.exe
+596      svchost.exe
+1088     svchost.exe
+1468     svchost.exe
+1568     vm3dservice.ex(e)   <- VMware Tools 3D servis (konuk acik!)
+1684     svchost.exe
+3192     RuntimeBroker.(exe)
+(onceki taramada: 4868 TiWorker.exe — Windows guncelleme kurucu)
+
+TOPLAM: 9 surec (tarama ~3.6 sn, 2.14 GB canli RAM)
+
+NOT: Konuk uzun sure duraklatilmis (paused) halde kalmisti; devam
+ettirildi ve sifirlandi — su an acilisin orta/ileri asamasinda
+bu liste alindi. Konuk tam oturum acik durumuna gelince liste
+60+ surece cikmasi beklenir; o durumda yeniden calistirin:
+  C:\ZaiBridgeFolder\zguest_ps.exe
+
+KESIN LISTE ICIN (pid + sahip + komut satiri + baslangic):
+  C:\ZaiBridgeFolder\zguest_ps.exe --vmrun KULLANICI SIFRE ^
+      --vmx "C:\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib.vmx"
+
+HOST BILGISI (tarama basligindan):
+  vmware-vmx.exe PID 9460  handle 0xB0 (VM_READ|QUERY)
+  vmware.exe     PID 10356
+  VMware UI:     hwnd 0xF07AA  sinif VMUIFrame
+================================================================

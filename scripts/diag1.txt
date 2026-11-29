@@ -1,0 +1,27 @@
+17:13:29.834 INF [DLL     ] vmxgate.dll yuklendi (surum: vmxgate 1.2)
+[CLI] vmxgate.dll yuklendi (LoadLibrary -> DLL yoluyla baglaniyoruz)
+[CLI] vmxgate v1.0 — komut: physread
+[CLI] DLL'e baglaniliyor (vgInit -> tam erisim zinciri)...
+
+17:13:29.834 INF [INIT    ] ===============================================
+17:13:29.834 INF [INIT    ]  vmxgate — VMware konuk erisim zinciri basliyor
+17:13:29.834 INF [INIT    ]  (LeechCore device_vmware.c mimarisi, host usermode)
+17:13:29.834 INF [INIT    ] ===============================================
+17:13:29.834 INF [PRIV    ] SeDebugPrivilege isteniyor (yönetici/yükseltilmiş olmali)...
+17:13:29.835 INF [PRIV    ] SeDebugPrivilege etkinlestirildi (ring-3/yetki seviyesi OK)
+17:13:29.835 INF [INIT    ] .vmem DOSYA MODU: C:\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib-d195f1ed.vmem
+17:13:29.835 INF [INIT    ]   RAM boyutu: 2.00 GB — GPA = dosya ofseti (donmus, tam goruntu)
+17:13:29.835 INF [INIT    ] Oz-denetim: GPA 0x00000000 okundu (ilk 16 bayt):
+17:13:29.835 INF [INIT    ]   53 FF 00 00 53 FF 00 F0 C3 E2 00 F0 53 FF 00 F0
+17:13:29.835 INF [INIT    ] BAGLANTI HAZIR — konuk fiziksel bellegi okunabilir/yazilabilir.
+17:13:29.835 INF [INIT    ] NOT: konukta henuz HICBIR iz birakilmadi (agentless).
+  000000002ACE3380  00 00 00 00 00 00 00 00  00 D0 00 00 01 0C 4D 14  |..............M.|
+  000000002ACE3390  D3 0C E2 D5 F2 7F DD 01  10 3A 01 00 00 00 00 00  |.........:......|
+  000000002ACE33A0  28 93 0E 00 00 00 00 00  60 61 01 00 00 00 00 00  |(.......`a......|
+  000000002ACE33B0  30 C7 14 00 00 00 00 00  00 10 79 2B 01 02 00 00  |0.........y+....|
+  000000002ACE33C0  00 50 E8 1E 01 02 00 00  08 D6 C0 63 8E 9E FF FF  |.P.........c....|
+  000000002ACE33D0  C8 C3 9E 63 8E 9E FF FF  10 3D 54 61 8E 9E FF FF  |...c.....=Ta....|
+  000000002ACE33E0  B4 76 EA 12 00 DF FF FF  00 00 00 00 00 00 00 00  |.v..............|
+  000000002ACE33F0  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|
+17:13:29.835 INF [INIT    ] .vmem dosya handle kapatiliyor (askidaki VM degismedi bile)
+17:13:29.835 INF [INIT    ] vmxgate kapatildi.
