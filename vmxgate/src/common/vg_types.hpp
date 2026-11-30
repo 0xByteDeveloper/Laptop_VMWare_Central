@@ -189,6 +189,7 @@ struct VgKernelInfo {
     uint64_t ssdtDescVa;          // &KeServiceDescriptorTable
     uint64_t ssdtArrayVa;         // SSDT[0].Base (hizmet işaretçi dizisi)
     uint32_t ssdtLimit;
+    uint32_t ssdtEntrySize;       // v1.6: girdi bayt genişliği (4=modern x64 dword, 8=eski varsayım)
     uint32_t ntBuild;             // PEB->OSBuildNumber (System PEB)
     uint64_t ntOpenProcessVa;     // export: nt!NtOpenProcess
     uint64_t zwOpenProcessVa;     // export: nt!ZwOpenProcess (SSN stub)
@@ -218,6 +219,7 @@ struct VgGuardState {
     uint64_t ssdtEntryVa;         // yamalanan &SSDT[index]
     uint64_t originalEntry;       // orijinal değer (geri yükleme için)
     uint32_t index;
+    uint32_t entrySize;           // v1.6: SSDT girdi bayt genişliği (kaldırma için)
     uint32_t installed;
 };
 struct VgGuardStats {

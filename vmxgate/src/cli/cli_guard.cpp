@@ -49,7 +49,7 @@ static void guardStatePath(wchar_t* out, size_t cap)
 
 typedef struct _GUARDFILE {
     uint64_t stubVa, dataVa, ssdtEntryVa, originalEntry, ntBase, ssdtArrayVa;
-    uint32_t index, installed;
+    uint32_t index, entrySize, installed;
     char     prefix[8];
 } GUARDFILE;
 
@@ -144,12 +144,14 @@ static int guardPhaseInstall(const wchar_t* prefix, uint32_t blockAll)
     gf.stubVa = st.stubVa; gf.dataVa = st.dataVa;
     gf.ssdtEntryVa = st.ssdtEntryVa; gf.originalEntry = st.originalEntry;
     gf.ntBase = K.ntBase; gf.ssdtArrayVa = K.ssdtArrayVa;
-    gf.index = st.index; gf.installed = 1;
+    gf.index = st.index; gf.entrySize = st.entrySize; gf.installed = 1;
     for (int i = 0; i < 7 && prefix[i]; i++) gf.prefix[i] = (char)(prefix[i] | 0x20);
     guardStateSave(&gf);
 
-    printf("\n  KURULDU: SSDT[%u] -> stub 0x%llX | telemetri 0x%llX | on ek '%s'%s\n",
-           st.index, (unsigned long long)st.stubVa, (unsigned long long)st.dataVa,
+    printf("\n  KURULDU: SSDT[%u] -> stub 0x%llX (%u bayt girdi) | telemetri 0x%llX |"
+           " on ek '%s'%s\n",
+           st.index, (unsigned long long)st.stubVa, st.entrySize,
+           (unsigned long long)st.dataVa,
            gf.prefix, blockAll ? " | TUM CAGIRANLAR" : "");
     printf("GUARD_INSTALLED\n");
     return 0;
@@ -221,9 +223,17 @@ static int guardPhaseRemove(void)
         return 1;
     }
     // SSDT girdisi hâlâ stub'a mı bakıyor? (VM reboot edildiyse dokunma!)
+    uint32_t esz = gf.entrySize ? gf.entrySize : 8;
     uint64_t cur = 0;
-    if (A.readVirt(A.sysDtb(), gf.ssdtEntryVa, &cur, 8) == VG_OK) {
-        uint64_t decoded = gf.ssdtArrayVa + (cur >> 4);
+    if (esz == 4) {
+        uint32_t c32 = 0;
+        if (A.readVirt(A.sysDtb(), gf.ssdtEntryVa, &c32, 4) == VG_OK)
+            cur = c32;
+    } else {
+        A.readVirt(A.sysDtb(), gf.ssdtEntryVa, &cur, 8);
+    }
+    if (cur) {
+        uint64_t decoded = gf.ssdtArrayVa + ((int64_t)(int32_t)(uint32_t)cur >> 4);
         if (decoded != gf.stubVa) {
             printf("[GUARD][remove] DIKKAT: SSDT[%u] stub'a isaret etmiyor"
                    " (0x%llX) — VM reboot mu edildi? Dokunulmadi.\n",

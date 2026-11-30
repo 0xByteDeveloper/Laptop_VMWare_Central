@@ -1,0 +1,160 @@
+
+================================================================
+===== MovePlayer(2) [SAGA(+x)] — v3 SESSIZ hat =====
+================================================================
+[0] ONCE: konum=(1,1) skor=0 yem=82 can=3
+[.] hedef hucre (2,1) = '.' (serbest)
+[*] VM askiya aliniyor (vmrun suspend)...
+    -> {"raw": ""}
+[*] VM askiya aliniyor (vmrun suspend)...
+    -> {"exit": -1, "out": "Error: The virtual machine is not powered on: C:\\Users\\Admin\\Documents\\Virtual Machines\\Clone of Admib\\Clone of Admib.vmx\r\n", "time
+    01:31:33.612 INF [INIT    ] BAGLANTI HAZIR — konuk fiziksel bellegi okunabilir/yazilabilir.
+    [5] SECILEN CERCEVE (aday 1/1): ripSlot GPA 0x60056C68
+    [7] SHELLCODE (52 bayt) mağaraya yaziliyor:
+    [9] TRAP FRAME YAMASI: RIP slot <- shellcode, RSP slot <- frameRsp
+    RIP slot: 0x7FF88A25C184 -> 0x7FF6073E2690 OK
+    RSP slot: 0x17C2CFF388 -> 0x17C2CFF388 OK
+    HAZIR. Simdi VM'i devam ettirin:  zbx vm start 0
+    ripSlot GPA = 0x60056c68  cave = 0x7ff6073e2690  (yama HAZIR)
+[*] SESSIZ UYANMA: gecersiz-giris puts cagrisi NOP'laniyor @ 0x7ff6073e1973
+    -> NOP yazildi + geri okundu (dogrulandi)
+[*] kopru 'already_running' dedi -> ham vmrun start (resume)...
+[4] VM devam ettirildi — konuk ayakta bekleniyor...
+    konuk ayakta (7s) — konum=(1,1)
+    PostMessage ENTER -> OK|VMUIFrame(main)|hwnd=595430|down=True|up=True
+[5] PostMessage ENTER #1: konum = (1, 1)
+    [P] eski yama slotu GPA 0x60056C68: RIP=7FF6073E2690 RSP=17C2CFF388 (yama duruyor — frame henuz turulmedi? mağara adresiyle karsilastir)
+    [ 0] RIP=00007FF6073E2690 RSP=00000017C2CFF388 -                                        (stub degil)   <<< HEDEF FONKSIYON ICINDE (CALISIYOR!)
+    => ENTER konsola ulasmadi — PostMessage bir kez daha (hedef child degisebilir)
+    PostMessage ENTER -> OK|VMUIFrame(main)|hwnd=595430|down=True|up=True
+[5] PostMessage ENTER #2: konum = (1, 1)
+    [P] eski yama slotu GPA 0x60056C68: RIP=7FF6073E2690 RSP=17C2CFF388 (yama duruyor — frame henuz turulmedi? mağara adresiyle karsilastir)
+    [ 0] RIP=00007FF6073E2690 RSP=00000017C2CFF388 -                                        (stub degil)   <<< HEDEF FONKSIYON ICINDE (CALISIYOR!)
+    [P] eski yama slotu GPA 0x60056C68: RIP=7FF6073E2690 RSP=17C2CFF388 (yama duruyor — frame henuz turulmedi? mağara adresiyle karsilastir)
+    [ 0] RIP=00007FF6073E2690 RSP=00000017C2CFF388 -                                        (stub degil)   <<< HEDEF FONKSIYON ICINDE (CALISIYOR!)
+[6] PostMessage ulasamadi -> son care: odak + Ctrl+G + TEK ENTER (SendInput)
+    odak + Ctrl+G + tek ENTER (SendInput) gonderildi
+    SendInput ENTER: konum = (1, 1)
+[*] puts cagrisi geri yaziliyor (oyun orijinal davranisina donuyor)...
+    -> geri yazildi + dogrulandi
+[F] SONUC: (1,1) -> (1,1)  skor 0->0  yem 82->82  | toplam ENTER: 3  | konsolda hata yazisi: YOK (sessiz)
+
+FINAL: NO_MOVE
+
+===== finish_move_v3: once konum=(1, 1) =====
+[1] puts NOP'laniyor (sessiz mod)...
+    -> NOP OK
+[2] PostMessage ENTER (dogru hedef)...
+    PostMessage -> OK|VMware.GuestWindow|hwnd=4263936|down=True|up=True
+    deneme 1: konum = (1, 1)
+    PostMessage -> OK|VMware.GuestWindow|hwnd=4263936|down=True|up=True
+    deneme 2: konum = (1, 1)
+    PostMessage -> OK|VMware.GuestWindow|hwnd=4263936|down=True|up=True
+    deneme 3: konum = (1, 1)
+[4] puts geri yaziliyor...
+    -> geri yazildi + dogrulandi
+[F] SON KONUM: (1, 1)
+
+===== finish_move_v3b: once konum=(1, 1) =====
+[0] conhost 'Gecersiz' eslesmesi (once): 0
+[1] puts NOP'laniyor...
+    -> NOP OK
+[2a] MKSEmbedded PostMessage denemesi...
+    MKS post -> OK|MKSEmbedded hwnd=7474526 d=True u=True;MKSEmbedded hwnd=2626042 d=True u=True
+[2b] MKS post ulasmadi -> v2 hatti (tiklama+Ctrl+G+tek ENTER)
+    * rect=(496,99)-(2109,878) -> baslik cubugu tiklamasi (1302,111)
+    * tiklama + Ctrl+G + TEK ENTER gonderildi
+    ! hareket hala yok
+[3] puts geri yazma: OK
+[4] conhost 'Gecersiz' eslesmesi (son): 0  (once: 0)
+[F] SONUC: konum (1, 1) — hareket tetiklenemedi
+
+================================================================
+===== move_v3_taze: PID 3832 MovePlayer(2) SESSIZ =====
+================================================================
+[0] HATA: oyun durumu okunamadi
+
+================================================================
+===== move_v3_taze: PID 3832 MovePlayer(2) SESSIZ =====
+================================================================
+[0] HATA: oyun durumu okunamadi
+
+================================================================
+===== move_v3_taze: PID 3832 MovePlayer(2) SESSIZ =====
+================================================================
+[0] ONCE: konum=(1,1) skor=0 yem=82 can=3
+[.] hedef hucre (2,1) = '?'
+[1] VM canlilik: False (SystemTime donuk (53FF0000))
+    ! VM canli degil — once resume gerek
+
+================================================================
+===== move_v3_taze: PID 3832 MovePlayer(2) SESSIZ =====
+================================================================
+[0] ONCE: konum=(1,1) skor=0 yem=82 can=3
+[.] hedef hucre (2,1) = '.'
+[1] VM canlilik: True (canli)
+[2] conhost(4936) 'Gecersiz' baseline: 0
+[*] VM askiya aliniyor...
+    -> {"exit": 0, "out": "", "timeout": false, "vmx": "C:\\Users\\Admin\\Documents\\Virtual Machines\\Clone of Admib\\Clone of Admib.vmx", "name": "Clone of Admib"}
+    01:55:21.082 INF [INIT    ] BAGLANTI HAZIR — konuk fiziksel bellegi okunabilir/yazilabilir.
+    [5] SECILEN CERCEVE (aday 1/1): ripSlot GPA 0x56839C68
+    [7] SHELLCODE (52 bayt) mağaraya yaziliyor:
+    [9] TRAP FRAME YAMASI: RIP slot <- shellcode, RSP slot <- frameRsp
+    RIP slot: 0x7FF88A25C184 -> 0x7FF6073E2690 OK
+    RSP slot: 0x6F16DAF428 -> 0x6F16DAF428 OK
+    HAZIR. Simdi VM'i devam ettirin:  zbx vm start 0
+[3] yama HAZIR: ripSlot=0x56839c68 cave=0x7ff6073e2690
+[4] puts baytlari (0x7ff6073e1973): None
+    ! beklenmedik baytlar — NOP atlandi
+[5] resume (dogrulanmis)...
+    vm.start -> {"exit": 0, "out": "", "timeout": false, "started": true, "vmx": "C:\\Users\\Admin\\Documents\\Virtual Machines\\Clone of Admib\\Clone of Ad
+    canlilik: True (canli)
+[6] tetik: baslik tiklamasi + Ctrl+G + TEK ENTER
+    * rect=(496,99)-(2109,878) -> baslik tiklamasi (1302,111)
+    * tiklama + Ctrl+G + TEK ENTER
+    sonuc: konum = (1, 1)  fired=False
+[8] conhost 'Gecersiz' olcum: 0 -> 0
+[F] SONUC: (1,1) -> (1,1) skor 0->0 yem 82->82 | ENTER=1
+
+===== trigger_v3: PID 3832 — atomik tetik + sessizlik =====
+[0] ONCE: (1,1) skor=0 yem=82
+[1] conhost baseline 'Gecersiz': 0
+[2] puts baytlari: e8e80b0000
+    NOP: OK
+[3] atomik tetik (tikla+dogrula+Ctrl+G+ENTER)...
+    atomik tetik -> #< CLIXML
+<Objs Version="1.1.0.1" xmlns="http://schemas.microsoft.com/powershell/2004/04"><S S="Error">At line:35 char:38_x000D__x000A_</S><S S="Error">+     /
+    ! tetik basarisiz — ENTER gitmedi sayilir
+[4] sonuc: konum = (1, 1)  fired=False
+[5] puts geri yazma: OK
+[6] conhost 'Gecersiz': 0 -> 0
+[F] hareket tetiklenemedi
+
+================================================================
+===== move_v3_FINAL: PID 3832 MovePlayer(2) TAM SESSIZ =====
+================================================================
+[0] VM canlilik: True (canli)
+[0] ONCE: (2,1) skor=10 yem=81
+[.] hedef (3,1) = '.'
+[1] conhost baseline 'Gecersiz': 0
+[*] VM askiya aliniyor...
+    -> {"exit": 0, "out": "", "timeout": false, "vmx": "C:\\Users\\Admin\\Documents\\Virtual Machines\\Clone of Admib\\Clone of Admib.vmx", "name":
+[2] askida — vmem: C:\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib-d195f1ed.vmem
+    02:03:12.314 INF [INIT    ] BAGLANTI HAZIR — konuk fiziksel bellegi okunabilir/yazilabilir.
+    [5] SECILEN CERCEVE (aday 1/1): ripSlot GPA 0x56839C68
+    [9] TRAP FRAME YAMASI: RIP slot <- shellcode, RSP slot <- frameRsp
+    RIP slot: 0x7FF88A25C184 -> 0x7FF6073E2690 OK
+    RSP slot: 0x6F16DAF428 -> 0x6F16DAF428 OK
+    HAZIR. Simdi VM'i devam ettirin:  zbx vm start 0
+[3] yama HAZIR: ripSlot=0x56839c68 cave=0x7ff6073e2690
+[4] puts baytlari (askida): e8e80b0000
+    NOP (vmem modu): OK
+[5] resume (dogrulanmis)...
+    vm.start -> {"exit": 0, "out": "", "timeout": false, "started": true, "vmx": "C:\\Users\\Admin\\Documents\\Virtual Machines\\Clone of Admib\\C
+    canlilik: True (canli)
+[6] atomik tetik...
+    atomik tetik -> ERR|odak alinamadi|rect=496,99,2109,878;deneme1:fg=857832;deneme2:fg=857832;deneme3:fg=857832
+    konum = (2, 1)  fired=False
+[7] puts geri yazma: OK
+[8] conhost 'Gecersiz': 0 -> 0
+[F] hareket tetiklenemedi | ENTER=1

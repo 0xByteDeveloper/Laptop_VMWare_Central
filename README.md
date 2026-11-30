@@ -38,6 +38,22 @@ kodlaması) ve CE-GUARD. Dokümanlar: `vmxgate/docs/METHODS.md`
 (ring/hipervizör mimarisi — "bunu nasıl yapıyoruz?"un cevabı),
 `CE_GUARD.md`, `DEPTH_ROADMAP.md` (derinlik katmanları L0-L5).
 
+## v1.6 (30.11.2026 oturumu)
+
+- **SESSİZ MovePlayer hattı (move_v3)** — "konsolda sürekli ENTER/Geçersiz
+  giriş" şikâyetinin kök çözümü: uyanma ENTER'ından önce oyunun geçersiz-giriş
+  `puts` çağrısı (RVA 0x1973, 5 bayt) askıda iken NOP'lanır → labirent yeniden
+  çizimi `@`'ı güncel konumda gösterir, **"Geçersiz" yazısı hiç yazılmaz**
+  (conhost RAM taramasıyla kanıtlandı: eşleşme 0). Tetik artık TEK atomik
+  PowerShell süreci: tıkla → `GetForegroundWindow` doğrula → Ctrl+G → tek
+  ENTER. Dersler: PostMessage WM_KEYDOWN VMware tarafından yok sayılır;
+  askıda vmx ölür (okuma/yazma `--vmem` ile); resume yalnız `vmrun list` +
+  SystemTime deltasıyla doğrulanır (askılı RAM'den okuma "ayakta" kanıtı
+  değildir); VMware UI'yi öldürmek VM'i de düşürür.
+- **CE-GUARD v1.6 UÇTAN UCA CANLI**: SSDT keşfi bu derlemede neden takıldığı
+  bulundu ve düzeltildi (4 baytlık işaretli girdiler; KSDT export'suz altın
+  doğrulama). Kurulum + telemetri canlı kanıtlandı. Bkz. `vmxgate/docs/CE_GUARD.md`.
+
 ## MovePlayer sonucu (29.11.2026)
 
 `MovePlayer` **dört yönde de** (SOL/SAĞA/YUKARI/AŞAĞI), **8/8 kez**, her

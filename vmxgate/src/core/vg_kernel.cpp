@@ -782,7 +782,8 @@ static bool kkFindSsdtByPattern(uint64_t* ssdtDescOut, uint64_t* ssdtArrayOut,
 //   denk gelmeli (ikisi de zaten biliniyor!)
 // ---------------------------------------------------------------------------
 static bool kkFindSsdtArrayBySignature(uint64_t ntBase, uint64_t ntOpenProcVa,
-                                       uint32_t ssn, uint64_t* arrOut, uint32_t* limitOut)
+                                       uint32_t ssn, uint64_t* arrOut, uint32_t* limitOut,
+                                       uint32_t* entrySizeOut)
 {
     int32_t e = 0;
     if (!krdv(ntBase + 0x3C, &e, 4) || e <= 0 || e > 0x400) return false;
@@ -797,53 +798,76 @@ static bool kkFindSsdtArrayBySignature(uint64_t ntBase, uint64_t ntOpenProcVa,
         memcpy(&vsize, sh + 8, 4); memcpy(&vaddr, sh + 12, 4);
         if (ntBase + vaddr + vsize > ntEnd) ntEnd = ntBase + vaddr + vsize;
     }
-    VGINF("KERN", "SSDT dizi imzasi nt bolgelerinde taraniyor [0x%llX..0x%llX)...",
-          ntBase, ntEnd);
+    VGINF("KERN", "SSDT dizi imzasi nt bolgelerinde taraniyor [0x%llX..0x%llX)"
+          " — v1.6: 4 ve 8 bayt girdi genisligi deneniyor...", ntBase, ntEnd);
 
+    // v1.6: Win10 x64 (1909 dâhil) SSDT girdileri 4 BAYT dword'dur
+    // (KiSystemServiceRepeat: movsxd r11, dword [r10+rax*4]; sar r11,4; add r10,r11).
+    // Eski derlemeler/yöntemler için 8 baytlık qword da denenir.
+    const uint32_t strides[2] = { 4, 8 };
     const uint32_t WIN = 64;                    // deneme penceresi: 64 girdi
-    // v1.5: nt icinde eslenmemis sayfa delikleri var — sayfa sayfa oku,
-    // onceki sayfanin son 0x200 baytini kayan tamponda tasit
     static uint8_t buf[0x1000 + 0x200];
-    uint32_t carry = 0;
-    for (uint64_t pg = ntBase & ~0xFFFull; pg < ntEnd; pg += 0x1000) {
-        if (!krdv(pg, buf + carry, 0x1000)) { carry = 0; continue; }
-        uint32_t blen = carry + 0x1000;
-        for (uint64_t o = 0; o + WIN * 8 + 8 <= blen; o += 8) {
-            uint64_t arrVa = pg - carry + o;
-            // hizli on eleme: ilk girdi
-            uint64_t e0; memcpy(&e0, buf + o, 8);
-            if ((e0 & 0xF) > 0xA) continue;
-            uint64_t f0 = arrVa + (e0 >> 4);
-            if (f0 < ntBase || f0 >= ntEnd) continue;
-            // tam pencere testi
-            uint32_t pass = 0;
-            for (uint32_t i = 0; i < WIN; i++) {
-                uint64_t ei; memcpy(&ei, buf + o + 8ull * i, 8);
-                if ((ei & 0xF) > 0xA) continue;
-                uint64_t fi = arrVa + (ei >> 4);
-                if (fi < ntBase || fi >= ntEnd) continue;
-                pass++;
-            }
-            if (pass < WIN - 4) continue;
-            // ALTIN DOGRULAMA: SSN girdisi NtOpenProcess'e gitmeli
-            if (ssn && ntOpenProcVa) {
-                if (o + 8ull * ssn + 8 > blen) continue;
-                uint64_t es; memcpy(&es, buf + o + 8ull * ssn, 8);
-                uint64_t fs = arrVa + (es >> 4);
-                if (fs != ntOpenProcVa) {
-                    VGDBG("KERN", "  aday dizi 0x%llX: SSN girdisi 0x%llX != NtOpenProcess",
-                          arrVa, fs);
-                    continue;
+    for (int si = 0; si < 2; si++) {
+        const uint32_t stride = strides[si];
+        uint32_t carry = 0;
+        for (uint64_t pg = ntBase & ~0xFFFull; pg < ntEnd; pg += 0x1000) {
+            if (!krdv(pg, buf + carry, 0x1000)) { carry = 0; continue; }
+            uint32_t blen = carry + 0x1000;
+            for (uint64_t o = 0; o + WIN * stride + stride <= blen; o += stride) {
+                uint64_t arrVa = pg - carry + o;
+                // hizli on eleme: ilk girdi
+                uint64_t f0 = 0;
+                if (stride == 4) {
+                    int32_t e0; memcpy(&e0, buf + o, 4);
+                    if ((e0 & 0xF) > 0xA) continue;
+                    f0 = arrVa + ((int64_t)e0 >> 4);
+                } else {
+                    uint64_t e0; memcpy(&e0, buf + o, 8);
+                    if ((e0 & 0xF) > 0xA) continue;
+                    f0 = arrVa + (e0 >> 4);
                 }
+                if (f0 < ntBase || f0 >= ntEnd) continue;
+                // tam pencere testi
+                uint32_t pass = 0;
+                for (uint32_t i = 0; i < WIN; i++) {
+                    uint64_t fi = 0; bool ok = false;
+                    if (stride == 4) {
+                        int32_t ei; memcpy(&ei, buf + o + 4ull * i, 4);
+                        if ((ei & 0xF) <= 0xA) { fi = arrVa + ((int64_t)ei >> 4); ok = true; }
+                    } else {
+                        uint64_t ei; memcpy(&ei, buf + o + 8ull * i, 8);
+                        if ((ei & 0xF) <= 0xA) { fi = arrVa + (ei >> 4); ok = true; }
+                    }
+                    if (ok && fi >= ntBase && fi < ntEnd) pass++;
+                }
+                if (pass < WIN - 4) continue;
+                // ALTIN DOGRULAMA: SSN girdisi NtOpenProcess'e gitmeli
+                if (ssn && ntOpenProcVa) {
+                    if (o + (uint64_t)stride * ssn + stride > blen) continue;
+                    uint64_t fs = 0;
+                    if (stride == 4) {
+                        int32_t es; memcpy(&es, buf + o + 4ull * ssn, 4);
+                        fs = arrVa + ((int64_t)es >> 4);
+                    } else {
+                        uint64_t es; memcpy(&es, buf + o + 8ull * ssn, 8);
+                        fs = arrVa + (es >> 4);
+                    }
+                    if (fs != ntOpenProcVa) {
+                        VGDBG("KERN", "  aday dizi 0x%llX (%u B): SSN girdisi 0x%llX"
+                              " != NtOpenProcess", arrVa, stride, fs);
+                        continue;
+                    }
+                }
+                *arrOut = arrVa;
+                *limitOut = 0x400;               // sinir yaklasik; guard icin yeterli
+                if (entrySizeOut) *entrySizeOut = stride;
+                VGINF("KERN", "SSDT DIZISI BULUNDU: 0x%llX (girdi %u bayt, %u/%u gecerli,"
+                      " SSN dogrulamali)", arrVa, stride, pass, WIN);
+                return true;
             }
-            *arrOut = arrVa;
-            *limitOut = 0x400;                   // sinir yaklasik; guard icin yeterli
-            VGINF("KERN", "SSDT DIZISI BULUNDU: 0x%llX (%u/%u girdi gecerli,"
-                  " SSN dogrulamali)", arrVa, pass, WIN);
-            return true;
+            memcpy(buf, buf + blen - 0x200, 0x200);   // sayfa sonunu tasi
+            carry = 0x200;
         }
-        memcpy(buf, buf + blen - 0x200, 0x200);   // sayfa sonunu tasi
-        carry = 0x200;
     }
     return false;
 }
@@ -968,6 +992,7 @@ int VgInitKernel(const VgProcess* procs, uint32_t nProcs, VgKernelInfo* out)
     // 3-4) SSDT + nt
     uint64_t ssdtDesc = 0, ssdtArr = 0, ntBase = 0; uint32_t ssdtLimit = 0;
     bool ssdtOk = false;
+    K.ssdtEntrySize = 8;                 // v1.6: eski varsayım; yol -1 gerçek değeri yazar
     // yol -1 (EN KESIN): nt + NtOpenProcess + SSN biliniyorsa diziyi IMZAYLA bul
     if (g_ntBaseVa && g_kernelCr3) {
         uint64_t ntop = 0, zwop = 0;
@@ -980,14 +1005,15 @@ int VgInitKernel(const VgProcess* procs, uint32_t nProcs, VgKernelInfo* out)
             bool okS = kkSsnFromZw(zwop, &ssn);
             VGINF("KERN", "yol-1: SSN cozumleme=%s SSN=0x%X", okS ? "OK" : "YOK", ssn);
             if (okS) {
-                uint64_t arr = 0; uint32_t lim = 0;
-                if (kkFindSsdtArrayBySignature(g_ntBaseVa, ntop, ssn, &arr, &lim)) {
+                uint64_t arr = 0; uint32_t lim = 0, esz = 8;
+                if (kkFindSsdtArrayBySignature(g_ntBaseVa, ntop, ssn, &arr, &lim, &esz)) {
                     ssdtArr = arr; ssdtLimit = lim;
                     ssdtDesc = 0;                  // descriptor bulunamadi (gerek yok)
                     ntBase = g_ntBaseVa;
                     ssdtOk = true;
+                    K.ssdtEntrySize = esz;         // v1.6: 4 (modern x64) veya 8
                     VGINF("KERN", "SSDT cozumledi: dizi imzasi + SSN capraz dogrulamasi"
-                          " (yol -1, SSN=0x%X)", ssn);
+                          " (yol -1, SSN=0x%X, girdi %u bayt)", ssn, esz);
                 }
             }
         }
@@ -1149,15 +1175,30 @@ int VgInitKernel(const VgProcess* procs, uint32_t nProcs, VgKernelInfo* out)
         return g_vg.lastError = VG_ERR_NOT_FOUND;
     }
     {
-        uint64_t entry = 0;
-        if (krd8(ssdtArr + 8ull * K.openProcessIndex, &entry)) {
-            K.ssdtOpenProcessVa = ssdtArr + SSDT_ENTRY_DECODE(entry);
-            if (K.ssdtOpenProcessVa != K.ntOpenProcessVa) {
-                VGWRN("KERN", "SSDT[%u]=0x%llX != nt!NtOpenProcess=0x%llX (kodlama farkli olabilir)",
-                      K.openProcessIndex, K.ssdtOpenProcessVa, K.ntOpenProcessVa);
-            } else {
-                VGINF("KERN", "SSDT capraz dogrulandi: SSDT[%u] -> 0x%llX == nt!NtOpenProcess",
-                      K.openProcessIndex, K.ssdtOpenProcessVa);
+        // v1.6: girdi genişliğine göre çözümle (4 bayt dword / 8 bayt qword)
+        if (K.ssdtEntrySize == 4) {
+            uint32_t e32 = 0;
+            if (krdv(ssdtArr + 4ull * K.openProcessIndex, &e32, 4)) {
+                K.ssdtOpenProcessVa = ssdtArr + ((int64_t)(int32_t)e32 >> 4);
+                if (K.ssdtOpenProcessVa != K.ntOpenProcessVa) {
+                    VGWRN("KERN", "SSDT[%u]=0x%llX != nt!NtOpenProcess=0x%llX (kodlama farkli olabilir)",
+                          K.openProcessIndex, K.ssdtOpenProcessVa, K.ntOpenProcessVa);
+                } else {
+                    VGINF("KERN", "SSDT capraz dogrulandi: SSDT[%u] -> 0x%llX == nt!NtOpenProcess",
+                          K.openProcessIndex, K.ssdtOpenProcessVa);
+                }
+            }
+        } else {
+            uint64_t entry = 0;
+            if (krd8(ssdtArr + 8ull * K.openProcessIndex, &entry)) {
+                K.ssdtOpenProcessVa = ssdtArr + SSDT_ENTRY_DECODE(entry);
+                if (K.ssdtOpenProcessVa != K.ntOpenProcessVa) {
+                    VGWRN("KERN", "SSDT[%u]=0x%llX != nt!NtOpenProcess=0x%llX (kodlama farkli olabilir)",
+                          K.openProcessIndex, K.ssdtOpenProcessVa, K.ntOpenProcessVa);
+                } else {
+                    VGINF("KERN", "SSDT capraz dogrulandi: SSDT[%u] -> 0x%llX == nt!NtOpenProcess",
+                          K.openProcessIndex, K.ssdtOpenProcessVa);
+                }
             }
         }
     }
@@ -1387,25 +1428,53 @@ int VgGuardInstall(const VgGuardConfig* cfg, VgGuardState* out)
     VGINF("GUARD", "Stub magaraya yazildi ve geri okundu (0x%llX, %zu bayt)",
           K.kernelCaveVa, sizeof(stub));
 
-    // SSDT girdisini yamala (atomik 8 bayt hizalı yazma)
-    uint64_t entryVa = K.ssdtArrayVa + 8ull * K.openProcessIndex;
+    // SSDT girdisini yamala (v1.6: girdi genişliği kadar bayt — 4 baytlık
+    // derlemelerde komşu girdiyi BOZMA; 8 baytlıkta atomik qword yazımı)
+    uint32_t esz = K.ssdtEntrySize ? K.ssdtEntrySize : 8;
+    uint64_t entryVa = K.ssdtArrayVa + (uint64_t)esz * K.openProcessIndex;
     uint64_t orig = 0;
-    if (!krd8(entryVa, &orig)) {
-        VGERR("GUARD", "SSDT girdisi okunamadi (0x%llX)", entryVa);
-        return g_vg.lastError = VG_ERR_READ_FAILED;
+    if (esz == 4) {
+        uint32_t o32 = 0;
+        if (!krdv(entryVa, &o32, 4)) {
+            VGERR("GUARD", "SSDT girdisi okunamadi (0x%llX)", entryVa);
+            return g_vg.lastError = VG_ERR_READ_FAILED;
+        }
+        orig = o32;
+    } else {
+        if (!krd8(entryVa, &orig)) {
+            VGERR("GUARD", "SSDT girdisi okunamadi (0x%llX)", entryVa);
+            return g_vg.lastError = VG_ERR_READ_FAILED;
+        }
     }
     // Win10 SSDT girdi kodlaması: (func - ssdtBase) << 4 | stackArgCount
-    uint64_t delta = K.kernelCaveVa - K.ssdtArrayVa;
-    uint64_t newEntry = (delta << 4) | (orig & 0xF);
-    if (VgWriteVirt(g_vg.systemDtb, entryVa, &newEntry, 8) != VG_OK) {
+    // v1.6: 4 baytlık girdilerde ofset İŞARETLİDİR (movsxd + sar) — mağara
+    // dizinin altındaysa negatif delta geçerli; tek şart: 32 bite sığıp
+    // işaret-genletmesiyle birebir geri çözülmeli.
+    uint64_t delta = K.kernelCaveVa - K.ssdtArrayVa;   // int64 (negatif olabilir)
+    uint64_t newEntry = ((delta << 4) | (orig & 0xF));
+    if (esz == 4) {
+        uint32_t enc32 = (uint32_t)(newEntry & 0xFFFFFFFFull);
+        if (((int64_t)(int32_t)enc32 >> 4) != (int64_t)delta) {
+            VGERR("GUARD", "magara uzakligi 4 baytlik isaretli girdiye sigmiyor"
+                  " (delta=%lld)", (long long)(int64_t)delta);
+            return g_vg.lastError = VG_ERR_INVALID_PARAM;
+        }
+        newEntry = enc32;
+    }
+    if (VgWriteVirt(g_vg.systemDtb, entryVa, &newEntry, esz) != VG_OK) {
         VGERR("GUARD", "SSDT girdisi YAZILAMADI");
         return g_vg.lastError = VG_ERR_WRITE_FAILED;
     }
     uint64_t chk = 0;
-    krd8(entryVa, &chk);
+    if (esz == 4) {
+        uint32_t c32 = 0;
+        if (krdv(entryVa, &c32, 4)) chk = c32;
+    } else {
+        krd8(entryVa, &chk);
+    }
     if (chk != newEntry) {
         // geri al
-        VgWriteVirt(g_vg.systemDtb, entryVa, &orig, 8);
+        VgWriteVirt(g_vg.systemDtb, entryVa, &orig, esz);
         VGERR("GUARD", "SSDT geri okuma dogrulamasi basarisiz — yama geri alindi");
         return g_vg.lastError = VG_ERR_WRITE_FAILED;
     }
@@ -1415,11 +1484,12 @@ int VgGuardInstall(const VgGuardConfig* cfg, VgGuardState* out)
     g_vg.guard.ssdtEntryVa   = entryVa;
     g_vg.guard.originalEntry = orig;
     g_vg.guard.index         = K.openProcessIndex;
+    g_vg.guard.entrySize     = esz;
     g_vg.guard.installed     = 1;
     if (out) *out = g_vg.guard;
 
-    VGINF("GUARD", "KURULDU: SSDT[%u] @0x%llX: 0x%llX -> 0x%llX (stub 0x%llX)",
-          K.openProcessIndex, entryVa, orig, newEntry, K.kernelCaveVa);
+    VGINF("GUARD", "KURULDU: SSDT[%u] @0x%llX (%u bayt girdi): 0x%llX -> 0x%llX"
+          " (stub 0x%llX)", K.openProcessIndex, entryVa, esz, orig, newEntry, K.kernelCaveVa);
     VGINF("GUARD", "Telemetri blogu: 0x%llX (sayac @+0, sonPid @+8, sonErisim @+16)",
           g_vg.guard.dataVa);
     return VG_OK;
@@ -1441,12 +1511,18 @@ int VgGuardRemove(uint64_t* blockedOut)
     }
 
     uint64_t orig = g_vg.guard.originalEntry;
-    if (VgWriteVirt(g_vg.systemDtb, g_vg.guard.ssdtEntryVa, &orig, 8) != VG_OK) {
+    uint32_t esz = g_vg.guard.entrySize ? g_vg.guard.entrySize : 8;
+    if (VgWriteVirt(g_vg.systemDtb, g_vg.guard.ssdtEntryVa, &orig, esz) != VG_OK) {
         VGERR("GUARD", "SSDT geri yazma BASARISIZ — guard halen kurulu!");
         return g_vg.lastError = VG_ERR_WRITE_FAILED;
     }
     uint64_t chk = 0;
-    krd8(g_vg.guard.ssdtEntryVa, &chk);
+    if (esz == 4) {
+        uint32_t c32 = 0;
+        if (krdv(g_vg.guard.ssdtEntryVa, &c32, 4)) chk = c32;
+    } else {
+        krd8(g_vg.guard.ssdtEntryVa, &chk);
+    }
     if (chk != orig) {
         VGERR("GUARD", "SSDT geri okuma uyusmuyor (0x%llX != 0x%llX)", chk, orig);
         return g_vg.lastError = VG_ERR_WRITE_FAILED;

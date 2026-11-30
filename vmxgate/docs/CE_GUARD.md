@@ -80,10 +80,24 @@ Akış:
 
 ## Bilinen durum / sınırlar
 
-- Keşif zincirinin [0]-[2] adımları canlı konukta KANITLANDI
-  (KPCR, kernel CR3, nt tabanı, NtOpenProcess, SSN=0x26).
-  SSDT dizi-imza taraması v1.5'te eklendi (bkz. METHODS.md); kancanın
-  uçtan uca kurulumu için son canlı test bekliyor.
+- **v1.6 (30.11.2026): UÇTAN UCA CANLI KANITLANDI.** Win10 1909 (18363.418)
+  konuğunda kurulum gerçekleşti: `SSDT[0x26] @0xFFFFF80704639D58 (4 bayt girdi):
+  0x1F7D700 -> 0xFF2B3700 (stub 0xFFFFF80704565030)`, telemetri okunuyor.
+- v1.5'in canlıda takılmasının kök nedenleri (v1.6'da düzeltildi):
+  1. **SSDT girdileri 4 bayttır** (Win10 x64: `movsxd r11, dword [r10+rax*4];
+     sar r11,4`), 8 baytlık okuma/yazma asla eşleşmezdi ve komşu girdiyi
+     bozardı. v1.6 hem keşfi hem yamayı genişliğe göre yapar (4 önce, 8 yedek);
+     4 baytlık ofset **işaretlidir** (mağara dizinin altındaysa negatif delta
+     geçerli — işaret-genletmeli geri çözüm doğrulanır).
+  2. **18363'te `KeServiceDescriptorTable` EXPORT EDİLMEZ**; KSDT-export
+     çapraz doğrulaması bu yüzden başarısızdı. v1.6'da asıl doğrulama ALTIN
+     kontrol: `SSDT[SSN]` çözümü == `nt!NtOpenProcess` export VA'sı.
+  3. Ek bulgu: bu derlemede `KiSystemServiceRepeat` içindeki `lea r11` bir
+     KSDT işaretçisi değil, `jmp r11` için bir kod etiketi yükler; gerçek
+     tablo `mov r10,[rbx+0x90]` ile thread'den gelir. Statik-lea varsayımı
+     bu derlemede yanlış çıkar.
+- Keşif zincirinin [0]-[2] adımları canlı kanıtlanmıştı; v1.6 ile SSDT dizisi
+  + kurulum + telemetri de canlı kanıtlandı (yukarıdaki değerler).
 - Yalnız kendi laboratuvarınızdaki VM'lerde kullanın (bkz. Etik not).
-- Kernel-mode çağırı yapan araçlar (ör. CE'nin kendi sürücüsü) SSDT
+- Kernel-mode çağıran araçlar (ör. CE'nin kendi sürücüsü) SSDT
   düzeyinde engellenmez — user-mode OpenProcess hedeflenir.
