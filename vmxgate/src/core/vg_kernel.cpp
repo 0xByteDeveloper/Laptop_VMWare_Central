@@ -1328,53 +1328,44 @@ static bool vmIsFrozen(void)
 // ---------------------------------------------------------------------------
 // [G] CE-GUARD — stub derle + kur/kaldır/istatistik
 // ---------------------------------------------------------------------------
-// stub yerleşimi (v5.1 — 30.11.2026 SAHA KANITLI; bayt haritası elle derlenmiş x64,
-// canlı VMware'de uçtan uca doğrulandı: CE'ye "Error while opening this process",
-// sayaç 106->143, son erişim maskesi 0x1FFFFF):
-//   00: 65 4C 8B 1C 25 88 01 00 00   mov r11, gs:[0x188]        ; CurrentThread
-//   09: 4F 8B 9B <procOff>           mov r11, [r11+procOff]     ; 4F!! (REX.R — v5 öncesi
-//                                                                ; 4B idi = mov RBX! isim
-//                                                                ; hep KTHREAD+nameOff'tan
-//                                                                ; okunuyordu = hep eşleşmezdi)
-//   10: 49 BA <telemVa imm64>         mov r10, telemVa          ; R10! (v5.1'de R8 idi =
-//                                                                ; NtOpenProcess arg3'i!
-//                                                                ; passthru bozuktu)
-//                                                                ; — rip-göreli .text-içi
-//                                                                ; veri YASAK (RO sayfaya
-//                                                                ; lock inc = hata)
-//   1A: 4D 89 5A 08                   mov [r10+8], r11           ; çağıran EPROCESS (teşhis)
-//   1E: 4C 89 D8                      mov rax, r11               ; \ kanoniklik denetimi
-//   21: 48 C1 E8 30                   shr rax, 0x30              ;  | (kernel işaretçi değilse
-//   25: 48 85 C0                      test rax, rax              ;  |  passthru — güvenlik)
-//   28: 74 26                         jz  passthru               ; / hedef 0x50
-//   2A: 45 8B 9B <nameOff>            mov r11d, [r11+nameOff]   ; ImageFileName
-//   31: 45 81 CB 20 20 20 20          or r11d, 0x20202020        ; CB = or! (DB = sbb idi)
-//   38: B8 <prefix imm32>              mov eax, prefix
-//   3D: 41 39 C3                      cmp r11d, eax
-//   40: 75 0E                         jne passthru               ; hedef 0x50 (v5 sahasında
-//                                                                ; yanlışlıkla 0x4F=ret idi:
-//                                                                ; eşleşmeyenler de garip
-//                                                                ; status dönüyordu)
-//   42: F0 49 FF 02                   lock inc qword [r10]       ; sayaç
-//   46: 49 89 52 10                   mov [r10+0x10], rdx       ; erişim maskesi
-//   4A: B8 22 00 00 C0                mov eax, 0xC0000022         ; STATUS_ACCESS_DENIED
-//   4F: C3                           ret
-//   50: 48 B8 <orig imm64>            mov rax, orig               ; passthru — r10/r11/rax
-//   5A: FF E0                         jmp rax                     ; dışında HİÇBİR şeye dokunma
-//   5C: toplam 0x5C bayt
-// TELEM BLOĞU (telemVa, .data slack — stub'tan AYRI):
-//   +0x00 sayaç(8)  +0x08 son çağıran EPROCESS(8)  +0x10 son erişim maskesi(8)
-// NtOpenProcess'a özgü NOTLAR:
-//   - [r9] (ClientId) ASLA okunma — isim-bazlı açılışta NULL (sahada BSOD-1'in nedeni)
-//   - x64 syscall anında RCX=arg1... ama KiSystemServiceRepeat RCX'i geri yükler;
-//     biz argümanlara hiç dokunmadığımız için fark etmez (passthru JMP orijinaline).
-// blockAll modu (kanıtlanmış 24 bayt — teşhis için; canlı masaüstünde 2,5 dk / 47
-// engelleme sorunsuz; BOOT penceresinde ASLA kullanma — BSOD-2'nin nedeni):
-//   00: 49 B8 <telemVa>   mov r8, telemVa
-//   0A: F0 49 FF 00       lock inc qword [r8]
-//   0E: 49 89 50 10       mov [r8+0x10], rdx
-//   12: B8 22 00 00 C0    mov eax, 0xC0000022
-//   17: C3                ret
+// stub yerleşimi (v6 — 30.11.2026; v5.2'nin saha-kanıtlı iskeleti + ÇEVRİMİÇİ
+// AÇ/KAPA + İZLEME: önek ve mod ARTIK TELEM BLOĞUNDAN okunur — yeniden kurulum
+// YOK, 4 baytlık veri yazımıyla anında mod değişimi; PG penceresi içinde bile):
+//   TELEM (nt .data son sayfa slack'i — RW):
+//     +0x00 seen  (qword) görülen TÜM NtOpenProcess çağrıları
+//     +0x08 caught(qword) ENGELLENEN çağrılar (önek eşleşti + enforce)
+//     +0x10 prefix(dword) engellenecek önek ('chea' LE) — AÇ/KAPA BURADAN
+//     +0x14 mode  (dword) 0=izleme (hiç engelleme yok), 1=enforce
+//     +0x18 son çağıran EPROCESS (qword)
+//     +0x20 son erişim maskesi  (qword)
+//   00: 65 4C 8B 1C 25 88 01 00 00  mov r11, gs:[0x188]      ; CurrentThread
+//   09: 4F 8B 9B <procOff>          mov r11, [r11+procOff]   ; EPROCESS (4F! REX.R)
+//   10: 49 BA <telemVa imm64>       mov r10, telemVa          ; R10 (argüman değil!)
+//   1A: 4D 89 5A 18                 mov [r10+0x18], r11       ; çağıran EPROCESS
+//   1E: 49 89 52 20                 mov [r10+0x20], rdx       ; erişim maskesi
+//   22: F0 49 FF 02                 lock inc qword [r10]      ; SEEN (her çağrı)
+//   26: 4C 89 D8                    mov rax, r11
+//   29: 48 C1 E8 30                 shr rax, 0x30
+//   2D: 48 85 C0                    test rax, rax
+//   30: 74 29                       jz  passthru              ; hedef 0x5B
+//   32: 45 8B 9B <nameOff>          mov r11d, [r11+nameOff]  ; ImageFileName
+//   39: 45 81 CB 20 20 20 20        or r11d, 0x20202020       ; CB = or! (DB = sbb)
+//   40: 41 8B 42 10                 mov eax, [r10+0x10]       ; ÖNEK (telem'den!)
+//   44: 41 39 C3                    cmp r11d, eax
+//   47: 75 12                       jne passthru              ; hedef 0x5B
+//   49: 41 83 7A 14 01              cmp dword [r10+0x14], 1   ; MOD (telem'den!)
+//   4E: 75 0B                       jne passthru              ; izleme modu → geç
+//   50: F0 49 FF 4A 08              lock inc qword [r10+8]    ; CAUGHT
+//   55: B8 22 00 00 C0              mov eax, 0xC0000022
+//   5A: C3                          ret
+//   5B: 48 B8 <orig imm64>          mov rax, orig              ; passthru (arglara dokunma)
+//   65: FF E0                       jmp rax
+//   67: toplam 0x67 bayt
+// SAHA DERSLERİ (v3-v5.2): 4F (REX.R!) / CB (or) / [r9] YASAK (BSOD-1) /
+// R8 YASAK (arg3! — v5.1 hatası) / R10 güvenli / rel8 = hedef-(rel8+1) /
+// telem .text'te OLMAZ (RO) — .data slack'te. blockAll (24 bayt, kanıtlı):
+// BOOT penceresinde ASLA (BSOD-2). PG: SSDT girdi yaması 0x109 verir
+// (30.11: 3 bugcheck kaydı, param3=SSDT dizisi adresleri — stub hatası DEĞİL).
 static void buildGuardStub(uint8_t* stub, uint32_t stubLen,
                            uint32_t procOff, uint32_t nameOff,
                            uint32_t prefixDword, uint64_t origFunc,
@@ -1383,8 +1374,7 @@ static void buildGuardStub(uint8_t* stub, uint32_t stubLen,
     memset(stub, 0x90, stubLen);
     uint32_t o = 0;
     if (blockAll) {
-        // mov r10, telemVa ; lock inc [r10] ; mov [r10+0x10],rdx ; mov eax,denied ; ret
-        // (v5.2: r10 — r8 argüman kütüğüydü; blockAll'da passthru yok ama tutarlılık)
+        // mov r10,telem ; lock inc [r10] ; mov [r10+0x10],rdx ; mov eax,denied ; ret
         stub[o++] = 0x49; stub[o++] = 0xBA;
         *(uint64_t*)(stub + o) = telemVa; o += 8;
         stub[o++] = 0xF0; stub[o++] = 0x49; stub[o++] = 0xFF; stub[o++] = 0x02;
@@ -1396,40 +1386,45 @@ static void buildGuardStub(uint8_t* stub, uint32_t stubLen,
     // 00: mov r11, gs:[0x188]
     static const uint8_t a1[9] = {0x65,0x4C,0x8B,0x1C,0x25,0x88,0x01,0x00,0x00};
     memcpy(stub + o, a1, 9); o += 9;
-    // 09: mov r11, [r11+procOff]  — 4F (REX.R)!! v5 öncesi 4B = mov RBX idi (KÖK HATA)
+    // 09: mov r11, [r11+procOff] — 4F (REX.R)! (4B = mov RBX idi — KÖK HATA)
     stub[o++] = 0x4F; stub[o++] = 0x8B; stub[o++] = 0x9B;
     *(uint32_t*)(stub + o) = procOff; o += 4;
-    // 10: mov r10, telemVa — R10 KULLAN! (v5.1'de R8 idi = NtOpenProcess arg3
-    // (ObjectAttributes)! passthru çağrıları bozuk argümanla gidiyordu →
-    // 'zzzz' A/B testi bunu açığa çıkardı: isim eşleşmese bile attach hata
-    // alıyordu. R10/R11 syscall dispatch sonrası volatile, argüman DEĞIL.
+    // 10: mov r10, telemVa — R10 (R8 = NtOpenProcess arg3'üydü — v5.1 hatası)
     stub[o++] = 0x49; stub[o++] = 0xBA;
     *(uint64_t*)(stub + o) = telemVa; o += 8;
-    // 1A: mov [r10+8], r11   (çağıran EPROCESS — teşhis)
-    stub[o++] = 0x4D; stub[o++] = 0x89; stub[o++] = 0x5A; stub[o++] = 0x08;
-    // 1E: mov rax, r11 ; shr rax,0x30 ; test rax,rax ; jz passthru(0x50)
+    // 1A: mov [r10+0x18], r11   (son çağıran EPROCESS)
+    stub[o++] = 0x4D; stub[o++] = 0x89; stub[o++] = 0x5A; stub[o++] = 0x18;
+    // 1E: mov [r10+0x20], rdx   (son erişim maskesi)
+    stub[o++] = 0x49; stub[o++] = 0x89; stub[o++] = 0x52; stub[o++] = 0x20;
+    // 22: lock inc qword [r10]  (SEEN — her çağrı sayılır)
+    stub[o++] = 0xF0; stub[o++] = 0x49; stub[o++] = 0xFF; stub[o++] = 0x02;
+    // 26: mov rax, r11 ; shr rax,0x30 ; test rax,rax ; jz passthru(0x5B)
     stub[o++] = 0x4C; stub[o++] = 0x89; stub[o++] = 0xD8;
     stub[o++] = 0x48; stub[o++] = 0xC1; stub[o++] = 0xE8; stub[o++] = 0x30;
     stub[o++] = 0x48; stub[o++] = 0x85; stub[o++] = 0xC0;
-    stub[o++] = 0x74; stub[o++] = (uint8_t)(0x50 - (o + 1));   // rel8 = hedef - (rel8+1)
-    // 2A: mov r11d, [r11+nameOff]
+    stub[o] = 0x74; stub[o + 1] = (uint8_t)(0x5B - (o + 2)); o += 2;  // jz passthru(0x5B)
+    // 32: mov r11d, [r11+nameOff]
     stub[o++] = 0x45; stub[o++] = 0x8B; stub[o++] = 0x9B;
     *(uint32_t*)(stub + o) = nameOff; o += 4;
-    // 31: or r11d, 0x20202020  — 81 /1 = OR => ModRM CB (v5 öncesi DB = SBB idi!)
+    // 39: or r11d, 0x20202020 (81 /1 = OR => ModRM CB; DB = SBB idi!)
     stub[o++] = 0x45; stub[o++] = 0x81; stub[o++] = 0xCB;
     *(uint32_t*)(stub + o) = 0x20202020; o += 4;
-    // 38: mov eax, prefix ; cmp r11d, eax ; jne passthru(0x50)
-    stub[o++] = 0xB8;
-    *(uint32_t*)(stub + o) = prefixDword; o += 4;
+    // 40: mov eax, [r10+0x10] — ÖNEK ARTIK TELEM'DEN (anında aç/kapa!)
+    stub[o++] = 0x41; stub[o++] = 0x8B; stub[o++] = 0x42; stub[o++] = 0x10;
+    // 44: cmp r11d, eax ; jne passthru(0x5B)
     stub[o++] = 0x41; stub[o++] = 0x39; stub[o++] = 0xC3;
-    stub[o++] = 0x75; stub[o++] = (uint8_t)(0x50 - (o + 1));  // rel8 = hedef - (rel8+1)
-    // 42: lock inc qword [r10] ; mov [r10+0x10], rdx ; mov eax, ACCESS_DENIED ; ret
-    stub[o++] = 0xF0; stub[o++] = 0x49; stub[o++] = 0xFF; stub[o++] = 0x02;
-    stub[o++] = 0x49; stub[o++] = 0x89; stub[o++] = 0x52; stub[o++] = 0x10;
+    stub[o] = 0x75; stub[o + 1] = (uint8_t)(0x5B - (o + 2)); o += 2;  // jne passthru(0x5B)
+    // 49: cmp dword [r10+0x14], 1 — MOD (0=izleme, 1=enforce; telem'den!)
+    stub[o++] = 0x41; stub[o++] = 0x83; stub[o++] = 0x7A; stub[o++] = 0x14; stub[o++] = 0x01;
+    // 4E: jne passthru(0x5B) — izleme modunda kimse engellenmez
+    stub[o] = 0x75; stub[o + 1] = (uint8_t)(0x5B - (o + 2)); o += 2;
+    // 50: lock inc qword [r10+8] (CAUGHT) ; mov eax, ACCESS_DENIED ; ret
+    // (ModRM 42! — 4A yazmistim: reg=001=/1=DEC'ti, sayaç DÜŞÜYORDU — 30.11 saha)
+    stub[o++] = 0xF0; stub[o++] = 0x49; stub[o++] = 0xFF; stub[o++] = 0x42; stub[o++] = 0x08;
     stub[o++] = 0xB8; stub[o++] = 0x22; stub[o++] = 0x00; stub[o++] = 0x00; stub[o++] = 0xC0;
     stub[o++] = 0xC3;
-    // 50: passthru: mov rax, orig ; jmp rax   (RCX/RDX/R8/R9'A DOKUNMADIK!)
-    o = 0x50;
+    // 5B: passthru: mov rax, orig ; jmp rax  (RCX/RDX/R8/R9'A DOKUNMADIK)
+    o = 0x5B;
     stub[o++] = 0x48; stub[o++] = 0xB8;
     *(uint64_t*)(stub + o) = origFunc; o += 8;
     stub[o++] = 0xFF; stub[o++] = 0xE0;
@@ -1488,15 +1483,20 @@ int VgGuardInstall(const VgGuardConfig* cfg, VgGuardState* out)
                             ((uint8_t)p[2] << 16) | ((uint32_t)(uint8_t)p[3] << 24);
     }
 
-    // telemetri bloğunu SIFIRLA (önceki sayaç kalıntısı olmasın)
-    static const uint8_t zeros[24] = { 0 };
+    // telemetri bloğunu SIFIRLA + v6 kontrol alanlarını yaz (önek + mod=1)
+    static const uint8_t zeros[0x28] = { 0 };
     if (VgWriteVirt(g_vg.systemDtb, telemVa, zeros, sizeof(zeros)) != VG_OK) {
         VGERR("GUARD", "Telemetri blogu (0x%llX) sifirlanamadi", telemVa);
         return g_vg.lastError = VG_ERR_WRITE_FAILED;
     }
+    uint32_t ctrl[2] = { prefix, 1u };   // +0x10 önek, +0x14 mod (1=enforce)
+    if (VgWriteVirt(g_vg.systemDtb, telemVa + 0x10, ctrl, sizeof(ctrl)) != VG_OK) {
+        VGERR("GUARD", "Telemetri kontrol alanlari yazilamadi");
+        return g_vg.lastError = VG_ERR_WRITE_FAILED;
+    }
 
-    // stub derle (v5.1: 0x5C bayt, telem stub DIŞINDA)
-    uint8_t stub[0x5C];
+    // stub derle (v6: 0x67 bayt, telem stub DIŞINDA)
+    uint8_t stub[0x67];
     buildGuardStub(stub, sizeof(stub), K.kthreadProcOff, K.eprocNameOff, prefix,
                    K.ntOpenProcessVa, telemVa, cfg->blockAll ? 1u : 0u);
 
@@ -1505,7 +1505,7 @@ int VgGuardInstall(const VgGuardConfig* cfg, VgGuardState* out)
         VGERR("GUARD", "Stub magaraya yazilamadi");
         return g_vg.lastError = VG_ERR_WRITE_FAILED;
     }
-    uint8_t back[0x5C];
+    uint8_t back[0x67];
     if (!krdv(K.kernelCaveVa, back, sizeof(back)) ||
         memcmp(back, stub, sizeof(stub)) != 0) {
         VGERR("GUARD", "Stub geri okuma dogrulamasi BASARISIZ — SSDT dokunulmadi");
@@ -1625,22 +1625,163 @@ int VgGuardRemove(uint64_t* blockedOut)
     return VG_OK;
 }
 
+// v6: telem sayfası misafir BOŞTAYKEN standby/transition'a inebilir —
+// host tarafı VA okuması o an PTE-geçersiz görür ama VERİ RAM'DEDİR.
+// Çözüm: gevşek tek-VA yürüyüşü — PTE present VEYA transition (bit 11) ise
+// PFN geçerli; doğrudan FİZİKSEL oku (pteReadable mantığı — vg_pagewalk.cpp).
+static bool telemPhys(uint64_t va, uint64_t* gpaOut)
+{
+    uint64_t pml4e, pdpte, pde, pte;
+    uint64_t base = g_vg.systemDtb & ~0xFFFull;
+    if (!VgReadPhys64(base + 8 * ((va >> 39) & 0x1FF), &pml4e) || !(pml4e & 1)) return false;
+    uint64_t m = 0x000FFFFFFFFFF000ull;
+    if (!VgReadPhys64((pml4e & m) + 8 * ((va >> 30) & 0x1FF), &pdpte) || !(pdpte & 1)) return false;
+    if (pdpte & 0x80) return false;                      // 1 GB yaprak — bekleme
+    if (!VgReadPhys64((pdpte & m) + 8 * ((va >> 21) & 0x1FF), &pde) || !(pde & 1)) return false;
+    if (pde & 0x80) return false;                        // 2 MB yaprak — bekleme
+    if (!VgReadPhys64((pde & m) + 8 * ((va >> 12) & 0x1FF), &pte)) return false;
+    bool present = (pte & 1) != 0;
+    bool transition = (pte & 0x800) && !(pte & 0x400) && (pte & m);  // bit11 + proto değil + PFN
+    if (!present && !transition) return false;
+    *gpaOut = (pte & m) | (va & 0xFFF);
+    return true;
+}
+
+static bool telemRead(uint64_t va, uint64_t blk[5])
+{
+    uint64_t gpa = 0;
+    if (!telemPhys(va, &gpa)) return false;
+    return VgReadPhys(gpa, blk, 40) == VG_OK;            // telem 40 bayt, tek sayfa
+}
+
+static bool telemWriteDword(uint64_t va, uint32_t val)
+{
+    uint64_t gpa = 0;
+    if (!telemPhys(va, &gpa)) return false;
+    if (VgWritePhys(gpa, &val, 4) != VG_OK) return false;
+    uint32_t chk = 0;
+    return VgReadPhys(gpa, &chk, 4) == VG_OK && chk == val;
+}
+
+// v6 ÇAPRAZ SÜREÇ API: guard KURAN süreç dışından (state dosyasındaki telemVa
+// ile) oku/yaz — DLL iç 'installed' durumuna bağımlı DEĞİL (o yalnız kuran
+// süreçte dolu; diğer süreçlerde sessizce 0 dönüyordu — 30.11 saha dersi!)
+static int telemParse(const uint64_t blk[5], VgGuardStats* out)
+{
+    out->seenCount        = blk[0];
+    out->blockedCount     = blk[1];
+    out->prefixDword      = (uint32_t)(blk[2] & 0xFFFFFFFFull);
+    out->mode             = (uint32_t)(blk[2] >> 32);
+    out->lastCallerEprocess = blk[3];
+    out->lastDesiredAccess  = blk[4];
+    return VG_OK;
+}
+
+int VgGuardReadTelem(uint64_t telemVa, VgGuardStats* out)
+{
+    if (!out || !telemVa) return VG_ERR_INVALID_PARAM;
+    if (!g_vg.systemDtb) return VG_ERR_NOT_INIT;
+    uint64_t blk[5] = { 0, 0, 0, 0, 0 };
+    bool ok = krdv(telemVa, blk, 40);
+    if (!ok || (!blk[0] && !blk[2])) {          // standby/boş → gevşek yürüyüş
+        ZeroMemory(blk, sizeof(blk));
+        telemRead(telemVa, blk);
+    }
+    return telemParse(blk, out);
+}
+
+int VgGuardSetMode2(uint64_t telemVa, uint32_t mode)
+{
+    if (!telemVa) return VG_ERR_INVALID_PARAM;
+    if (!telemWriteDword(telemVa + 0x14, mode ? 1u : 0u)) return VG_ERR_WRITE_FAILED;
+    return VG_OK;
+}
+
+int VgGuardSetPrefix2(uint64_t telemVa, const char* prefix)
+{
+    if (!telemVa || !prefix || !prefix[0]) return VG_ERR_INVALID_PARAM;
+    uint32_t p = 0;
+    for (int i = 0; i < 4 && prefix[i]; i++) {
+        char c = prefix[i];
+        if (c >= 'A' && c <= 'Z') c += 32;
+        p |= (uint32_t)(uint8_t)c << (8 * i);
+    }
+    if (!telemWriteDword(telemVa + 0x10, p)) return VG_ERR_WRITE_FAILED;
+    return VG_OK;
+}
+
 int VgGuardGetStats(VgGuardStats* out)
 {
     if (!out) return VG_ERR_INVALID_PARAM;
     ZeroMemory(out, sizeof(*out));
     if (!g_vg.guard.installed) return g_vg.lastError = VG_ERR_NOT_FOUND;
-    uint64_t blk[3] = { 0, 0, 0 };
-    // v5.1: telem sayfası (.data slack) arada standby'a inebilir — konuk tarafı
-    // için sorun değil (kernel fault geri saypalar) ama bizim okuma PTE-geçersiz
-    // görebilir; birkaç deneme + gerekirse sayfa-tablosu yürüyüşü (ptwalk).
+    uint64_t blk[5] = { 0, 0, 0, 0, 0 };
+    // v6 telem düzeni: seen(0) caught(8) prefix+mode(0x10) caller(0x18) access(0x20)
+    // telem sayfası (.data slack) misafir BOŞTAYKEN standby'a inebilir — konuk
+    // tarafı için sorun değil (kernel fault geri saypalar) ama bizim VA okumamız
+    // PTE-geçersiz görür. ÇÖZÜM: +0x28'e (kullanılmayan slot; stub hiç dokunmaz)
+    // bir "ping" YAZ — yazma fault'u sayfayı anında geri çağırır, sonra oku.
+    uint64_t ping = GetTickCount64();
+    VgWriteVirt(g_vg.systemDtb, g_vg.guard.dataVa + 0x28, &ping, 8);
     for (int t = 0; t < 4; t++) {
-        if (krdv(g_vg.guard.dataVa, blk, 24) && (blk[0] || t == 3))
+        if (krdv(g_vg.guard.dataVa, blk, 40) && (blk[0] || blk[2] || t == 3))
+            break;
+        // v6: VA yolu boş döndü (sayfa standby) → gevşek yürüyüş + fiziksel oku
+        if (telemRead(g_vg.guard.dataVa, blk) && (blk[0] || blk[2]))
             break;
         Sleep(150);
     }
-    out->blockedCount      = blk[0];
-    out->lastCallerEprocess = blk[1];   // çağıranın EPROCESS VA'sı (PID değil — [r9] artık okunmuyor)
-    out->lastDesiredAccess = blk[2];
+    if (!blk[0] && !blk[2])                 // son çare: yine dene (fiziksel)
+        telemRead(g_vg.guard.dataVa, blk);
+    out->seenCount        = blk[0];   // görülen TÜM çağrılar
+    out->blockedCount     = blk[1];   // engellenenler (önek + enforce)
+    out->prefixDword      = (uint32_t)(blk[2] & 0xFFFFFFFFull);
+    out->mode             = (uint32_t)(blk[2] >> 32);
+    out->lastCallerEprocess = blk[3];
+    out->lastDesiredAccess = blk[4];
     return VG_OK;
 }
+
+// ---------------------------------------------------------------------------
+// v6: ÇEVRİMİÇİ AÇ/KAPA — yeniden kurulum YOK, telem bloğuna 4 bayt yaz.
+//   mode: 0 = İZLEME (hiç engelleme yok, her çağrı loglanır/sayılır)
+//         1 = ENFORCE (önek eşleşenler ACCESS_DENIED alır)
+//   prefix: 1-4 karakter ('chea' = CE ailesi; 'zzzz' = hiç kimseyle eşleşmez)
+// ÇAĞRI ANINDA etkilidir (stub önek/mode'u HER çağrıda telem'den okur).
+// ---------------------------------------------------------------------------
+int VgGuardSetMode(uint32_t mode)
+{
+    if (!g_vg.guard.installed) return g_vg.lastError = VG_ERR_NOT_FOUND;
+    uint32_t v = mode ? 1u : 0u;
+    if (VgWriteVirt(g_vg.systemDtb, g_vg.guard.dataVa + 0x14, &v, 4) != VG_OK)
+        return g_vg.lastError = VG_ERR_WRITE_FAILED;
+    uint32_t chk = 0;
+    if (!krdv(g_vg.guard.dataVa + 0x14, &chk, 4) || chk != v)
+        return g_vg.lastError = VG_ERR_WRITE_FAILED;
+    VGINF("GUARD", "Mod cevirildi: %s (0x%llX+0x14 = %u)",
+          mode ? "ENFORCE (engelle acik)" : "IZLEME (engelleme yok)",
+          g_vg.guard.dataVa, v);
+    return VG_OK;
+}
+
+int VgGuardSetPrefix(const char* prefix)
+{
+    if (!g_vg.guard.installed) return g_vg.lastError = VG_ERR_NOT_FOUND;
+    if (!prefix || !prefix[0]) return g_vg.lastError = VG_ERR_INVALID_PARAM;
+    uint32_t p = 0;
+    for (int i = 0; i < 4 && prefix[i]; i++) {
+        char c = prefix[i];
+        if (c >= 'A' && c <= 'Z') c += 32;
+        p |= (uint32_t)(uint8_t)c << (8 * i);
+    }
+    if (VgWriteVirt(g_vg.systemDtb, g_vg.guard.dataVa + 0x10, &p, 4) != VG_OK)
+        return g_vg.lastError = VG_ERR_WRITE_FAILED;
+    uint32_t chk = 0;
+    if (!krdv(g_vg.guard.dataVa + 0x10, &chk, 4) || chk != p)
+        return g_vg.lastError = VG_ERR_WRITE_FAILED;
+    VGINF("GUARD", "Onek degisti: '%c%c%c%c' (0x%08X)",
+          (char)(p & 0xFF), (char)((p >> 8) & 0xFF),
+          (char)((p >> 16) & 0xFF), (char)((p >> 24) & 0xFF), p);
+    return VG_OK;
+}
+

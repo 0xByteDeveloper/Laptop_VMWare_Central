@@ -114,6 +114,11 @@ static bool loadApi(void)
     RESOLVE(guardInstall,PFN_vgGuardInstall,  "vgGuardInstall")
     RESOLVE(guardRemove, PFN_vgGuardRemove,   "vgGuardRemove")
     RESOLVE(guardStats,  PFN_vgGuardStats,    "vgGuardStats")
+    RESOLVE(guardSetMode,   PFN_vgGuardSetMode,   "vgGuardSetMode")
+    RESOLVE(guardSetPrefix, PFN_vgGuardSetPrefix, "vgGuardSetPrefix")
+    RESOLVE(guardReadTelem,  PFN_vgGuardReadTelem,  "vgGuardReadTelem")
+    RESOLVE(guardSetMode2,   PFN_vgGuardSetMode2,   "vgGuardSetMode2")
+    RESOLVE(guardSetPrefix2, PFN_vgGuardSetPrefix2, "vgGuardSetPrefix2")
 #undef RESOLVE
     return true;
 }

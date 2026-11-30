@@ -214,16 +214,29 @@ static int guardPhaseMonitor(uint32_t durSec, int box)
         return 0;
     }
 
-    uint64_t lastCount = (uint64_t)-1;
+    uint64_t lastSeen = (uint64_t)-1, lastCaught = 0, lastCaller = 0, lastAccess = 0;
+    printf("  [sn] gorulen / engellenen — son cagiran EPROCESS, erisim maskesi\n");
     for (uint32_t t = 0; t < durSec; t += 2) {
-        uint64_t blk[3] = { 0, 0, 0 };
-        A.readVirt(A.sysDtb(), gf.dataVa, blk, 24);
-        if (blk[0] != lastCount) {
-            printf("  [%3u sn] engellenen deneme: %llu  (son hedef PID: %llu, erisim: 0x%llX)\n",
-                   t, (unsigned long long)blk[0],
-                   (unsigned long long)blk[1], (unsigned long long)blk[2]);
+        VgGuardStats st; ZeroMemory(&st, sizeof(st));
+        A.guardReadTelem(gf.dataVa, &st);   // v6: capraz surec okuma
+        if (st.seenCount != lastSeen || st.blockedCount != lastCaught) {
+            printf("  [%3u sn] gorulen: %llu | engellenen: %llu | cagiran EPROCESS: 0x%llX"
+                   " | erisim: 0x%llX\n",
+                   t, (unsigned long long)st.seenCount,
+                   (unsigned long long)st.blockedCount,
+                   (unsigned long long)st.lastCallerEprocess,
+                   (unsigned long long)st.lastDesiredAccess);
+            if (lastCaller && st.lastCallerEprocess != lastCaller)
+                printf("         (cagiran degisti: 0x%llX -> 0x%llX)\n",
+                       (unsigned long long)lastCaller,
+                       (unsigned long long)st.lastCallerEprocess);
+            if (lastAccess && st.lastDesiredAccess != lastAccess)
+                printf("         (erisim maskesi degisti: 0x%llX -> 0x%llX)\n",
+                       (unsigned long long)lastAccess,
+                       (unsigned long long)st.lastDesiredAccess);
             fflush(stdout);
-            lastCount = blk[0];
+            lastSeen = st.seenCount; lastCaught = st.blockedCount;
+            lastCaller = st.lastCallerEprocess; lastAccess = st.lastDesiredAccess;
         }
         Sleep(2000);
     }
@@ -421,16 +434,42 @@ int cmdGuard(int argc, wchar_t** argv, int argi, const wchar_t* vmemPath, uint32
     }
     if (wcscmp(phase, L"install") == 0) return guardPhaseInstall(prefix, blockAll);
     if (wcscmp(phase, L"remove") == 0)  return guardPhaseRemove();
+    if (wcscmp(phase, L"mode") == 0) {          // v6: aninda izleme/enforce cevrimi
+        GUARDFILE gf;
+        if (!guardStateLoad(&gf) || !gf.installed) { printf("GUARD kurulu degil\n"); return 1; }
+        guardEnsureDtb();
+        uint32_t m = wcstoul(wcscmp(prefix, L"1") == 0 ? L"1" : L"0", NULL, 10);
+        if (A.guardSetMode2(gf.dataVa, m) != 0) { printf("[GUARD] mod cevrilemedi\n"); return 1; }
+        printf("GUARD modu: %s\n", m ? "ENFORCE (engelleme acik)" : "IZLEME (engelleme yok)");
+        return 0;
+    }
+    if (wcscmp(phase, L"prefix") == 0) {        // v6: aninda onek degistir
+        GUARDFILE gf;
+        if (!guardStateLoad(&gf) || !gf.installed) { printf("GUARD kurulu degil\n"); return 1; }
+        guardEnsureDtb();
+        char p8[8] = { 0 };
+        for (int i = 0; i < 7 && prefix[i]; i++) p8[i] = (char)prefix[i];
+        if (A.guardSetPrefix2(gf.dataVa, p8) != 0) { printf("[GUARD] onek degistirilemedi\n"); return 1; }
+        printf("GUARD on eki: '%s'\n", p8);
+        return 0;
+    }
     if (wcscmp(phase, L"status") == 0) {
         GUARDFILE gf;
         if (guardStateLoad(&gf) && gf.installed) {
             guardEnsureDtb();
-            uint64_t blk[3] = { 0, 0, 0 };
-            A.readVirt(A.sysDtb(), gf.dataVa, blk, 24);
-            printf("GUARD kurulu (SSDT[%u], on ek '%s'). Engellenen: %llu,"
-                   " son PID %llu, erisim 0x%llX\n",
-                   gf.index, gf.prefix, (unsigned long long)blk[0],
-                   (unsigned long long)blk[1], (unsigned long long)blk[2]);
+            VgGuardStats st; ZeroMemory(&st, sizeof(st));
+            A.guardReadTelem(gf.dataVa, &st);   // v6: capraz surec okuma (standby toleransli)
+            printf("GUARD kurulu (SSDT[%u] @0x%llX, telem 0x%llX). Oenek '%c%c%c%c', mod %u (%s)\n",
+                   gf.index, (unsigned long long)gf.ssdtEntryVa,
+                   (unsigned long long)gf.dataVa,
+                   (char)(st.prefixDword & 0xFF), (char)((st.prefixDword >> 8) & 0xFF),
+                   (char)((st.prefixDword >> 16) & 0xFF), (char)((st.prefixDword >> 24) & 0xFF),
+                   st.mode, st.mode ? "ENFORCE" : "IZLEME");
+            printf("Gorulen: %llu | Engellenen: %llu | Son cagiran EPROCESS: 0x%llX |"
+                   " Son erisim: 0x%llX\n",
+                   (unsigned long long)st.seenCount, (unsigned long long)st.blockedCount,
+                   (unsigned long long)st.lastCallerEprocess,
+                   (unsigned long long)st.lastDesiredAccess);
         } else printf("GUARD kurulu degil\n");
         return 0;
     }

@@ -35,6 +35,11 @@ typedef int32_t  (*PFN_vgGetKernelInfo)(VgKernelInfo*);
 typedef int32_t  (*PFN_vgGuardInstall)(const VgGuardConfig*, VgGuardState*);
 typedef int32_t  (*PFN_vgGuardRemove)(uint64_t*);
 typedef int32_t  (*PFN_vgGuardStats)(VgGuardStats*);
+typedef int32_t  (*PFN_vgGuardSetMode)(uint32_t);
+typedef int32_t  (*PFN_vgGuardSetPrefix)(const char*);
+typedef int32_t  (*PFN_vgGuardReadTelem)(uint64_t, VgGuardStats*);
+typedef int32_t  (*PFN_vgGuardSetMode2)(uint64_t, uint32_t);
+typedef int32_t  (*PFN_vgGuardSetPrefix2)(uint64_t, const char*);
 
 struct ApiTable {
     HMODULE h;
@@ -65,6 +70,11 @@ struct ApiTable {
     PFN_vgGuardInstall  guardInstall;
     PFN_vgGuardRemove   guardRemove;
     PFN_vgGuardStats    guardStats;
+    PFN_vgGuardSetMode  guardSetMode;
+    PFN_vgGuardSetPrefix guardSetPrefix;
+    PFN_vgGuardReadTelem guardReadTelem;   // v6: capraz surec (state dosyasi telemVa)
+    PFN_vgGuardSetMode2  guardSetMode2;
+    PFN_vgGuardSetPrefix2 guardSetPrefix2;
 };
 
 extern ApiTable A;

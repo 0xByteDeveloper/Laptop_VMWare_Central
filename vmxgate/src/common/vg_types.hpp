@@ -224,8 +224,11 @@ struct VgGuardState {
     uint32_t installed;
 };
 struct VgGuardStats {
-    uint64_t blockedCount;        // engellenen deneme sayısı
-    uint64_t lastCallerEprocess;   // v5.1: son çağıranın EPROCESS VA'sı ([r9] artık okunmuyor)
-    uint64_t lastDesiredAccess;   // son denemenin erişim maskesi
+    uint64_t seenCount;           // v6: görülen TÜM NtOpenProcess çağrıları
+    uint64_t blockedCount;        // engellenen çağrılar (önek + enforce)
+    uint32_t prefixDword;         // v6: aktif önek ('chea' LE)
+    uint32_t mode;                // v6: 0=izleme (engelleme yok), 1=enforce
+    uint64_t lastCallerEprocess;  // son çağıranın EPROCESS VA'sı
+    uint64_t lastDesiredAccess;   // son çağrının erişim maskesi
 };
 #pragma pack(pop)

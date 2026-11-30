@@ -248,3 +248,33 @@ VG_EXPORT int32_t vgGuardStats(VgGuardStats* out)
     if (!out) return VG_ERR_INVALID_PARAM;
     return VgGuardGetStats(out);
 }
+
+VG_EXPORT int32_t vgGuardSetMode(uint32_t mode)
+{
+    if (int rc = requireInit()) return rc;
+    return VgGuardSetMode(mode);
+}
+
+VG_EXPORT int32_t vgGuardSetPrefix(const char* prefix)
+{
+    if (int rc = requireInit()) return rc;
+    return VgGuardSetPrefix(prefix);
+}
+
+VG_EXPORT int32_t vgGuardReadTelem(uint64_t telemVa, VgGuardStats* out)
+{
+    if (int rc = requireInit()) return rc;
+    return VgGuardReadTelem(telemVa, out);
+}
+
+VG_EXPORT int32_t vgGuardSetMode2(uint64_t telemVa, uint32_t mode)
+{
+    if (int rc = requireInit()) return rc;
+    return VgGuardSetMode2(telemVa, mode);
+}
+
+VG_EXPORT int32_t vgGuardSetPrefix2(uint64_t telemVa, const char* prefix)
+{
+    if (int rc = requireInit()) return rc;
+    return VgGuardSetPrefix2(telemVa, prefix);
+}

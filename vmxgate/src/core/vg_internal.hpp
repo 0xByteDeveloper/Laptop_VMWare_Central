@@ -126,6 +126,12 @@ int  VgGetKernelInfo(VgKernelInfo* out);
 int  VgGuardInstall(const VgGuardConfig* cfg, VgGuardState* out);
 int  VgGuardRemove(uint64_t* blockedOut);
 int  VgGuardGetStats(VgGuardStats* out);
+int  VgGuardSetMode(uint32_t mode);      // v6: 0=izleme, 1=enforce (anında, yeniden kurulum yok)
+int  VgGuardSetPrefix(const char* prefix); // v6: engellenecek önek (anında)
+// v6 ÇAPRAZ SÜREÇ API — state dosyasındaki telemVa ile (kurmayan süreçten de):
+int  VgGuardReadTelem(uint64_t telemVa, VgGuardStats* out);
+int  VgGuardSetMode2(uint64_t telemVa, uint32_t mode);
+int  VgGuardSetPrefix2(uint64_t telemVa, const char* prefix);
 
 // ---------------------------------------------------------------------------
 // vg_scan.cpp — desen tarama
