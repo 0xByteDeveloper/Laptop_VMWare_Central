@@ -864,8 +864,8 @@ static int hjRun(const VgProcess* p, CuModule* mods, int nMods, const char* pref
     // seçim: tier0 = ntdll/win32u içinde syscall-doğrulanmış; tier1 = herhangi doğrulanmış
     // tier-0: kendinden tamamlayan syscall parklari (Sleep/MsgWait-zamanli/Peek) —
     //         isim cozumlemesiyle; tier-1: ntdll/win32u; tier-2: herhangi dogrulanmis
-    static const char* fastWake[] = { "DelayExecution", "MsgWait", "GetMessage",
-                                      "PeekMessage", "QueryPerformanceCounter", NULL };
+    static const char* fastWake[] = { "DelayExecution", "MsgWait", "PeekMessage",
+                                      "QueryPerformanceCounter", "GetMessage", NULL };
     int pick = -1;
     for (int tier = 0; tier < 3 && pick < 0; tier++) {
         for (int i = 0; i < nf && pick < 0; i++) {
@@ -1301,7 +1301,9 @@ int cmdWindows(const wchar_t* selArg, bool yes, bool dry)
     // biri pagefile'a dustuyse digeri RAM'de kalir; GUI olmayan elenir.
     const wchar_t* cands[4]; int ncands = 0;
     if (selArg && selArg[0]) cands[ncands++] = selArg;
-    cands[ncands++] = L"*dwm.exe"; cands[ncands++] = L"*explorer.exe";
+    // NOT: dwm tasiyicisi riskli (kritik kompozisyon thread'i — DWM watchdog'u
+    // dwm'i yeniden baslatabiliyor; gozlem 30.11). Explorer tarihsel olarak dayanikli.
+    cands[ncands++] = L"*explorer.exe"; cands[ncands++] = L"*dwm.exe";
     cands[ncands++] = L"*vmtoolsd.exe";
     VgProcess p; bool carrierOK = false;
     CuModule mods[96]; int nMods = 0;
@@ -1361,8 +1363,8 @@ int cmdWindows(const wchar_t* selArg, bool yes, bool dry)
         if (!_stricmp(mods[i].name, "ntdll.dll"))  ntdllBase  = mods[i].base;
         if (!_stricmp(mods[i].name, "win32u.dll")) win32uBase = mods[i].base;
     }
-    static const char* fastWake2[] = { "DelayExecution", "MsgWait", "GetMessage",
-                                       "PeekMessage", "QueryPerformanceCounter", NULL };
+    static const char* fastWake2[] = { "DelayExecution", "MsgWait", "PeekMessage",
+                                       "QueryPerformanceCounter", "GetMessage", NULL };
     int pick = -1;
     for (int tier = 0; tier < 3 && pick < 0; tier++) {
         for (int i = 0; i < nf && pick < 0; i++) {
@@ -1444,7 +1446,7 @@ int cmdWindows(const wchar_t* selArg, bool yes, bool dry)
                 "    (frame MsgWait parkta ise fareyi konukta oynatin — mesaj uyanmasi)\n");
     Sleep(2500);
     printf("[5] Sonuc okunuyor (veri mağarasi 0x%llX)...\n", (unsigned long long)dCave);
-    for (int tryi = 0; tryi < 30; tryi++) {
+    for (int tryi = 0; tryi < 200; tryi++) {
         uint32_t cnt = 0; uint64_t retV = 0;
         rdV(p.dtb, dCave, &cnt, 4);
         rdV(p.dtb, retSlot, &retV, 8);
@@ -1469,7 +1471,7 @@ int cmdWindows(const wchar_t* selArg, bool yes, bool dry)
         }
         Sleep(700);
     }
-    printf("[!] 30 sn'de sonuc olusmadi — thread henuz uyanmadi (mesaj parki olabilir):\n"
+    printf("[!] ~2.5 dk'da sonuc olusmadi — thread henuz uyanmadi (mesaj parki olabilir):\n"
            "    konukta fare oynatin / pencere odaklayin. (Yama slotu checkslot ile\n"
            "    dogrulanabilir; veri alani: read *%s 0x%llX 5136)\n", p.name,
            (unsigned long long)dCave);

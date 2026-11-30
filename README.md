@@ -11,6 +11,20 @@ Ortam: Host DESKTOP-ABCDEFG (Win10 1909, Admin) + VMware Workstation 15.5.7;
 konuk "Clone of Admib" (Win10 1909, 2 GB RAM); hedef program kullanıcının
 kendi derlemesi olan `Test_64.exe` (MiniPac — konsol tabanlı labirent oyunu).
 
+## ControlManager — tek konsolda TAM YETENEK PAKETİ (v2.0)
+
+`C:\ZaiBridgeFolder\ControlManager\ControlManager.exe` (kaynak:
+`ControlManager/ControlManager.cpp`, vmxgate3.dll v6 üstünde):
+
+```
+pslist | psinfo | rename | read | write | scan | physread
+windows (EnumWindows hijack, ekran görüntüsü YOK)
+call (dll!func + rcx..r9) | move (MovePlayer orkestrasyonu A→H)
+mods | frames | ob (ObRegisterCallbacks envanteri) | kinfo
+on/off/prefix/status/watch/install/remove (CE koruması)
+Seçenekler: --vmid <pid>  --vmx <vmx-yolu>  --vmem <.vmem>
+```
+
 ## Ne yapabiliyoruz? (kanıtlanmış kabiliyetler)
 
 | Düzlem | Kabiliyet | Yöntem | Kanıt |
@@ -27,6 +41,9 @@ kendi derlemesi olan `Test_64.exe` (MiniPac — konsol tabanlı labirent oyunu).
 | Veri | Serbest bellek haritası | Sayfa tablosundan VA-uzay bölge haritası (commit/standby/free) | `vmxgate/src/core/vg_regions.cpp` |
 | Kernel | KPCR / KERNEL CR3 / ntoskrnl / SSDT / SSN keşfi | PDB'siz: self-ref PML4, fiziksel PE taraması, export + SSN çapraz doğrulaması | `evidence/kernel_kesif_zinciri_29112026.txt` |
 | Kernel | NtOpenProcess yakala & engelle (CE-GUARD) | SSDT kanca + gs:188 çağıran-filtreli stub + host MessageBox telemetrisi | `vmxgate/docs/CE_GUARD.md` |
+| Veri | **Masaüstü pencere listesi (ekran görüntüsü YOK)** | EnumWindows trap-frame hijack (taşıyıcı dwm→explorer→vmtoolsd; hwnd/pid/başlık) | `ControlManager/`, DEEPWork 11 |
+| Kernel | **ObRegisterCallbacks envanteri** | konuğun PDB'sinden `_OBJECT_TYPE.CallbackList` (+0xC8) + PsLoadedModuleList eşleşmesi — canlı bulgu: wdfilter.sys PreOperation | `ControlManager/`, DEEPWork 11 |
+| Veri | Süreç adı değiştirme (her yerde) | EPROCESS ImageFileName + PEB ImagePathName/CommandLine | `ControlManager/` |
 | Operasyon | Host'u uzaktan sürme (pencere/klavye/VM güç) | MQTT köprüsü (zbx4) + vmrun + SendInput + VLM ekran analizi | `zbx4_work/zbx4_kit/` |
 
 ## v1.5 (30.11.2026 oturumu)

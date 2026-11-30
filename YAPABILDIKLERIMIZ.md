@@ -25,7 +25,7 @@ okuduğu alan: taskmgr, ps, WMI Win32_Process Name) + **PEB `ImagePathName`/
 
 ## 3. Konuk MASAÜSTÜ PROGRAM LİSTESİ
 **Yöntem (a) — ekran görüntüsü OLMADAN (yeni, 30.11):** GUI bir süreç
-(taşıyıcı: dwm→explorer→vmtoolsd aday zinciri) park etmiş thread'inin
+(taşıyıcı: explorer→dwm→vmtoolsd aday zinciri) park etmiş thread'inin
 trap-frame'i hijack edilir → mağaradaki shellcode konuğun KENDİ thread'inde
 `EnumWindows(cb,0)` çağırır → cb her görünür pencereyi
 `hwnd/pid/başlık` olarak RW veri alanına yazar (baştan `IsWindowVisible`

@@ -119,7 +119,15 @@ oyunu konukta başlatma = önceki oturumun yöntemi (launch_test64.py).
    aşımı yarışını önler.
 5. Derleme çıktısı boşsa exe bayat olabilir: md5 + strings ile doğrula.
 6. dwm'in PEB'i iki askı arasında pagefile'a düşebiliyor → taşıyıcı aday
-   zinciri (dwm→explorer→vmtoolsd) + kendi DTB'siyle çözüm doğrulaması eklendi.
+   zinciri + kendi DTB'siyle çözüm doğrulaması eklendi.
+7. **dwm taşıyıcısı riskli**: dwm PID'leri arka arkeda değişti
+   (1020→1296→3672) = dwm hijack'lerde ölü/kilitleniyor (kritik kompozisyon
+   thread'i + çapraz süreç GetWindowTextW gönderimleri + DWD watchdog).
+   Explorer kararlı (PID 3452 sabit; tarihsel WinExec/MessageBox hijack'leri
+   de explorer'daydı) → zincir explorer-öncelikli düzenlendi.
+8. Mesaj parkı taşıyıcısını girdi uyandırır: masaüstü tuşu explorer'ı
+   uyandırır; tepsi GetMessage'ı (vmtoolsd) kendi penceresini bekler —
+   masaüstü girdisi onu uyandırmaz. MsgWait (kompozisyon) > GetMessage.
 
 ## 6. PDB ground-truth (bu build'in ntkrnlmp.pdb'sinden, TPI çözümleyiciyle)
 
