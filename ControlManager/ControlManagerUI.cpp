@@ -3855,8 +3855,22 @@ static void uiHttpConn(SOCKET cs)
     if (!strcmp(path, "/")) strcpy(path, "/ui");
 
     if (!strcmp(path, "/ui")) {
-        // HTML dosyadan (ui.html — exe'nin yanında; yeniden derlemeden düzenlenebilir)
+        // HTML dosyadan (ui.html — exe'nin yanında; yeniden derlemeden düzenlenebilir).
+        // CWD'de yoksa EXE'NIN KENDI dizininde ara (agent/kisayol ile farkli CWD'de
+        // baslatilinca "ui.html bulunamadi" hatasi veriyordu).
         HANDLE hf = CreateFileW(g_html, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+        if (hf == INVALID_HANDLE_VALUE) {
+            wchar_t exeDir[MAX_PATH];
+            if (GetModuleFileNameW(NULL, exeDir, MAX_PATH)) {
+                wchar_t* s = wcsrchr(exeDir, L'\\');
+                if (s) {
+                    wchar_t cand[MAX_PATH + 40];
+                    _snwprintf(cand, MAX_PATH + 40, L"%.*s\\%ls", (int)(s - exeDir), exeDir, g_html);
+                    hf = CreateFileW(cand, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+                    if (hf != INVALID_HANDLE_VALUE) wcscpy(g_html, cand);
+                }
+            }
+        }
         if (hf == INVALID_HANDLE_VALUE) {
             const char* body = "<html><body><h3>ui.html bulunamadi</h3>"
                 "<p>Bu dosyayi ControlManagerUI.exe'nin yanina koyun.</p></body></html>";
