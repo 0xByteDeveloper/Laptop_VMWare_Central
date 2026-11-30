@@ -72,6 +72,7 @@ typedef int32_t  (*PFN_vgGuardSetPrefix)(const char*);
 typedef int32_t  (*PFN_vgScanProcesses)(VgProcess*, uint32_t, uint32_t*);
 typedef uint64_t (*PFN_vgGetSystemDtb)(void);
 // v6 ÇAPRAZ SÜREÇ API (state dosyasındaki telemVa ile — kurmayan süreçten):
+typedef int32_t  (*PFN_vgReadVirt)(uint64_t, uint64_t, void*, uint32_t);
 typedef int32_t  (*PFN_vgGuardReadTelem)(uint64_t, VgGuardStats*);
 typedef int32_t  (*PFN_vgGuardSetMode2)(uint64_t, uint32_t);
 typedef int32_t  (*PFN_vgGuardSetPrefix2)(uint64_t, const char*);
@@ -86,6 +87,7 @@ static PFN_vgGuardSetMode  vgGuardSetMode;
 static PFN_vgGuardSetPrefix vgGuardSetPrefix;
 static PFN_vgScanProcesses vgScanProcs;
 static PFN_vgGetSystemDtb  vgGetSystemDtb;
+static PFN_vgReadVirt      vgReadVirt;
 static PFN_vgGuardReadTelem  vgGuardReadTelem;
 static PFN_vgGuardSetMode2   vgGuardSetMode2;
 static PFN_vgGuardSetPrefix2 vgGuardSetPrefix2;
@@ -164,6 +166,7 @@ int wmain(int argc, wchar_t** argv)
     vgGuardSetPrefix= (PFN_vgGuardSetPrefix)GetProcAddress(h, "vgGuardSetPrefix");
     vgScanProcs     = (PFN_vgScanProcesses)GetProcAddress(h, "vgScanProcesses");
     vgGetSystemDtb  = (PFN_vgGetSystemDtb)GetProcAddress(h, "vgGetSystemDtb");
+    vgReadVirt        = (PFN_vgReadVirt)GetProcAddress(h, "vgReadVirt");
     vgGuardReadTelem  = (PFN_vgGuardReadTelem)GetProcAddress(h, "vgGuardReadTelem");
     vgGuardSetMode2   = (PFN_vgGuardSetMode2)GetProcAddress(h, "vgGuardSetMode2");
     vgGuardSetPrefix2 = (PFN_vgGuardSetPrefix2)GetProcAddress(h, "vgGuardSetPrefix2");
@@ -229,7 +232,19 @@ menu_again:
 
     // ---- komut işleme ----
     if (wcscmp(cmd, L"install") == 0) {
-        if (have) { printf("[OK] Guard zaten kurulu (SSDT[%u])\n", gf.index); goto done; }
+        // bayat state kontrolu: reboot/PG sonrasi 'zaten kurulu' demesin —
+        // girdiyi dogrula, olmus ise temiz kur
+        if (have) {
+            uint32_t cur = 0;
+            uint64_t ssdtArray = gf.ssdtEntryVa - (uint64_t)gf.entrySize * gf.index;
+            uint64_t expected = ((gf.stubVa - ssdtArray) << 4) | (gf.originalEntry & 0xF);
+            bool alive = (vgReadVirt && vgGetSystemDtb() &&
+                          vgReadVirt(vgGetSystemDtb(), gf.ssdtEntryVa, &cur, 4) == 0 &&
+                          gf.entrySize == 4 && cur == (uint32_t)expected);
+            if (alive) { printf("[OK] Guard zaten kurulu (SSDT[%u])\n", gf.index); goto done; }
+            printf("[i] Kayitli guard OLMUS (reboot/PatchGuard) — temiz kuruluyor...\n");
+            ZeroMemory(&gf, sizeof(gf));
+        }
         VgGuardConfig gc; ZeroMemory(&gc, sizeof(gc));
         gc.structSize = sizeof(gc);
         strncpy_s(gc.namePrefix, sizeof(gc.namePrefix), pfx, _TRUNCATE);
@@ -260,6 +275,21 @@ menu_again:
         goto done;
     }
     ensureDtb();
+    // GUVENLIK: girdi hâla stub'a bakıyor mu? (reboot/PG öldürdüyse yazma —
+    // bayat VA'ya yazmak YENİ boot'un rastgele kernel belleğini BOZAR!)
+    {
+        uint32_t cur = 0;
+        uint64_t ssdtArray = gf.ssdtEntryVa - (uint64_t)gf.entrySize * gf.index;
+        uint64_t expected = ((gf.stubVa - ssdtArray) << 4) | (gf.originalEntry & 0xF);
+        bool alive = (vgReadVirt && vgGetSystemDtb() &&
+                      vgReadVirt(vgGetSystemDtb(), gf.ssdtEntryVa, &cur, 4) == 0 &&
+                      gf.entrySize == 4 && cur == (uint32_t)expected);
+        if (!alive) {
+            printf("[!] GUARD OLMUS (reboot / PatchGuard) — tekrar KUR (menü 6 / install).\n");
+            printf("    (Bunu bilmeden yazmak yeni boot'un belleğini bozabilir — yazma iptal.)\n");
+            goto done;
+        }
+    }
 
     if (wcscmp(cmd, L"on") == 0) {
         if (vgGuardSetPrefix2(gf.dataVa, pfx) != 0) { printf("[HATA] onek yazilamadi\n"); goto done; }

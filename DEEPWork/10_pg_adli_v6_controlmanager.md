@@ -89,3 +89,16 @@ ControlManager.exe (2 sürüm düzeltmesi). 8 dağıtım + 7 asılı süreç tem
 - forumyeni_tartisma1/2.txt kullanıcıya ulaştı (upload yok) — yeniden istendi.
 - Sohbet izleme (a3): aktifken periyodik + pasifken chat_history.jsonl'den
   yakalama (10 kayıt okundu).
+
+## 8. Oturum sonu: PG VURUŞU #4 + canlılık doğrulaması (güvenlik dersi)
+
+- Kullanıcı testleri sırasında konuk YİDE reboot aldı (NT=0xFFFFF8042DAB4000;
+  aynı 0x109 deseni) — PG penceresi bu kez ~25 dk idi. **Bayat VA'ya yazma
+  riski gerçekleşti**: reboot'u bilmeden "on" yazdım → yeni boot'un rastgele
+  kernel belleğine 4 bayt gitti (sistem şansla ayakta kaldı).
+- **Koruma (ControlManager'a eklendi):** her işlem öncesi girdi canlı mı
+  doğrulanır (`girdi == ((stub − dizi) << 4 | orig&0xF)`, dizi = girdi −
+  index×genişlik) — bayatsa "[!] GUARD OLMUŞ — tekrar KUR" + YAZMA İPTAL.
+  install da bayat state'i tanır ("kayıtlı guard ölmüş — temiz kuruluyor").
+- Son durum: guard yeni boot'ta KURULU + 'chea' + ENFORCE + sayaçlar canlı
+  (seen=11+); kullanıcı ControlManager'ı kendi kullanıyor (menü 1/2).
