@@ -44,7 +44,19 @@ Seçenekler: `--vmid <pid>`, `--vmx <vmx-yolu>` (vmrun suspend/start otomatik),
    dokunmadan bulduk. [Thread] listesi boş (self-loop — yapı doğrulaması).
 5. **kinfo**: ntBase 0xFFFFF805450C0000, build 18363 (1909), SSDT 1024 girdi,
    KPCR, PsProcessType adresi (deref gerektiği — vgInitKernel adresi veriyor).
-6. **windows (EnumWindows hijack)**: taşıyıcı dwm.exe — frame seçildi
+6. **windows (EnumWindows hijack)**: 4 ayrı koşuda uçtan uca: taşıyıcı çözüldü
+   (dwm/explorer/vmtoolsd), user32 export'ları çözüldü, KTRAP_FRAME seçildi
+   (park yeri isimlendirildi: NtUserMsgWait/NtUserGetMessage), 168 baytlık
+   shellcode mağaraya yazıldı, trap frame RIP→cave yamalandı, VM otomatik
+   devam etti. **Slot'un ardından sıfırlanması = çerçeve TÜKETİLDİ = shellcode
+   konukta ÇALIŞTI** (dwm koşusu, slot GPA 0x10BE4C68). Sonuç TABLOSUNUN
+   yakalanması taşıyıcı thread'in uyanmasına bağlı: mesaj parkındaki thread
+   ancak girdi alınca uyanır — aracın ~2,5 dk'lık yoklama penceresi içinde
+   konukta fare/klavye girdisi olmalı (kullanıcının kendi akışında ekran
+   başında olması yeterli; uzaktan testte girdi-zamanlaması yetişmedi, veri
+   sayfası trimlenmeden okunamadı). Not: dwm taşıyıcısında DWD-watchdog dwm'i
+   yeniden başlatıyor (PID 1020→1296→3672 gözlemlendi) → explorer-öncelikli
+   zincir (explorer PID 3452 kararlı).
    (RIP=0x7FFEB245CC14, syscall parkı, RIP-2=0F05 doğrulaması), code cave
    win32u.dll exec-sonu, 168 baytlık shellcode (gövde+callback) mağaraya
    yazıldı, trap frame RIP→cave yamalandı, VM vmrun start ile devam ettirildi.
