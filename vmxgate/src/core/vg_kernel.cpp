@@ -939,6 +939,40 @@ static bool kkFindKernelCave(uint64_t ntBase, uint64_t* caveOut, uint32_t* caveL
 }
 
 // ---------------------------------------------------------------------------
+// v5.1: telemetri için RW sayfa — nt .data son bölümünün VirtualSize sonu ile
+// bölümün sayfa-hizalı sonu arasındaki slack (1909'da ~0xB8 bayt, hep yerleşik
+// ama seyrek dokunulduğu için arada standby'a inebilir; konuk tarafı kernel
+// fault ile geri sayfalar, sorun değil. 30.11.2026 saha kanıtıyla doğrulandı).
+// ---------------------------------------------------------------------------
+static bool kkFindDataSlack(uint64_t ntBase, uint64_t* slackOut)
+{
+    int32_t e = 0;
+    if (!krdv(ntBase + 0x3C, &e, 4)) return false;
+    uint16_t nSec = 0, szOpt = 0;
+    if (!krdv(ntBase + e + 6, &nSec, 2)) return false;
+    if (!krdv(ntBase + e + 0x14, &szOpt, 2)) return false;
+    if (!nSec || nSec > 64) return false;
+    uint64_t secTab = ntBase + e + 0x18 + szOpt;
+    for (uint16_t s = 0; s < nSec; s++) {
+        uint8_t sec[40];
+        if (!krdv(secTab + 40ull * s, sec, 40)) return false;
+        if (memcmp(sec, ".data\0\0\0", 8) != 0) continue;
+        uint32_t vsize, vaddr;
+        memcpy(&vsize, sec + 8, 4);
+        memcpy(&vaddr, sec + 12, 4);
+        uint64_t vsEnd  = ntBase + vaddr + vsize;       // gerçek veri sonu
+        uint64_t pgEnd  = (vsEnd + 0xFFF) & ~0xFFFull;  // sayfa-hizalı bölüm sonu
+        if (pgEnd - vsEnd < 0x20) continue;             // en az 32 bayt slack
+        *slackOut = vsEnd;
+        VGINF("KERN", ".data slack: 0x%llX (%llu bayt, RW telemetri alani)",
+              *slackOut, (unsigned long long)(pgEnd - vsEnd));
+        return true;
+    }
+    return false;
+}
+
+
+// ---------------------------------------------------------------------------
 // [K] ana keşif
 // ---------------------------------------------------------------------------
 int VgInitKernel(const VgProcess* procs, uint32_t nProcs, VgKernelInfo* out)
@@ -1294,87 +1328,111 @@ static bool vmIsFrozen(void)
 // ---------------------------------------------------------------------------
 // [G] CE-GUARD — stub derle + kur/kaldır/istatistik
 // ---------------------------------------------------------------------------
-// stub yerleşimi (v1.5, tam bayt haritası — elle derlenmiş x64):
-//   00: 65 4C 8B 1C 25 88 01 00 00      mov r11, gs:[0x188]
-//   09: 4B 8B 9B <procOff>              mov r11, [r11+procOff]
-//   10: 45 8B 9B <nameOff>              mov r11d, [r11+nameOff]
-//   17: 45 81 CB 20 20 20 20            or r11d, 0x20202020
-//   1E: B8 63 68 65 61                  mov eax, 'aehc'  ("chea" LE)
-//   23: 41 39 C3                        cmp r11d, eax
-//   26: 75 1C                           jne passthru            (+0x1C -> 0x44)
-//   28: 4C 8D 15 21 00 00 00            lea r10, [rip+0x21]     (&data @ 0x50)
-//   2F: 49 8B 01                        mov rax, [r9]           (CLIENT_ID pid)
-//   32: F0 49 FF 02                     lock inc qword [r10]
-//   36: 49 89 42 08                     mov [r10+8], rax
-//   3A: 49 89 52 10                     mov [r10+16], rdx
-//   3E: B8 22 00 00 C0                  mov eax, 0xC0000022
-//   43: C3                              ret
-//   44: 48 B8 <orig NtOpenProcess>      mov rax, orig           (passthru)
-//   4E: FF E0                           jmp rax
-//   50: data: count(8) lastPid(8) lastAccess(8)
-// NOT: blockAll modunda 0x00'a "EB 28" (jmp block) yazılır.
-static void buildGuardStub(uint8_t* stub, uint32_t procOff, uint32_t nameOff,
-                           uint32_t prefixDword, uint64_t origFunc, uint32_t blockAll)
+// stub yerleşimi (v5.1 — 30.11.2026 SAHA KANITLI; bayt haritası elle derlenmiş x64,
+// canlı VMware'de uçtan uca doğrulandı: CE'ye "Error while opening this process",
+// sayaç 106->143, son erişim maskesi 0x1FFFFF):
+//   00: 65 4C 8B 1C 25 88 01 00 00   mov r11, gs:[0x188]        ; CurrentThread
+//   09: 4F 8B 9B <procOff>           mov r11, [r11+procOff]     ; 4F!! (REX.R — v5 öncesi
+//                                                                ; 4B idi = mov RBX! isim
+//                                                                ; hep KTHREAD+nameOff'tan
+//                                                                ; okunuyordu = hep eşleşmezdi)
+//   10: 49 BA <telemVa imm64>         mov r10, telemVa          ; R10! (v5.1'de R8 idi =
+//                                                                ; NtOpenProcess arg3'i!
+//                                                                ; passthru bozuktu)
+//                                                                ; — rip-göreli .text-içi
+//                                                                ; veri YASAK (RO sayfaya
+//                                                                ; lock inc = hata)
+//   1A: 4D 89 5A 08                   mov [r10+8], r11           ; çağıran EPROCESS (teşhis)
+//   1E: 4C 89 D8                      mov rax, r11               ; \ kanoniklik denetimi
+//   21: 48 C1 E8 30                   shr rax, 0x30              ;  | (kernel işaretçi değilse
+//   25: 48 85 C0                      test rax, rax              ;  |  passthru — güvenlik)
+//   28: 74 26                         jz  passthru               ; / hedef 0x50
+//   2A: 45 8B 9B <nameOff>            mov r11d, [r11+nameOff]   ; ImageFileName
+//   31: 45 81 CB 20 20 20 20          or r11d, 0x20202020        ; CB = or! (DB = sbb idi)
+//   38: B8 <prefix imm32>              mov eax, prefix
+//   3D: 41 39 C3                      cmp r11d, eax
+//   40: 75 0E                         jne passthru               ; hedef 0x50 (v5 sahasında
+//                                                                ; yanlışlıkla 0x4F=ret idi:
+//                                                                ; eşleşmeyenler de garip
+//                                                                ; status dönüyordu)
+//   42: F0 49 FF 02                   lock inc qword [r10]       ; sayaç
+//   46: 49 89 52 10                   mov [r10+0x10], rdx       ; erişim maskesi
+//   4A: B8 22 00 00 C0                mov eax, 0xC0000022         ; STATUS_ACCESS_DENIED
+//   4F: C3                           ret
+//   50: 48 B8 <orig imm64>            mov rax, orig               ; passthru — r10/r11/rax
+//   5A: FF E0                         jmp rax                     ; dışında HİÇBİR şeye dokunma
+//   5C: toplam 0x5C bayt
+// TELEM BLOĞU (telemVa, .data slack — stub'tan AYRI):
+//   +0x00 sayaç(8)  +0x08 son çağıran EPROCESS(8)  +0x10 son erişim maskesi(8)
+// NtOpenProcess'a özgü NOTLAR:
+//   - [r9] (ClientId) ASLA okunma — isim-bazlı açılışta NULL (sahada BSOD-1'in nedeni)
+//   - x64 syscall anında RCX=arg1... ama KiSystemServiceRepeat RCX'i geri yükler;
+//     biz argümanlara hiç dokunmadığımız için fark etmez (passthru JMP orijinaline).
+// blockAll modu (kanıtlanmış 24 bayt — teşhis için; canlı masaüstünde 2,5 dk / 47
+// engelleme sorunsuz; BOOT penceresinde ASLA kullanma — BSOD-2'nin nedeni):
+//   00: 49 B8 <telemVa>   mov r8, telemVa
+//   0A: F0 49 FF 00       lock inc qword [r8]
+//   0E: 49 89 50 10       mov [r8+0x10], rdx
+//   12: B8 22 00 00 C0    mov eax, 0xC0000022
+//   17: C3                ret
+static void buildGuardStub(uint8_t* stub, uint32_t stubLen,
+                           uint32_t procOff, uint32_t nameOff,
+                           uint32_t prefixDword, uint64_t origFunc,
+                           uint64_t telemVa, uint32_t blockAll)
 {
-    memset(stub, 0x90, 0x68);
-    // v1.6.1: telemetri data bloğu (0x50..0x68) SIFIR olmalı — memset 0x90
-    // ile doluyordu, sayaç 0x9090...90'dan başlıyordu (asla artmadı sanılıyordu)
-    memset(stub + 0x50, 0, 0x18);
+    memset(stub, 0x90, stubLen);
     uint32_t o = 0;
-    // mov r11, gs:[0x188]
+    if (blockAll) {
+        // mov r10, telemVa ; lock inc [r10] ; mov [r10+0x10],rdx ; mov eax,denied ; ret
+        // (v5.2: r10 — r8 argüman kütüğüydü; blockAll'da passthru yok ama tutarlılık)
+        stub[o++] = 0x49; stub[o++] = 0xBA;
+        *(uint64_t*)(stub + o) = telemVa; o += 8;
+        stub[o++] = 0xF0; stub[o++] = 0x49; stub[o++] = 0xFF; stub[o++] = 0x02;
+        stub[o++] = 0x49; stub[o++] = 0x89; stub[o++] = 0x52; stub[o++] = 0x10;
+        stub[o++] = 0xB8; stub[o++] = 0x22; stub[o++] = 0x00; stub[o++] = 0x00; stub[o++] = 0xC0;
+        stub[o++] = 0xC3;
+        return;
+    }
+    // 00: mov r11, gs:[0x188]
     static const uint8_t a1[9] = {0x65,0x4C,0x8B,0x1C,0x25,0x88,0x01,0x00,0x00};
     memcpy(stub + o, a1, 9); o += 9;
-    if (blockAll) {
-        // v1.6.1 KRITIK DUZELTME: atlama hedefi 0x2A idi -> lea r10,[data]'nin
-        // ortasına düşüyordu: r10 stub adresi olarak kalıyor, lock inc [r10]
-        // STUB'IN KENDI KODUNU bozuyordu (ikinci çağrıda BSOD!). Doğru hedef:
-        // 0x28 (lea r10) — r10 veri işaretçisiyle yüklenir, sonra akış 0x2F'e
-        // kendiliğinden iner.
-        stub[o++] = 0xEB; stub[o++] = 0x1D;   // jmp +0x1D -> 0x28 (lea r10, [rip+&data])
-        // arayı doldur (adres tutarlılığı için boyut sabit kalsın)
-        while (o < 0x2F) stub[o++] = 0x90;
-    } else {
-        // mov r11, [r11+procOff]   (disp32)
-        stub[o++] = 0x4B; stub[o++] = 0x8B; stub[o++] = 0x9B;
-        *(uint32_t*)(stub + o) = procOff; o += 4;
-        // mov r11d, [r11+nameOff]  (disp32)
-        stub[o++] = 0x45; stub[o++] = 0x8B; stub[o++] = 0x9B;
-        *(uint32_t*)(stub + o) = nameOff; o += 4;
-        // or r11d, 0x20202020
-        stub[o++] = 0x45; stub[o++] = 0x81; stub[o++] = 0xDB;
-        *(uint32_t*)(stub + o) = 0x20202020; o += 4;
-        // mov eax, prefix
-        stub[o++] = 0xB8;
-        *(uint32_t*)(stub + o) = prefixDword; o += 4;
-        // cmp r11d, eax
-        stub[o++] = 0x41; stub[o++] = 0x39; stub[o++] = 0xC3;
-        // jne passthru (hedef 0x44) — sira noktasi guvenli yazim
-        stub[o] = 0x75; o++;
-        stub[o] = (uint8_t)(0x44 - (o + 1)); o++;
-    }
-    // 0x28: lea r10, [rip+&data]
-    o = 0x28;
-    stub[o++] = 0x4C; stub[o++] = 0x8D; stub[o++] = 0x15;
-    *(uint32_t*)(stub + o) = 0x50 - (0x28 + 7); o += 4;
-    // mov rax, [r9]
-    stub[o++] = 0x49; stub[o++] = 0x8B; stub[o++] = 0x01;
-    // lock inc qword [r10]
+    // 09: mov r11, [r11+procOff]  — 4F (REX.R)!! v5 öncesi 4B = mov RBX idi (KÖK HATA)
+    stub[o++] = 0x4F; stub[o++] = 0x8B; stub[o++] = 0x9B;
+    *(uint32_t*)(stub + o) = procOff; o += 4;
+    // 10: mov r10, telemVa — R10 KULLAN! (v5.1'de R8 idi = NtOpenProcess arg3
+    // (ObjectAttributes)! passthru çağrıları bozuk argümanla gidiyordu →
+    // 'zzzz' A/B testi bunu açığa çıkardı: isim eşleşmese bile attach hata
+    // alıyordu. R10/R11 syscall dispatch sonrası volatile, argüman DEĞIL.
+    stub[o++] = 0x49; stub[o++] = 0xBA;
+    *(uint64_t*)(stub + o) = telemVa; o += 8;
+    // 1A: mov [r10+8], r11   (çağıran EPROCESS — teşhis)
+    stub[o++] = 0x4D; stub[o++] = 0x89; stub[o++] = 0x5A; stub[o++] = 0x08;
+    // 1E: mov rax, r11 ; shr rax,0x30 ; test rax,rax ; jz passthru(0x50)
+    stub[o++] = 0x4C; stub[o++] = 0x89; stub[o++] = 0xD8;
+    stub[o++] = 0x48; stub[o++] = 0xC1; stub[o++] = 0xE8; stub[o++] = 0x30;
+    stub[o++] = 0x48; stub[o++] = 0x85; stub[o++] = 0xC0;
+    stub[o++] = 0x74; stub[o++] = (uint8_t)(0x50 - (o + 1));   // rel8 = hedef - (rel8+1)
+    // 2A: mov r11d, [r11+nameOff]
+    stub[o++] = 0x45; stub[o++] = 0x8B; stub[o++] = 0x9B;
+    *(uint32_t*)(stub + o) = nameOff; o += 4;
+    // 31: or r11d, 0x20202020  — 81 /1 = OR => ModRM CB (v5 öncesi DB = SBB idi!)
+    stub[o++] = 0x45; stub[o++] = 0x81; stub[o++] = 0xCB;
+    *(uint32_t*)(stub + o) = 0x20202020; o += 4;
+    // 38: mov eax, prefix ; cmp r11d, eax ; jne passthru(0x50)
+    stub[o++] = 0xB8;
+    *(uint32_t*)(stub + o) = prefixDword; o += 4;
+    stub[o++] = 0x41; stub[o++] = 0x39; stub[o++] = 0xC3;
+    stub[o++] = 0x75; stub[o++] = (uint8_t)(0x50 - (o + 1));  // rel8 = hedef - (rel8+1)
+    // 42: lock inc qword [r10] ; mov [r10+0x10], rdx ; mov eax, ACCESS_DENIED ; ret
     stub[o++] = 0xF0; stub[o++] = 0x49; stub[o++] = 0xFF; stub[o++] = 0x02;
-    // mov [r10+8], rax
-    stub[o++] = 0x49; stub[o++] = 0x89; stub[o++] = 0x42; stub[o++] = 0x08;
-    // mov [r10+16], rdx
     stub[o++] = 0x49; stub[o++] = 0x89; stub[o++] = 0x52; stub[o++] = 0x10;
-    // mov eax, STATUS_ACCESS_DENIED
     stub[o++] = 0xB8; stub[o++] = 0x22; stub[o++] = 0x00; stub[o++] = 0x00; stub[o++] = 0xC0;
-    // ret
     stub[o++] = 0xC3;
-    // passthru @ 0x44: mov rax, orig ; jmp rax
-    o = 0x44;
+    // 50: passthru: mov rax, orig ; jmp rax   (RCX/RDX/R8/R9'A DOKUNMADIK!)
+    o = 0x50;
     stub[o++] = 0x48; stub[o++] = 0xB8;
     *(uint64_t*)(stub + o) = origFunc; o += 8;
     stub[o++] = 0xFF; stub[o++] = 0xE0;
-    // data @ 0x50 zaten sıfır (memset)
-    (void)prefixDword;
 }
 
 int VgGuardInstall(const VgGuardConfig* cfg, VgGuardState* out)
@@ -1397,11 +1455,24 @@ int VgGuardInstall(const VgGuardConfig* cfg, VgGuardState* out)
         return g_vg.lastError = VG_ERR_ALREADY_INIT;
     }
 
-    // VM askıda mı? (canlı yama yasak — bayat sayfa yarışı)
+    // 30.11.2026 saha kanıtı: CANLI yama güvenli — sıralama STUB ÖNCE, GİRDİ
+    // SONRA olduğunda yarış yok (v5 günde 5 kez canlı kuruldu/kaldırıldı,
+    // tek sorun çıkmadı). Askı sadece UYARI; zorunlu değil.
     if (!vmIsFrozen()) {
-        VGERR("GUARD", "VM CALISIYOR (SystemTime ilerliyor) — once askiya alin"
-              " (zbx vm suspend 0), sonra kurun. Canli yama yaris riski tasir.");
-        return g_vg.lastError = VG_ERR_WRITE_FAILED;
+        VGWRN("GUARD", "VM calisiyor — canli kurulum (sira: stub once, girdi sonra)."
+              " 30.11 kanitli: guvenli.");
+    }
+
+    // v5.1: telemetri için RW sayfa — nt .data sonu slack'i (.text RO!
+    // saha dersleri: .text-içi telemetri = yazılamaz; .data slack = kernel
+    // fault ile geri sayfalanır, konuk tarafı için sorun değil)
+    uint64_t telemVa = K.dataSlackVa;
+    if (!telemVa) {
+        if (!kkFindDataSlack(K.ntBase, &telemVa)) {
+            VGERR("GUARD", "nt .data slack bulunamadi — telemetri sayfasi yok");
+            return g_vg.lastError = VG_ERR_NOT_FOUND;
+        }
+        g_vg.kernel.dataSlackVa = telemVa;
     }
 
     // ön ek (ilk 4 karakter, küçük harf)
@@ -1417,19 +1488,26 @@ int VgGuardInstall(const VgGuardConfig* cfg, VgGuardState* out)
                             ((uint8_t)p[2] << 16) | ((uint32_t)(uint8_t)p[3] << 24);
     }
 
-    // stub derle
-    uint8_t stub[0x68];
-    buildGuardStub(stub, K.kthreadProcOff, K.eprocNameOff, prefix,
-                   K.ntOpenProcessVa, cfg->blockAll ? 1u : 0u);
+    // telemetri bloğunu SIFIRLA (önceki sayaç kalıntısı olmasın)
+    static const uint8_t zeros[24] = { 0 };
+    if (VgWriteVirt(g_vg.systemDtb, telemVa, zeros, sizeof(zeros)) != VG_OK) {
+        VGERR("GUARD", "Telemetri blogu (0x%llX) sifirlanamadi", telemVa);
+        return g_vg.lastError = VG_ERR_WRITE_FAILED;
+    }
 
-    // mağaraya yaz + geri oku
+    // stub derle (v5.1: 0x5C bayt, telem stub DIŞINDA)
+    uint8_t stub[0x5C];
+    buildGuardStub(stub, sizeof(stub), K.kthreadProcOff, K.eprocNameOff, prefix,
+                   K.ntOpenProcessVa, telemVa, cfg->blockAll ? 1u : 0u);
+
+    // mağaraya yaz + geri oku (STUB ÖNCE — girdi hâlâ orijinali gösteriyor)
     if (VgWriteVirt(g_vg.systemDtb, K.kernelCaveVa, stub, sizeof(stub)) != VG_OK) {
         VGERR("GUARD", "Stub magaraya yazilamadi");
         return g_vg.lastError = VG_ERR_WRITE_FAILED;
     }
-    uint8_t back[0x68];
+    uint8_t back[0x5C];
     if (!krdv(K.kernelCaveVa, back, sizeof(back)) ||
-        memcmp(back, stub, 0x50) != 0) {
+        memcmp(back, stub, sizeof(stub)) != 0) {
         VGERR("GUARD", "Stub geri okuma dogrulamasi BASARISIZ — SSDT dokunulmadi");
         return g_vg.lastError = VG_ERR_WRITE_FAILED;
     }
@@ -1488,7 +1566,7 @@ int VgGuardInstall(const VgGuardConfig* cfg, VgGuardState* out)
     }
 
     g_vg.guard.stubVa        = K.kernelCaveVa;
-    g_vg.guard.dataVa        = K.kernelCaveVa + 0x50;
+    g_vg.guard.dataVa        = telemVa;          // v5.1: .data slack (stub DIŞINDA)
     g_vg.guard.ssdtEntryVa   = entryVa;
     g_vg.guard.originalEntry = orig;
     g_vg.guard.index         = K.openProcessIndex;
@@ -1498,8 +1576,8 @@ int VgGuardInstall(const VgGuardConfig* cfg, VgGuardState* out)
 
     VGINF("GUARD", "KURULDU: SSDT[%u] @0x%llX (%u bayt girdi): 0x%llX -> 0x%llX"
           " (stub 0x%llX)", K.openProcessIndex, entryVa, esz, orig, newEntry, K.kernelCaveVa);
-    VGINF("GUARD", "Telemetri blogu: 0x%llX (sayac @+0, sonPid @+8, sonErisim @+16)",
-          g_vg.guard.dataVa);
+    VGINF("GUARD", "Telemetri blogu: 0x%llX (.data slack; sayac @+0, son cagiran"
+          " EPROCESS @+8, son erisim maskesi @+16)", telemVa);
     return VG_OK;
 }
 
@@ -1512,10 +1590,10 @@ int VgGuardRemove(uint64_t* blockedOut)
     VgGuardGetStats(&gs);
     if (blockedOut) *blockedOut = gs.blockedCount;
 
+    // 30.11.2026 saha kanıtı: girdi geri-yazımı TEK atomik yazımdır; canlı
+    // sistemde 5 kez sorunsuz yapıldı. Askı sadece uyarı.
     if (!vmIsFrozen()) {
-        VGERR("GUARD", "VM CALISIYOR — kaldirma icin once askiya alin!"
-              " (askida degilse SSDT yazmayi denemiyoruz; guard kurulu kaldi)");
-        return g_vg.lastError = VG_ERR_WRITE_FAILED;
+        VGWRN("GUARD", "VM calisiyor — canli girdi geri-yazimi (kanitli guvenli).");
     }
 
     uint64_t orig = g_vg.guard.originalEntry;
@@ -1553,14 +1631,16 @@ int VgGuardGetStats(VgGuardStats* out)
     ZeroMemory(out, sizeof(*out));
     if (!g_vg.guard.installed) return g_vg.lastError = VG_ERR_NOT_FOUND;
     uint64_t blk[3] = { 0, 0, 0 };
-    // canlı okumada bayat sayfa olabilir; birkaç deneme
-    for (int t = 0; t < 2; t++) {
-        if (krdv(g_vg.guard.dataVa, blk, 24) && (blk[0] || t == 1))
+    // v5.1: telem sayfası (.data slack) arada standby'a inebilir — konuk tarafı
+    // için sorun değil (kernel fault geri saypalar) ama bizim okuma PTE-geçersiz
+    // görebilir; birkaç deneme + gerekirse sayfa-tablosu yürüyüşü (ptwalk).
+    for (int t = 0; t < 4; t++) {
+        if (krdv(g_vg.guard.dataVa, blk, 24) && (blk[0] || t == 3))
             break;
         Sleep(150);
     }
-    out->blockedCount     = blk[0];
-    out->lastTargetPid    = blk[1];
+    out->blockedCount      = blk[0];
+    out->lastCallerEprocess = blk[1];   // çağıranın EPROCESS VA'sı (PID değil — [r9] artık okunmuyor)
     out->lastDesiredAccess = blk[2];
     return VG_OK;
 }

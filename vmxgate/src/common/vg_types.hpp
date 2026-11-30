@@ -204,6 +204,7 @@ struct VgKernelInfo {
     uint8_t  cookieSolved;
     uint64_t kernelCaveVa;        // nt .text sonu ölü-dolgu mağarası
     uint32_t kernelCaveLen;
+    uint64_t dataSlackVa;         // v5.1: nt .data son sayfa slack'i (telemetri — RW sayfa)
 };
 
 // CE-GUARD: NtOpenProcess'i yakala-engelle (x3)
@@ -224,7 +225,7 @@ struct VgGuardState {
 };
 struct VgGuardStats {
     uint64_t blockedCount;        // engellenen deneme sayısı
-    uint64_t lastTargetPid;       // son denemenin hedef PID'si
+    uint64_t lastCallerEprocess;   // v5.1: son çağıranın EPROCESS VA'sı ([r9] artık okunmuyor)
     uint64_t lastDesiredAccess;   // son denemenin erişim maskesi
 };
 #pragma pack(pop)
