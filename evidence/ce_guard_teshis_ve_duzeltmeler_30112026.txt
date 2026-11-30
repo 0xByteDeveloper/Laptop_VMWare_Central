@@ -1,0 +1,40 @@
+CE-GUARD CANLI OTURUM KANIT ZINCIRI — 30.11.2026 (x3.1 sorun teshisi)
+=====================================================================
+Soru: "CE ile surec secip OK'a basiyorum ama 0 tespit — algilayamiyorsun"
+
+TESHIS (RAM kanitli):
+[1] Kanca CANLI: SSDT[0x26] @0xFFFFF80704639D58 = 00 37 2B FF (0xFF2B3700)
+    (canli okuma, resume sonrasi da saglam; komsu girdi 0x27 zarar gormemis)
+[2] Stub baytlari KUSURSUZ: 65 4C 8B 1C 25 88 01 00 00 (gs:188) + 4B 8B 9B B8
+    (KTHREAD+0xB8) + 45 8B 9B 50 04 (EPROCESS+0x450) + 'chea' karsilastirma
+[3] Cagiran zinciri CE icin BAYT BAYT dogrulandi:
+    CE thread 5028 KTHREAD GPA 0x1842080 -> +0xB8 = 0xFFFF8683B3FBB080
+    (= ps listesindeki CE EPROCESS'i) -> +0x450 = 63 68 65 61 "chea" ESLESIR
+[4] Telemetri hic artmadi (0x90 dolgusu — v1.6 memset hatasi, v1.6.1'de sifir)
+[5] **KOK NEDEN**: konuk RAM'inde "dbk64" x8 + "cedriver" x45 eslesme
+    (physscan) -> CE 7.3 yonetici olarak CEKIRDEK SURUCUSU (cedriver64/DBK64)
+    yuklu ve OpenProcess'i kullanici modunda degil SURUCU ile yapiyor
+    -> NtOpenProcess syscall'i HIC gerceklesmiyor -> SSDT kancasi goremiyor
+    (kanca degil, CE'nin yolu farkli)
+
+BU OTURUMDA DUZELTILEN 3 HATA (v1.6.1):
+[A] buildGuardStub data blogu 0x90 ile doluyordu (memset) -> sayac 0x9090..
+    basliyordu -> data alani sifirlanir
+[B] guard fazlari (monitor/status/remove) System DTB olmadan readVirt yapiyor
+    -> sessiz basarisizlik, status hep 0 basiyordu -> guardEnsureDtb()
+[C] blockAll stub jmp hedefi 0x2A = lea r10,[data] ORTASI -> r10 stub adresi
+    kaliyor -> lock inc [r10] STUB'IN KODUNU bozuyor -> ikinci cagirida BSOD
+    (konuk bu sekilde bir kez dustu) -> jmp 0x28'e alindi (lea calisir)
+
+AYRICA: remove fazi bagimsiz surecte DLL durumunu bilmiyordu (kod -12)
+-> CLI kendi geri yaziyor (SSDT restore + magara temizligi)
+
+MEKANIZMA KANITI (kullanici testi): "task" on ekli guard kurulu canli —
+konukta Ctrl+Shift+Esc -> taskmgr OpenProcess cagrilari sayac arttirir.
+CE'yi yakalamak icin: CE Ayarlar > System > "Use kernel mode OpenProcess"
+KAPALI olmali (veya surucu kaldirilmali) -> CE user-mode NtOpenProcess
+kullanir -> "chea" guard yakalar.
+
+ALTYAPI DERSLERI: host WMI bozulunca tasklist/WMIC asiliyor (PowerShell
+Get-Process veya vmxgate otomatik secim kullan); agent sh timeout birimi
+MILISANIYE; zg.sh bash tek-tersbolu + --wait sarmalayicisi guvenli yol.

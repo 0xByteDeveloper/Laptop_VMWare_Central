@@ -158,6 +158,23 @@ static int guardPhaseInstall(const wchar_t* prefix, uint32_t blockAll)
 }
 
 // ---------------------------------------------------------------------------
+// v1.6.1: guard fazlari (monitor/status/remove) A.sysDtb() kullanır ama DTB
+// yalnız süreç taramasından doluyor — fazda tarama yoksa 0 kalır ve tüm
+// okuma/yazmalar sessizce başarısız olur (status hep 0 basıyordu!).
+// ---------------------------------------------------------------------------
+static void guardEnsureDtb(void)
+{
+    if (A.sysDtb()) return;
+    static VgProcess tmp[16]; uint32_t n = 0;
+    if (A.scanProcs(tmp, 16, &n) == VG_OK && n) {
+        printf("[GUARD] System DTB hazirlandi (0x%llX, %u surec)\n",
+               (unsigned long long)A.sysDtb(), n);
+    } else {
+        printf("[GUARD] UYARI: System DTB cozulemedi — okumalar basarisiz olabilir\n");
+    }
+}
+
+// ---------------------------------------------------------------------------
 // FAZ: monitor
 // ---------------------------------------------------------------------------
 static int guardPhaseMonitor(uint32_t durSec, int box)
@@ -167,6 +184,7 @@ static int guardPhaseMonitor(uint32_t durSec, int box)
         printf("[GUARD][monitor] kurulu guard yok\n");
         return 1;
     }
+    guardEnsureDtb();
     printf("[GUARD][monitor] %u sn boyunca izleniyor (telemetri 0x%llX)...\n",
            durSec, (unsigned long long)gf.dataVa);
 
@@ -222,6 +240,7 @@ static int guardPhaseRemove(void)
         printf("[GUARD][remove] kurulu guard yok\n");
         return 1;
     }
+    guardEnsureDtb();
     // SSDT girdisi hâlâ stub'a mı bakıyor? (VM reboot edildiyse dokunma!)
     uint32_t esz = gf.entrySize ? gf.entrySize : 8;
     uint64_t cur = 0;
@@ -242,14 +261,38 @@ static int guardPhaseRemove(void)
         }
     }
 
-    uint64_t blocked = 0;
-    int rc = A.guardRemove(&blocked);
-    if (rc != VG_OK) { printf("[GUARD][remove] kaldirma basarisiz (kod %d)\n", rc); return 1; }
+    // istatistiği yakala (kaldırmadan önce)
+    uint64_t blk[3] = { 0, 0, 0 };
+    A.readVirt(A.sysDtb(), gf.dataVa, blk, 24);
+
+    // v1.6.1: bağımsız süreçte DLL'in bellek-içi guard durumu yok
+    // (g_vg.guard.installed=0) — geri yazmayı BIZ yapıyoruz:
+    //   1) SSDT girdisini orijinaline döndür (girdi genişliği kadar bayt)
+    //   2) doğrula, 3) mağarayı temizle
+    if (A.writeVirt(A.sysDtb(), gf.ssdtEntryVa, &gf.originalEntry, esz) != VG_OK) {
+        printf("[GUARD][remove] SSDT geri yazma BASARISIZ — guard halen kurulu!\n");
+        return 1;
+    }
+    uint64_t chk = 0;
+    if (esz == 4) {
+        uint32_t c32 = 0;
+        if (A.readVirt(A.sysDtb(), gf.ssdtEntryVa, &c32, 4) == VG_OK) chk = c32;
+    } else {
+        A.readVirt(A.sysDtb(), gf.ssdtEntryVa, &chk, 8);
+    }
+    if (chk != gf.originalEntry) {
+        printf("[GUARD][remove] geri okuma uyusmadi (0x%llX != 0x%llX)\n",
+               (unsigned long long)chk, (unsigned long long)gf.originalEntry);
+        return 1;
+    }
+    uint8_t zeros[0x68]; ZeroMemory(zeros, sizeof(zeros));
+    A.writeVirt(A.sysDtb(), gf.stubVa, zeros, sizeof(zeros));
+
     gf.installed = 0;
     guardStateSave(&gf);
-    printf("GUARD_REMOVED blocked=%llu\n", (unsigned long long)blocked);
+    printf("GUARD_REMOVED blocked=%llu\n", (unsigned long long)blk[0]);
     printf("  SSDT orijinale dondu, magara temizlendi. Toplam engellenen: %llu\n",
-           (unsigned long long)blocked);
+           (unsigned long long)blk[0]);
     return 0;
 }
 
@@ -381,6 +424,7 @@ int cmdGuard(int argc, wchar_t** argv, int argi, const wchar_t* vmemPath, uint32
     if (wcscmp(phase, L"status") == 0) {
         GUARDFILE gf;
         if (guardStateLoad(&gf) && gf.installed) {
+            guardEnsureDtb();
             uint64_t blk[3] = { 0, 0, 0 };
             A.readVirt(A.sysDtb(), gf.dataVa, blk, 24);
             printf("GUARD kurulu (SSDT[%u], on ek '%s'). Engellenen: %llu,"

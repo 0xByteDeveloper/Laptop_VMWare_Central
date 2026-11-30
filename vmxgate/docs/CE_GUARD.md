@@ -78,6 +78,24 @@ Akış:
 - **Ajan izi:** konukta tek iz = mağaradaki ~104 bayt stub (reboot'ta
   yok olur). Hiçbir süreç/thread/dosya/sürücü oluşturulmaz.
 
+## v1.6.1 (30.11.2026 gece) — CE neden yakalanmıyordu?
+
+**Kullanıcı raporu:** "CE ile sürekli süreç seçiyorum ama 0 tespit." 
+**Teşhis (RAM kanıtlı):** kanca canlı ve doğruydu (SSDT girdisi + stub baytları
++ çağıran zinciri CE için bayt bayt doğrulandı: EPROCESS+0x450 = "chea").
+Konuk RAM'inde `dbk64` (x8) ve `cedriver` (x45) physscan eşleşmesi: **CE 7.3
+yönetici olarak çekirdek sürücüsüyle (cedriver64/DBK64) OpenProcess yapıyor**
+→ `NtOpenProcess` syscall'i hiç gerçekleşmiyor → user-mode SSDT kancası
+doğal olarak göremiyor. CE'yi yakalamak için CE Ayarlar → System →
+"Use kernel mode OpenProcess" kapalı olmalı (veya sürücü kaldırılmalı).
+
+v1.6.1'de düzeltilen 3 hata: (A) stub data bloğu 0x90 yerine 0 ile init;
+(B) monitor/status/remove fazlarında System DTB hazırlanmıyordu (sessiz
+okuma başarısızlığı — status hep 0 basıyordu); (C) **blockAll stub'ında jmp
+hedefi lea r10'nun ortasına düşüyordu → lock inc [r10] stub'ın kendi kodunu
+bozuyordu → ikinci çağrıda BSOD (konuk bir kez bu yüzden düştü)**. Ayrıca
+remove fazı bağımsız süreçte çalışacak şekilde CLI tarafına alındı.
+
 ## Bilinen durum / sınırlar
 
 - **v1.6 (30.11.2026): UÇTAN UCA CANLI KANITLANDI.** Win10 1909 (18363.418)

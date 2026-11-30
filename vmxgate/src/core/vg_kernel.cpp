@@ -1317,12 +1317,20 @@ static void buildGuardStub(uint8_t* stub, uint32_t procOff, uint32_t nameOff,
                            uint32_t prefixDword, uint64_t origFunc, uint32_t blockAll)
 {
     memset(stub, 0x90, 0x68);
+    // v1.6.1: telemetri data bloğu (0x50..0x68) SIFIR olmalı — memset 0x90
+    // ile doluyordu, sayaç 0x9090...90'dan başlıyordu (asla artmadı sanılıyordu)
+    memset(stub + 0x50, 0, 0x18);
     uint32_t o = 0;
     // mov r11, gs:[0x188]
     static const uint8_t a1[9] = {0x65,0x4C,0x8B,0x1C,0x25,0x88,0x01,0x00,0x00};
     memcpy(stub + o, a1, 9); o += 9;
     if (blockAll) {
-        stub[o++] = 0xEB; stub[o++] = 0x1F;   // jmp +0x1F -> 0x2F (mov rax,[r9])
+        // v1.6.1 KRITIK DUZELTME: atlama hedefi 0x2A idi -> lea r10,[data]'nin
+        // ortasına düşüyordu: r10 stub adresi olarak kalıyor, lock inc [r10]
+        // STUB'IN KENDI KODUNU bozuyordu (ikinci çağrıda BSOD!). Doğru hedef:
+        // 0x28 (lea r10) — r10 veri işaretçisiyle yüklenir, sonra akış 0x2F'e
+        // kendiliğinden iner.
+        stub[o++] = 0xEB; stub[o++] = 0x1D;   // jmp +0x1D -> 0x28 (lea r10, [rip+&data])
         // arayı doldur (adres tutarlılığı için boyut sabit kalsın)
         while (o < 0x2F) stub[o++] = 0x90;
     } else {
