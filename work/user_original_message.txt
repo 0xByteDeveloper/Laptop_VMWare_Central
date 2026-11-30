@@ -1,0 +1,25 @@
+x1)bu tokenle chat.z.ai daki bu chate baksana "https://chat.z.ai/c/9534b460-6487-4c7f-b98d-553196ec5bb8" 
+Bu chatte istediğim şeyi yaptı kısmen mesela messagebox gösterdi, processlist çekti falan filan ama sonrasında döngüye buga girdi.
+Mantığı da tam anlamadı hazırlanamadı,
+
+sen chatti çek , ne istediğimi , ai ın ne yaptığını ne yapabildiğini gör, 
+x2)sonra vmware de böyle projeler yapabilen var mı araştır sana verdiğim github tokeni kullanarak.
+
+x3) ntoskrnl i de araştır vmware nin sisteminide TEB PEB ve daha ne gerekiyosa NE varsa derin araştır tam bizi besleyecek cinsten araştır,
+Laptoptaki windows10 dan vmwaredeki windows 10 u tam kontrol yönetebilelim. Araştır durmak yok.
+
+
+senin için hazırladığım github token:
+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 " 
+
+https://chat.z.ai/c/9534b460-6487-4c7f-b98d-553196ec5bb8
+chat.z.ai_token
+"eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJ3ZWIiLCJhdXRoX3ZlcnNpb24iOjAsImNsaSI6IndlYiIsImVtYWlsIjoiamVzc2liai5hLnMudHUuYmIuYXJAZ21haWwuY29tIiwiZXhwIjoxNzk1OTk5MDI5LCJpYXQiOjE3OTU5OTU0MjksImlkIjoiNWQ5YjVjMDctMjIwOS00YjkyLThmMDktZWMzYzQ4OTdmM2QzIiwiaXNzIjoidXNlci1zZXJ2aWNlIiwianRpIjoiMWFjMmZlN2VhZDI2NGFjNTgxYmNiZTMwZWVlYzgzMjUiLCJyZWdpb24iOiJnbG9iYWwiLCJzZXNzaW9uX3ZlcnNpb24iOjIsInNpZCI6IjIwODEwM2VmODA0NDQwNjQ5NmE3Y2Y1YzI1MzM1MTRiIn0.cT6KKtEtXCAzrcYEJv4gmSHKHSasEKPhbtx4f2ld2eZutLbn1spwemvGcWL6m6xZysrXOvzuDvnlkYOgtenAnQ"
+
+Araştırma sonucun Yöntemlerini "https://github.com/0xByteDeveloper/Laptop_VMWare_Central"
+repoya DEEPWork isimli klasör aç ve pushla.
+araştırman md olacak , pdf olmayacak.
+C++ toollarda kodlayabilirsin isteğine göre.
+
+Earlier in this same turn, before this session started, you had already begun working on this request. Below is what you said and did so far (the user has already seen it). Continue from there; do not redo searches whose results are shown:
+Anladım — sırayla: (x1) chat.z.ai sohbetini token ile çekip ne istediğini ve AI'ın ne yaptığını/nereyi tıkadığını analiz edeceğim, (x2) token ile GitHub'da bu işi yapan proje/kişileri araştıracağım, (x3) ntoskrnl + TEB/PEB + VMware mimarisini derinlemesine çalışıp "host Windows 10 → guest Windows 10 tam kontrol" için yöntem seti çıkaracağım, (x4) sonucu `DEEPWork/` klasöründe .md (+ C++ örnekleri) olarak repoya push edeceğim. Tokenları yalnızca API çağrılarında kullanacağım, hiçbir teslim dosyasına yazmayacağım.
