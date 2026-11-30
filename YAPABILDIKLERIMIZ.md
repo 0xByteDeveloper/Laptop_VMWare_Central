@@ -17,13 +17,26 @@ TEB/PEB yalnız 4. maddedeki (calluser/PEB modül listesi) iş için kullanılı
 **Yöntem:** EPROCESS `ImageFileName` alanı (+0x450, kalibre) doğrudan belleğe
 yazılır (konuk süreç listesi ve Görev Yöneticisi bu alandan okur) → anında
 isim değişir. Tek 8-16 baytlık yazma; süreç çalışmaya devam eder.
-**Kanıt:** eski oturum (chat geçmişi; taskmgr görünümü) — tekrar istenirse 30 sn'de yeniden.
+**"Her yerde" görünmesi (güncelleme 30.11):** EPROCESS `ImageFileName` (kernel'in
+okuduğu alan: taskmgr, ps, WMI Win32_Process Name) + **PEB `ImagePathName`/
+`CommandLine`** (süreci sorgulayan usermod araçlar) birlikte yazılır → her yerde.
+**Komut (artık araçta):** `ControlManager.exe rename <pid|*ad> <yeniad>`
+**Kanıt:** eski oturum (taskmgr görünümü) + 30.11 oturumu `rename` komutu.
 
 ## 3. Konuk MASAÜSTÜ PROGRAM LİSTESİ
-**Yöntem:** (a) ekran görüntüsü (`shot`, GDI+ PNG) + bölge kırpma + görsel
-analiz → ikon/pencere envanteri; (b) süreç listesi (1. madde) → çalışanlar.
-**Kanıt:** envanter: CE 7.3, IDA Pro 7.6, VMProtect 5.9.4, LF2 v2.0a,
-watcher.py, Chromium, test641.exe, winutil.ps1, Desktop.rar... (DEEPWork 09 §6).
+**Yöntem (a) — ekran görüntüsü OLMADAN (yeni, 30.11):** GUI bir süreç
+(taşıyıcı: dwm→explorer→vmtoolsd aday zinciri) park etmiş thread'inin
+trap-frame'i hijack edilir → mağaradaki shellcode konuğun KENDİ thread'inde
+`EnumWindows(cb,0)` çağırır → cb her görünür pencereyi
+`hwnd/pid/başlık` olarak RW veri alanına yazar (baştan `IsWindowVisible`
+süzgeci, `GetWindowThreadProcessId` + `GetWindowTextW`). Ekran görüntüsü
+YOK; RAM'den. **Komut:** `ControlManager.exe windows` (askıda VM'de;
+`--vmx` ile resume otomatik). Pencere listesi kernel'de değil win32k/session
+uzayındadır — PDB tek başına pencere vermez; çözüm yürütme düzlemi.
+**Yöntem (b) — eski:** ekran görüntüsü (GDI+ PNG) + görsel analiz.
+**Kanıt:** envanter: CE 7.3, IDA Pro 7.6, VMProtect 5.9.4, LF2 v2.0a... (09 §6);
+yeni yöntem: 30.11 oturumu — dwm taşıyıcısında trap frame tüketildi
+(slot GPA 0x10BE4C68 sıfırlandı = shellcode konukta ÇALIŞTI; DEEPWork 11).
 
 ## 4. Süreç BELLEĞİ OKUMA
 **Yöntem:** hedef sürecin DTB'siyle 4 seviyeli sayfa yürüyüşü (PML4→PDPT→
@@ -35,8 +48,10 @@ Trimlenmiş (standby) sayfalar: PTE'den PFN çıkar → fiziksel oku (veri RAM'd
 **Yöntem:** 4. maddenin yazma hâli (`VgWriteVirt`, hedef sürecin CR3'üyle):
 oyunun belleğinde skor adresi deseni taranır → adres bulunur → 9999 yazılır.
 Oyun kendi belleğinde değişikliği anında kullanır (CE'den bağımsız, CE'siz
-"memory write"). **Kanıt:** eski oturum (chat geçmişi) — tekrar istenirse
-Test_64.exe ile 1-2 dk'da yeniden.
+"memory write"). **Komut (artık araçta):** `ControlManager.exe scan <pid|*ad> <hexdesen>` +
+`ControlManager.exe write <pid|*ad> <va> <hex>` (önce/sonra/doğrulama basılı).
+**Kanıt:** eski oturum (ekran: "Skor: 9999 Can: 3 Kalan yem: 80") +
+30.11 oturumu `read`/`write` komutları (ntdll PE başlığı okundu, canlı VM'de).
 
 ## 6. Süreç belleğindeki FONKSİYONU ÇALIŞTIRMA (MovePlayer — karakteri oynatma)
 **Yöntem (trap-frame hijack, `calluser.cpp`)** — thread AÇMAK YOK, fiziksel
@@ -114,6 +129,23 @@ alabiliyo musun" dahil).
 - Host'a dosya dağıtımı (parçalı + MD5), host süreç yönetimi (ps/ps.kill).
 - Çapraz-derleme (rootless MinGW) + DLL/exe dağıtımı (bugün 8 dağıtım).
 - BSOD ADLİ ANALİZ: bugcheck olay kayıtları RAM'den çıkarılır (koddan bağımsız doğrulama!).
+
+## 12. ObRegisterCallbacks ENVANTERİ + kernel çağrı izleme sınırı (yeni, 30.11)
+**Yöntem:** konuğun KENDİ ntkrnlmp.pdb'sinden `_OBJECT_TYPE.CallbackList`
+(+0xC8) ofseti çıkarılır (TPI çözümleyici: `scripts/pdb_offsets.py`) →
+host'tan `PsProcessType`/`PsThreadType` işaretçileri deref edilir → CallbackList
+yürünür → her `_OB_CALLBACK` düğümünde Operations/Pre/Post/Altitude okunur,
+`ObjectType` geri işaretçisiyle KENDİNİ DOĞRULAR, fonksiyonlar
+`PsLoadedModuleList` yürüyüşüyle kernel modüllerine eşleştirilir.
+**Canlı bulgu (30.11):** konuğun **Windows Defender'ı (wdfilter.sys+0x408C0)**
+Process tipinde CREATE|DUPLICATE PreOperation Ob callback'i kayıtlı —
+konuğa hiç dokunmadan, salt-okunur RAM yürüyüşüyle bulundu. Thread listesi
+boş (self-loop doğrulamasıyla).
+**Komut:** `ControlManager.exe ob` (+ `kinfo`: ntBase/SSDT/KPCR/build).
+**Sınır (forum tartışmalarının net yanıtı):** salt-okuma RAM kayıt LİSTESİNİ
+gösterir; çağrı ANLARINI göstermez — çağrı için yürütme olayı gerekir
+(SSDT-stub tek noktada kanıtlı; genel izleme WinDbg/EPT gerektirir).
+Guest handle host'ta kullanılamaz; host'tan doğru yol handle değil VMI'dır.
 
 ## Sınırlar
 - PatchGuard (bkz. §8) — kalıcı çözüm: sürücü (ObRegisterCallbacks, PG'den
