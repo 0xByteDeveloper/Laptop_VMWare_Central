@@ -36,6 +36,7 @@ görevi:
 | [04_vmware_katmani.md](04_vmware_katmani.md) | .vmem eşlemesi, backdoor (0x5658/VMXh), VMCI, VIX/vmrun, debugStub; erişim düzlemi karşılaştırması |
 | [05_girissiz_tetik.md](05_girissiz_tetik.md) | **ENTER-spam'in kök çözümü:** special user APC teslimi; SSDT-stub kernel proxy tarifi; 5 alternatif yol + RE açık uçları |
 | [06_kalan_isler.md](06_kalan_isler.md) | CE test planı (x3.1), zbagent self-update protokolü (xp), SSDT/usermode izleme yol haritası |
+| [07_gercek_saha_raporu.md](07_gercek_saha_raporu.md) | **CANLI SAHA (30.11, 10:50-12:10):** CE-GUARD'ın gerçek teşhisi (3 stub hatası + dosya-modu zinciri + PatchGuard), düzeltilmiş v3 stub (tam bayt haritası), kancanın 3 kanıtla doğrulanması, KURULU guard + kullanıcı test talimatı |
 | [tools/](tools/) | C++ referans araçlar: `guest_offsets_1909.hpp` (ofset tablosu), `vmem_map_ref.cpp` (LeechCore-tarzı .vmem bulucu), `apc_queue_stub.cpp` (APC proxy stub), `COMPILE.md` |
 
 ## Tek cümlede sonuç
