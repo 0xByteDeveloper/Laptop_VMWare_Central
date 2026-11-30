@@ -1,0 +1,28 @@
+ControlManagerUI.exe canli API testleri (01.12, http://127.0.0.1:8767, zbx/curl ile):
+- /api/ping          -> {"ok":true,"port":8767,"mode":"live","busy":0,"scanning":0}
+- /api/vms           -> vmwareRunning:1 (x1 vmx) | 2 VM: "Clone of Admib" (Windows 10 x64 — 2048 MB, CALISIYOR), "Admib" (kapali)
+- /api/vm?op=select  -> secili VM ayarlandi
+- /api/g/ps          -> 59-60 surec (~1-9 sn canli tarama) + commitKB/virtMB/createTime/DTB/EPROCESS
+- /api/g/mods        -> 96 modul (explorer PEB pagefile'da: DONOR fallback + EPROCESS SectionBase'den exe modulu)
+- /api/g/regions     -> System + vmtoolsd: 8192'e kadar bolge (FREE/COMMIT/STANDBY/LARGE, base-end-boyut)
+- /api/g/threads     -> 833 thread (vmtoolsd: ANA/sonradan/sistem tipleri, start+modul, TEB, state, waitReason)
+- /api/g/handles     -> 392 handle (deger/tip/nesne/erisim maskesi/ref sayilari)
+- /api/g/path        -> C:\Program Files\VMware\VMware Tools\vmtoolsd.exe (+ komut satiri)
+- /api/kinfo         -> ntBase=0xFFFFF805450C0000 build=18363 SSDT (1024 girdi) KPCR ObTypeIndexTable
+- /api/ob            -> 1 kayit: wdfilter.sys+0x408C0 PreOperation CREATE|DUPLICATE (Defender)
+- /api/guard?op=status -> guard OLMUS (reboot sonrasi dogru hata)
+- /api/g/scan first  -> AOB "4D 5A 90 00" mod:ntdll.dll -> 1 eslesme @ 0x7FFEB23C0000 (MZ!)
+- /api/g/scan next   -> i32 9460301 -> eslesme korundu; i32 12345 -> 0 (elandi) — First/Next motoru KANITLI
+- /api/op?kind=msgbox&pid=1336 -> TAM ZINCIR 21 SANIYEDE:
+    [02:21:15] OP BASLADI: MESAJ KUTUSU (vmtoolsd)
+    [02:21:15] VM askiya aliniyor (vmrun suspend)
+    [02:21:23] DOSYA (.vmem) moduna gecildi OK
+    [02:21:26] MESAJ KUTUSU hazir — resume sonrasi gorunecek (trap-frame hijack)
+    [02:21:26] VM devam ettiriliyor (vmrun start)
+    [02:21:36] CANLI moda donuldu — OP BITTI
+Bulunup duzeltilen buglar: JSON alan virgulleri, envanter tekrarlari, memsize ayristirma,
+DLL cagri serilestirmesi (arka plan taramalari apiLock'a alindi), 1024 bolge cap'i
+(ntdll 0x7FFEx'e ulasamiyordu -> 8192 heap dizisi), thread/cave JSON ayiricilari,
+donor-fallback'te hedef exe modulu (EPROCESS+0x3C8).
+Zombi surec dersi: explorer 2052 ThreadListHead kendini isaret ediyor (0 thread) —
+PEB/bolge okumalari bos; canli surecle (vmtoolsd) dogrulandi.

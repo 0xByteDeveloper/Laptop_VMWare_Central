@@ -1,0 +1,99 @@
+# ControlManager Paketi — Kurulum ve Kullanım (v2.1, 01.12)
+
+> Aynı ZIP'te İKİ araç: **konsol (UI'sız)** + **HTML arayüzlü (UI'lı)** sürüm.
+> İkisi de `vmxgate3.dll` (v6) üzerine inşa — konuğa HİÇBİR şey kurulmaz;
+> VMware belleğinden (`.vmem` eşlemesi) salt erişim.
+
+## Paket içeriği
+
+| Dosya | Ne |
+|---|---|
+| `ControlManager.exe` | Konsol sürümü (v2.0 tam yetenek paketi: pslist/rename/read/write/scan/physread/windows/call/move/ob/kinfo + guard) |
+| `ControlManagerUI.exe` | HTTP sunucu + tarayıcı arayüzü (aşağıda) |
+| `vmxgate3.dll` | Motor (her iki exe'nin yanında olmalı) |
+| `ui.html` | Arayüz dosyası (exe'nin yanında; yeniden derlemeden düzenlenebilir) |
+
+## UI'lı sürüm — başlatma
+
+```
+ControlManagerUI.exe [--port 8767] [--html ui.html] [--vmem <yol>] [--vmx <yol>]
+```
+- Tarayıcı otomatik açılır: **http://127.0.0.1:8767/** (yalnız localhost).
+- `--cli` veya herhangi bir komut verilirse konsol sürümü gibi davranır
+  (`ControlManagerUI.exe pslist` vb. — eski CLI aynen gömülü).
+
+### x1 — Sanal Makineler (330px, sol)
+VMware çalışıyor mu, kaç VM var, kaçı çalışıyor, **içindeki işletim sistemi
++ RAM** (vmx'ten `guestOS`/`memsize` okunur). VM başına: **SEÇ / ▶ Başlat /
+⏸ Askıya Al / ⏵ Devam / Kapat(guest) / Kapat(hard) / Reset / Pause / Unpause**
+(vmrun üzerinden). "VMware UI'ı Kapat" = `.vmem` yazma kilidini bırakır
+(askı testleri için).
+
+### x2 — Süreç Listesi (konuk, RAM'den)
+"Süreç Listesi Çek" (tek atım) + "canlı çek" (30 sn'de bir). Sütunlar:
+**AD | PENCERE ADI | PID | bellek (commit KB + virtual MB) | aktif/gizli**.
+Satıra tıkla → seçim + açılır panel: **SONLANDIR** (askı→hijack ExitProcess→
+devam zinciri, otomatik), **DOSYA KONUMU ÇEK** (PEB ImagePathName/CommandLine).
+
+### x3 — Modüller / Mağaralar / Bölgeler (seçili süreç)
+- **Modüller**: base–end + boyut (PEB→Ldr; PEB pagefile'daysa donor süreç +
+  hedefin kendi exe'si EPROCESS `SectionBaseAddress`+0x3C8'den).
+- **Mağaralar**: exec bölüm sonu ölü-dolgu boşlukları (shellcode yuvaları).
+- **Bölgeler**: sayfa tablosundan FREE/COMMIT/STANDBY/LARGE, base–end + boyut.
+- **Ölen/silinen girdiler**: soluk + üstü çizili + **silindiği saat**, ölüler
+  kronolojik sırada listenin sonunda (her yenilemede otomatik fark alınır).
+
+### x4 — Thread'ler / Handle'lar + izinler (seçili süreç)
+- **Thread'ler**: TID, tip (**ANA** = sürecin ilk thread'i / **sonradan** /
+  **sistem**), başlangıç adresi+modülü, TEB, durum, bekleme nedeni, öncelik.
+- **Handle'lar**: handle değeri, tip, nesne adresi, **erişim izinleri**
+  (maske çözülür: TERMINATE/VM_READ/...), referans sayıları. Ölüleri x3 gibi.
+
+### x5 — Bellek Araştırması (Cheat-Engine tarzı)
+- Türler: 1/2/4/8 bayt int, float, double, string(ASCII/UTF-16),
+  **bayt dizisi (AOB, `??` jokerli)**.
+- **First Scan / Next Scan / New Scan** (sunucu tarafında değer karşılaştırma;
+  next yalnız önceki eşleşmeleri yeniden okuyup eler).
+- **Taranacak bölge**: ALL / serbest bellek (heap) / modül(ler) — çoklu seçim.
+  Tarama sayfa tablosu bölgeleriyle (COMMIT/STANDBY) yapılır: delikler atlanır,
+  64 KB'lık parçalarla okunur.
+- Eşleşmeye tıkla → adres sağdaki kutuya düşer → **Oku** (hexdump) / **Yaz** (hex).
+
+### PRO PANEL — Anlık İzleme
+- Mod seçimi: **her şeyi izle / yalnız seçili süreç** + "İzlemeyi Başlat".
+- **ObRegisterCallbacks listesi 250 ms'de bir yoklanır**: YENİ KAYIT ve
+  KAYIT KALDIRILMA anları LOG'a düşer (gerçek-zamanlı; konuğa dokunmadan).
+- CE-GUARD telemetrisi canlı (görülen/engellenen/son çağıran) + süreç
+  doğum/ölüm olayları her tarama döngüsünde LOG'a düşer.
+- Dürüst sınır: kayıt LİSTESİ ve SSDT-stub'un izlediği NtOpenProcess çağrıları
+  anlıktır; Ob callback'lerin **çağrı anları** için yürütme olayı gerekir
+  (WinDbg/EPT) — salt-okuma RAM çağrı göstermez.
+
+### MISC PANEL
+- **OpenProcess Engelleyici**: Kur (Cheat Engine / ALL) — Aç / Kapat (izleme
+  sürer) / Kaldır / önek değiştir. (SSDT yaması: PatchGuard saatler içinde
+  0x109 BSOD tetikleyebilir — bilinen risk; VM yeniden başlarsa tekrar Kur.)
+- **MovePlayer çağırımı**: ◀ ▲ ▼ ▶ yön düğmeleri (Test_64.exe seçiliyken;
+  askı→hijack→devam zinciri otomatik, LOG'dan izlenir).
+- **MessageBox** gönder (metin+başlık) + **Pencere Listesi Çek** (EnumWindows
+  hijack — ekran görüntüsü YOK) + **Kernel Bilgisi**.
+
+### LOG (en alt)
+Motor çıktıları (stdout yakalanır), op adımları ve izleme olayları — hep canlı.
+
+## Konsol sürümü (hatırlatma)
+```
+ControlManager.exe [--vmem <yol>] [--vmx <yol>] pslist|psinfo|rename|read|write|
+  scan|physread|windows|call|move|mods|frames|ob|kinfo|on|off|prefix|status|watch|
+  install|remove
+```
+
+## Bilinen dersler (30.11–01.12)
+1. `.vmem` dosya modu: vmware.exe UI tanıtıcıyı YAZMA için kilitler → askıda
+   hijack testi öncesi UI kapat (x1 düğmesi var). UI açıkken yalnız okuma.
+2. Dosya modu ÇALIŞAN VM'de canlı RAM'i yansıtmaz (askı anlık görüntüsü);
+   canlı okuma isteniyorsa VM çalışırken süreç modu kullanılır (UI otomatik).
+3. Zombi süreçler (ör. saatlerdir ölü explorer): DTB okunur ama PEB/bölge
+   okumaları boş döner — canlı bir süreç seç (vmtoolsd hep sıcak).
+4. KPTI tarzı durumlar görülürse EPROCESS+0x28 DTB'si kullanıcı yarısını
+   içermeyebilir — bölgeler boş dönerse canlı bir süreçle doğrula.
