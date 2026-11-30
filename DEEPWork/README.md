@@ -38,6 +38,7 @@ görevi:
 | [06_kalan_isler.md](06_kalan_isler.md) | CE test planı (x3.1), zbagent self-update protokolü (xp), SSDT/usermode izleme yol haritası |
 | [07_gercek_saha_raporu.md](07_gercek_saha_raporu.md) | **CANLI SAHA (30.11, 10:50-12:10):** CE-GUARD'ın gerçek teşhisi (3 stub hatası + dosya-modu zinciri + PatchGuard), düzeltilmiş v3 stub (tam bayt haritası), kancanın 3 kanıtla doğrulanması, KURULU guard + kullanıcı test talimatı |
 | [08_ce_kanit_web_kopru.md](08_ce_kanit_web_kopru.md) | **KANIT TAMAMLANDI (30.11, 14:40):** gizemin gerçek kökü (REX.R eksik: 4B≠4F — kendi kodlama hatam), v5 bayt haritası, **CE'ye "Error while opening this process" + sayaç 143 + mask 0x1FFFFF uçtan uca kanıtı**, BSOD adli tablosu, **web sohbet köprüsü (127.0.0.1:8766, iki yön testli)**, hypervisor cevabı (gerekmez) |
+| [09_kaynaktan_v52_pdb.md](09_kaynaktan_v52_pdb.md) | **KAYNAKTAN UÇTAN UCA (30.11, 16:20):** v5.2 kaynak koda işlendi (REX.R + or/CB + [r9] kaldırıldı + .data slack telem + R8→R10 argüman-ezmesi + sıçrama formülleri), rootless MinGW derleme + parçalı dağıtım + DLL kilidi dersi, guard --phase install/remove ile CE blok kanıtı (sayaç 37 + maske 0x1FFFFF), reboot algılama + yeniden kurulum, **PDB GUID bellekten çıkarıldı (ntkrnlmp/E0093F3A...) + gerçek sembol dosyası indirildi (7.7MB)**, Win+R/SendInput/pano dersleri, masaüstü envanteri |
 | [tools/](tools/) | C++ referans araçlar: `guest_offsets_1909.hpp` (ofset tablosu), `vmem_map_ref.cpp` (LeechCore-tarzı .vmem bulucu), `apc_queue_stub.cpp` (APC proxy stub), `COMPILE.md` |
 
 ## Tek cümlede sonuç
