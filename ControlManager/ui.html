@@ -282,9 +282,14 @@
 const $ = id => document.getElementById(id);
 let SEL = 0, SELNAME = "", MODE = "?", BUSY = 0, SCANNING = 0, MONITOR = false;
 
-async function api(p){
-  try{ const r = await fetch(p); return await r.json(); }
-  catch(e){ return {ok:false, error:"bağlantı yok (exe kapandı mı?)"}; }
+async function api(p, tmo){
+  try{
+    const c = new AbortController();
+    const t = setTimeout(()=>c.abort(), tmo || 12000);
+    const r = await fetch(p, {signal:c.signal});
+    clearTimeout(t);
+    return await r.json();
+  }catch(e){ return {ok:false, error:(e && e.name === "AbortError") ? "zaman aşımı (exe meşgul?)" : "bağlantı yok (exe kapandı mı?)"}; }
 }
 
 /* ---------- durum döngüsü ---------- */
@@ -301,11 +306,13 @@ setInterval(async ()=>{
 
 let logSeen = 0;
 setInterval(async ()=>{
-  const s = await api('/api/log');
-  if(s.ok && s.text !== undefined){
+  const s = await api('/api/log?seq='+logSeen, 8000);
+  if(s.ok && s.seq !== undefined) logSeen = s.seq;
+  if(s.ok && s.text){
     const el = $('log');
     const wasBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
-    el.textContent = s.text;
+    let t = s.text; if(t.length > 65536) t = t.slice(-65536);   // sekme donmasin
+    el.textContent = t;
     if(wasBottom) el.scrollTop = el.scrollHeight;
   }
 }, 1500);
@@ -314,8 +321,10 @@ setInterval(async ()=>{
 function vmBtn(op, vmx, label, cls){
   return `<button class="${cls||''}" onclick="vmDo('${op}','${vmx.replace(/\\/g,'\\\\').replace(/'/g,"\\'")}')">${label}</button>`;
 }
+let VMSERR = 1;
 async function loadVms(force){
   const s = await api('/api/vms');
+  VMSERR = !(s.ok && s.vms);
   let html = '';
   if(s.ok && s.vms){
     for(const v of s.vms){
@@ -349,6 +358,7 @@ async function vmKillUi(){
   await api('/api/vmkillui'); $('x1note').textContent = 'VMware UI kapatıldı (askı testleri için).';
 }
 setInterval(()=>{ if($('x1').offsetParent) loadVms(); }, 25000);
+setInterval(()=>{ if(VMSERR) loadVms(); }, 4000);   // hata durumunda hizli toparlanma
 loadVms();
 
 /* ---------- x2: süreçler ---------- */

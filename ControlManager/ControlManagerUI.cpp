@@ -2233,7 +2233,7 @@ static void uiLog(const char* fmt, ...)
     g_logLen += len;
     g_logSeq++;
     LeaveCriticalSection(&g_logCs);
-    printf("%s", tmp);
+    fprintf(stderr, "%s", tmp);   // stdout DEGIL (motor borusuna bagli, yakalanip tekrar loglanirdi = sonsuz dongu)
 }
 static void uiLogDump(char* out, size_t cap, uint64_t sinceSeq)
 {
@@ -2268,7 +2268,7 @@ static void uiCaptureStdout(void)
                 if (buf[i] == '\n') {
                     buf[i] = 0;
                     if (i > start && buf[i-1] == '\r') buf[i-1] = 0;
-                    if (i > start) uiLog("[motor] %s", buf + start);
+                    if (i > start && strncmp(buf + start, "[motor]", 7) != 0) uiLog("[motor] %s", buf + start);
                     start = i + 1;
                 }
             }
@@ -3234,10 +3234,22 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
     }
     if (!strcmp(path, "/api/log")) {
         static char dump[256 * 1024];
+        unsigned long long since = 0;
+        const char* sq = qGet(q, "seq");
+        if (sq) since = strtoull(sq, NULL, 10);
         EnterCriticalSection(&g_logCs);
+        if (since >= g_logSeq) {   // yeni sey yok — bos metin (1.5 sn'lik polling artik ucretsiz)
+            uint64_t s2 = g_logSeq;
+            LeaveCriticalSection(&g_logCs);
+            apiResp(j, 1); jsNum(j, "seq", (long long)(since > s2 ? since : s2));
+            jsSep(j); jsPut(j, "\"text\":\"\"");
+            apiDone(j); return;
+        }
         strncpy(dump, g_logBuf, sizeof(dump) - 1); dump[sizeof(dump)-1] = 0;
         uint64_t seq = g_logSeq;
         LeaveCriticalSection(&g_logCs);
+        size_t dl = strlen(dump);
+        if (dl > 64 * 1024) memmove(dump, dump + dl - 64 * 1024, 64 * 1024 + 1);   // son 64KB — tarayici sekmesi donmasin
         apiResp(j, 1); jsNum(j, "seq", (long long)seq);
         jsSep(j); jsPut(j, "\"text\":\""); jsPutEsc(j, dump); jsPut(j, "\"");
         apiDone(j); return;
