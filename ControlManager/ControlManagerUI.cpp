@@ -3489,7 +3489,7 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
     // ---- bağlantısızlar ----
     if (!strcmp(path, "/api/ping")) {
         apiResp(j, 1); jsNum(j, "port", g_port);
-        jsStr(j, "ver", "v2.2");
+        jsStr(j, "ver", "v2.3");
         jsStr(j, "mode", g_fileMode ? "file" : "live");
         jsNum(j, "busy", g_busy); jsNum(j, "scanning", g_scanning);
         apiDone(j); return;
@@ -3533,7 +3533,7 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
     if (!strcmp(path, "/api/events")) {
         uint32_t sinceSeq = (uint32_t)strtoul(qGet(q, "seq") ? qGet(q, "seq") : "0", NULL, 10);
         apiResp(j, 1);
-        jsStr(j, "ver", "v2.2");
+        jsStr(j, "ver", "v2.3");
         EnterCriticalSection(&g_evCs);
         uint32_t cur = g_evSeq;
         if (cur > sinceSeq && cur - sinceSeq > 256) sinceSeq = cur - 256;
@@ -4493,7 +4493,7 @@ int wmain(int argc, wchar_t** argv)
     gfLoaded = stateLoad(&gf);
 
     uiCaptureStdout();
-    uiLog("ControlManagerUI v2.2 basladi (vmxgate v6 uzerinde)");   // v2.2: hangi exe calisiyor log'dan gorunsun
+    uiLog("ControlManagerUI v2.3 basladi (vmxgate v6 uzerinde)");   // v2.2: hangi exe calisiyor log'dan gorunsun
     uiLog("kalici log: %ls — cokus olsa bile GENEL LOG buraya yansir, son satirlar dosyada kalir", g_logPath);
     uiLog("baglanti: %s", rcInit == 0 ? (g_fileMode ? "dosya modu (.vmem)" : "canli (vmware-vmx)") : "YOK — VM baslatinca tekrar dene (/api/mode?m=live)");
 

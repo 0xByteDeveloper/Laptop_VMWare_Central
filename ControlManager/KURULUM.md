@@ -184,3 +184,22 @@ bindi (Durum/Kur/Kapat/Önek + OLAY PANELİ "Guard Telem Oku" düğmesi) — ark
 planda motor çağrısı yapılmaz. (3) SÜRÜM BANDI: exe açılış logu
 "ControlManagerUI v2.2 basladi", /api/ping "ver":"v2.2", sayfa başlığında ve
 "exe:" rozetinde görünür — hangi exe çalışıyor artık hep belli.
+
+## v2.3 (01.12 15:00) — OB CANLI İZLEME + CE-GUARD NETLEŞTİRME + x3 DÜZELTMESİ
+**(1) OB CANLI İZLEME (OLAY PANELİ'nde "Ob İzle (4 sn)" düğmesi):** ObRegisterCallbacks
+KAYIT/KALDI farklarını 4 sn'de bir izler — hangi sürücü ne zaman callback kaydetti/kaldırdı
+("Ob KAYIT: cedriver64.sys — CREATE|DUPLICATE pre@0x..."). Fark CLIENT tarafında çıkarılır
+(/api/ob zaten sahada kanıtlı tek-çekim envanter yolu) → sunucuda yeni yürüyüş/kilit yok;
+guard KURULU OLMASINA gerek yok. Çağrı ANLARI için dürüst sınır aynı: EPT/WinDbg gerekir.
+**(2) CE-GUARD netleştirme:** "chea" = HEDEF SÜREÇ ADI öneki (Cheat Engine). Önekli kurulum
+= sadece o adla açılanları engeller; "TÜMÜNÜ ENGELLE" = her NtOpenProcess reddedilir.
+Kanıtlı sınırlar panele yazıldı: CE kernel-mode (cedriver64) OpenProcess'i syscall YAPMAZ
+→ kanca göremez (CE Ayarlar > System > "Use kernel mode OpenProcess" KAPALI olmalı);
+PatchGuard ~2,5-4 dk → iş bitince Kaldır.
+**(3) x3 "bi çekiyor bi boş":** süreç listesi arka plan taramasıyla yeniden kurulurken
+pid bir an bulunamıyordu → boş panel. Boş dönüşte 4 × 1,5 sn kendini tekrar dener.
+**(4) MovePlayer ENTER sırrı panele yazıldı:** hijack edilen thread fgets'te park eder —
+shellcode syscall dönerken çalışır → oyun konsolunda tuş gerekir (ENTER basılı tutunca
+değişmesinin nedeni). Girdisiz tetik (special user APC) = motor çalışması, sıradaki adım.
+**(5) ntfy köprüsü (sandbox ↔ PC):** MQTT sandbox çıkışında protokol filtresine takılıyor;
+taşıyıcı ntfy.sh (HTTPS) oldu — agent: zbx_ntfy.py (PC'de "python zbx_ntfy.py").

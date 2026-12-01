@@ -85,7 +85,7 @@
 </head>
 <body>
 <div class="hdr">
-  <h1>CONTROL MANAGER <span style="color:var(--dim)">v2.2</span> — VM MERKEZ ÜNİTESİ</h1>
+  <h1>CONTROL MANAGER <span style="color:var(--dim)">v2.3</span> — VM MERKEZ ÜNİTESİ</h1>
   <span class="badge on" id="bVer">exe: <b>?</b></span>
   <span class="badge" id="bMode">mod: <b>?</b></span>
   <span class="badge" id="bVmx">vmware-vmx: <b>?</b></span>
@@ -267,6 +267,8 @@
     <div class="flexline">
       <button class="go" id="evBtn" onclick="evToggle()">İzlemeyi Durdur</button>
       <button onclick="evClear()">Temizle</button>
+      <button class="warn" id="obwBtn" title="ObRegisterCallbacks kayıtlarını 4 sn'de bir taze okur, KAYIT/KALDI farklarını bu panele düşürür. Guard kurulmasına gerek yok, hiçbir şey engellemez — sadece izler."
+        onclick="obwToggle()">Ob İzle (4 sn)</button>
       <button class="warn" title="guard kuruluysa NtOpenProcess telemetrisini şimdi okur — sayaç farkındaki çağrı/engelleme olayları bu panele düşer (sunucu arka planda motor çağrısı YAPMAZ)"
         onclick="guardDo('status')">Guard Telem Oku</button>
       <span class="reshead" id="evInfo">olay bekleniyor</span>
@@ -287,10 +289,10 @@
   <!-- ==================== MISC PANEL ==================== -->
   <div class="panel misc" id="misc">
     <h2>MISC PANEL — Araçlar</h2>
-    <div class="sec"><b>OpenProcess Engelleyici (CE-GUARD)</b>
+    <div class="sec"><b>OpenProcess Engelleyici (CE-GUARD) — NtOpenProcess'i HAVADA yakalar</b>
       <div class="flexline" style="margin-top:4px">
-        <button class="warn" onclick="guardDo('install','ce')">Kur (Cheat Engine)</button>
-        <button class="warn" onclick="guardDo('install','all')">Kur (ALL)</button>
+        <button class="warn" title="NtOpenProcess çağrıları SSDT kancasıyla havada yakalanır; SADECE adı önek (chea) ile BAŞLAYAN hedef sürece açılıyorsa ENGELLENİR. Diğer çağrılar serbest geçer (izleme sayacı yine artar)." onclick="guardDo('install','ce')">Kur (Önekli: chea)</button>
+        <button class="warn" title="TÜM NtOpenProcess çağrıları reddedilir (blockAll) — sistem kritik çağrılar DAHİL. Boot sırasında asla kurma (BSOD dersi 30.11)." onclick="guardDo('install','all')">Kur (TÜMÜNÜ ENGELLE)</button>
         <button class="go" onclick="guardDo('on')">Korumayı Aç</button>
         <button onclick="guardDo('off')">Kapat (izleme sürer)</button>
         <button class="stop" onclick="guardDo('remove')">Kaldır</button>
@@ -299,6 +301,14 @@
         <button onclick="guardDo('prefix')">Önek Ayarla</button>
       </div>
       <div id="guardInfo" class="kv" style="margin-top:4px"></div>
+      <div class="note" style="margin-top:4px"><b>Nasıl çalışır:</b> SSDT'deki NtOpenProcess girdisi
+        stub'a çevrilir — çağrı <b>havada</b> yakalanır, hedef süreç adı <b>önek</b> (chea = Cheat Engine)
+        ile eşleşirse <b>reddedilir</b>, değilse orijinale geçer. <b>Sınırlar (kanıtlı):</b>
+        (1) CE'de <b>Ayarlar &gt; System &gt; "Use kernel mode OpenProcess" KAPALI olmalı</b> — açıkken CE
+        sürücüyle (cedriver64) açar, syscall hiç yapılmaz, kanca göremez; (2) çağıran <b>adı görmek</b>
+        için süreç listesi taze olmalı (Durum'u tıkla → olay paneline düşer);
+        (3) <b>PatchGuard</b>: kanca ~2,5-4 dk canlı kalınca konuk BSOD yapabilir — işin bitince
+        <b>Kaldır</b>'a bas, gereksiz uzun süre kurulu bırakma.</div>
     </div>
     <div class="sec"><b>Test_64.exe — MovePlayer çağırımı</b> (yön girişi: karakteri oynatır)
       <div class="flexline dirbtns" style="margin-top:4px">
@@ -323,7 +333,12 @@
     <div class="note" style="margin-top:6px">MovePlayer/MessageBox/Pencere/Sonlandır işlemleri <b>otomatik
       zincir</b>: VM askıya alınır → .vmem dosya modu → trap-frame hijack → VM devamı → sonuç LOG'a düşer.
       Test_64 için konukta oyun açık olmalı. <b>Op sürerken x1'den VM'i elle başlatmayın</b> (zinciri
-      bozar — VMware çökebilir); x1 düğmeleri op sürerken kilitli, LOG'da '=== OP BITTI' görünce serbest kalır.</div>
+      bozar — VMware çökebilir); x1 düğmeleri op sürerken kilitli, LOG'da '=== OP BITTI' görünce serbest kalır.
+      <b>Neden anında değil (konsol oyunlarının ENTER sırrı):</b> hijack edilen thread <b>fgets'te park eder</b>
+      (konsol girişi bekler) — shellcode ancak o syscall <b>dönerken</b> çalışır. Yani komutun işlemesi için
+      oyunun konsolunda <b>bir tuşa basın</b> (ENTER basılı tutmayla yer değiştirmesi bunun kanıtı).
+      Girdisiz tetik (<b>special user APC</b> — hiçbir tuş gerektirmeyen çekirdek tarafı tetik) motor
+      çalışması olarak planlandı; hazır olunca buraya gelir.</div>
   </div>
 </div>
 
@@ -480,11 +495,19 @@ async function killDo(pid){
 let X3TAB = 'mods', X3PREV = {}, X3DATA = null;
 function x3tab(t){ X3TAB = t; ['t3a','t3b','t3c'].forEach(x=>$(x).classList.remove('act'));
   $({mods:'t3a',caves:'t3b',regions:'t3c'}[t]).classList.add('act'); x3render(); }
+let X3RETR = 0;                      // v2.3: tarama ortasında "bi çekiyor bi boş" düzeltmesi
 async function x3pull(){
   if(!SEL){ return; }
   const [m, r] = await Promise.all([api('/api/g/mods?pid='+SEL), api('/api/g/regions?pid='+SEL)]);
   X3DATA = {mods: m.ok?(m.mods||[]):[], caves: m.ok?(m.caves||[]):[], regions: r.ok?(r.regions||[]):[]};
   buildRegionOpts(); x3render();
+  // v2.3 DERS: süreç listesi arka plan taramasıyla yeniden kurulurken pid bir an
+  // bulunamıyor → modüller boş dönüyordu ("Yenile" düzeltiyordu). Boş dönüşte
+  // 1.5 sn sonra kendini tekrar dener (4 kez); hâlâ boşsa olay paneline not düşer.
+  const empty = !m.ok || (m.mods||[]).length===0;
+  if(empty && X3RETR < 4){ X3RETR++; setTimeout(x3pull, 1500); }
+  else if(empty){ X3RETR = 0; evAdd('x3: modüller boş döndü (4 deneme) — süreç yenilendi mi? x2\'den yeniden seç'); }
+  else X3RETR = 0;
 }
 function fmtKB(kb){ return kb>=1024*1024 ? (kb/1024/1024).toFixed(2)+' GB' : kb>=1024 ? (kb/1024).toFixed(1)+' MB' : kb+' KB'; }
 function fmtSize(b){ return b>=1024*1024 ? (b/1024/1024).toFixed(1)+' MB' : (b/1024).toFixed(1)+' KB'; }
@@ -748,10 +771,48 @@ async function evPull(){
   EVSEQ = s.seq;
   for(const e of (s.events||[])) EVROWS.push(e);
   if(EVROWS.length > 400) EVROWS = EVROWS.slice(-400);
+  evRender();
+}
+function evRender(){   // ortak çizim (sunucu halkası + yerel olaylar)
   $('evInfo').textContent = EVROWS.length+' olay'+(EVROWS.length?(' — son: '+EVROWS[EVROWS.length-1].time):'');
   $('evBody').innerHTML = EVROWS.length
     ? EVROWS.slice().reverse().map(e=>`<tr><td style="color:var(--dim)">${e.time}</td><td>${e.text}</td></tr>`).join('')
     : '<tr><td colspan="2" style="color:var(--dim)">— olay bekleniyor —</td></tr>';
+}
+function evAdd(text){  // yerel olay (Ob izleme farkı, x3 retry notu) — sunucuya gitmez
+  EVROWS.push({time: new Date().toLocaleTimeString('tr-TR'), text});
+  if(EVROWS.length > 400) EVROWS = EVROWS.slice(-400);
+  evRender();
+}
+
+/* ---------- v2.3 OB CANLI İZLEME: ObRegisterCallbacks kayıt/kaldırma farkları ----------
+   Suradan istedigin buydu: hangi surucu ObRegisterCallbacks ile ne zaman KAYDETTI/kaldirdi.
+   /api/ob her cagrıda konugun Ob callback kayit tablosunu TAZE okur (tek cekim, sahada
+   kanitli yol); fark CLIENT tarafinda cikarilir → sunucuda yeni yuruyus yok, kilit yok.
+   Guard KURULU OLMASINA gerek yok — sadece izler. (Cagri ANLARINI yakalamak icin
+   EPT/WinDbg gerekir; burada kayit/kaldirma anlari ~4 sn cozunurlukle yakalanir.) */
+let OBW = false, OBDIFF = null, OBRETR = 0;
+setInterval(()=>{ if(OBW && !BUSY) obWatch(); }, 4000);
+async function obWatch(){
+  const s = await api('/api/ob');
+  if(!s.ok || !s.nodes){ if(++OBRETR < 3) return; OBDIFF = null; return; }
+  OBRETR = 0;
+  const cur = {}; for(const n of s.nodes) cur[n.entry] = n;
+  if(OBDIFF === null){
+    evAdd('Ob izleme taban cizgisi: ' + s.nodes.length + ' ObRegisterCallbacks kaydi izleniyor');
+  } else {
+    for(const e in cur) if(!OBDIFF[e])
+      evAdd('<b>Ob KAYIT: ' + (cur[e].mod||'cozulmedi') + '</b> — ' + (cur[e].opsS||'-') +
+            ' pre@0x' + (cur[e].pre||0).toString(16) + ' post@0x' + (cur[e].post||0).toString(16));
+    for(const e in OBDIFF) if(!cur[e])
+      evAdd('Ob KALDI: ' + (OBDIFF[e].mod||'?') + ' — pre@0x' + (OBDIFF[e].pre||0).toString(16));
+  }
+  OBDIFF = cur;
+}
+function obwToggle(){
+  OBW = !OBW; OBDIFF = null;
+  $('obwBtn').textContent = OBW ? 'Ob İzlemeyi Durdur' : 'Ob İzle (4 sn)';
+  if(OBW) obWatch();
 }
 function evToggle(){
   EVON = !EVON;
