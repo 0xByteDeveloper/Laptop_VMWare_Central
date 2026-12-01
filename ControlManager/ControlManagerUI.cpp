@@ -2218,6 +2218,8 @@ static CRITICAL_SECTION g_logCs;
 static char g_logBuf[256 * 1024];
 static size_t g_logLen = 0;
 static uint64_t g_logSeq = 0;
+static FILE* g_logFile = NULL;                    // kalici ayna: ControlManagerUI.log (satir satir flush)
+static wchar_t g_logPath[MAX_PATH] = L"ControlManagerUI.log";
 static void uiLog(const char* fmt, ...)
 {
     char tmp[1024];
@@ -2226,6 +2228,7 @@ static void uiLog(const char* fmt, ...)
     va_list ap; va_start(ap, fmt);
     _vsnprintf(tmp + n, sizeof(tmp) - n - 2, fmt, ap);
     va_end(ap);
+    tmp[sizeof(tmp) - 2] = 0;   // _vsnprintf tasmanda null yazmaz → strcat yigindan tasma riski
     strcat(tmp, "\n");
     EnterCriticalSection(&g_logCs);
     size_t len = strlen(tmp);
@@ -2233,8 +2236,45 @@ static void uiLog(const char* fmt, ...)
     memcpy(g_logBuf + g_logLen, tmp, len + 1);
     g_logLen += len;
     g_logSeq++;
+    if (g_logFile) { fputs(tmp, g_logFile); fflush(g_logFile); }   // cokuste bile son satirlar dosyada kalir
     LeaveCriticalSection(&g_logCs);
     fprintf(stderr, "%s", tmp);   // stdout DEGIL (motor borusuna bagli, yakalanip tekrar loglanirdi = sonsuz dongu)
+}
+// ---- cokus yakalayici: islenmeyen istisnada nedeni+konumu dosyaya VE konsola yaz ----
+// (kilit/heap KULLANMAZ — heap bozulmasi aninda bile calismasi gerekir)
+static LONG WINAPI uiCrashFilter(EXCEPTION_POINTERS* ep)
+{
+    static volatile LONG once = 0;
+    if (InterlockedCompareExchange(&once, 1, 0) != 0) return EXCEPTION_CONTINUE_SEARCH;
+    DWORD code = (ep && ep->ExceptionRecord) ? ep->ExceptionRecord->ExceptionCode : 0;
+    ULONG_PTR addr = (ep && ep->ExceptionRecord) ? (ULONG_PTR)ep->ExceptionRecord->ExceptionAddress : 0;
+    char mod[80] = "?"; unsigned long long off = 0;
+    HMODULE hm = NULL;
+    if (addr && GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                    (LPCWSTR)addr, &hm) && hm) {
+        wchar_t wmod[MAX_PATH]; wmod[0] = 0;
+        if (GetModuleFileNameW(hm, wmod, MAX_PATH) && wmod[0]) {
+            const wchar_t* b = wcsrchr(wmod, L'\\'); if (b) b++; else b = wmod;
+            int k = 0; for (; b[k] && k < 76; k++) mod[k] = (b[k] >= 0x20 && b[k] < 0x80) ? (char)b[k] : '?';
+            mod[k] = 0;
+            off = (unsigned long long)addr - (unsigned long long)(uintptr_t)hm;
+        }
+    }
+    SYSTEMTIME tm; GetLocalTime(&tm);
+    char line[320];
+    int n = _snprintf(line, sizeof(line),
+        "[%02u:%02u:%02u] *** COKUS: islenmeyen istisna 0x%08lX @ 0x%llX (%s+0x%llX) — tum log icin ControlManagerUI.log'a bakin ***\n",
+        tm.wHour, tm.wMinute, tm.wSecond, code, (unsigned long long)addr, mod, off);
+    line[sizeof(line) - 1] = 0;
+    if (n < 0 || (size_t)n >= sizeof(line)) n = (int)strlen(line);
+    fprintf(stderr, "%s", line); fflush(stderr);
+    HANDLE hf = CreateFileW(g_logPath, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                            OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (hf != INVALID_HANDLE_VALUE) {
+        DWORD w = 0; WriteFile(hf, line, (DWORD)n, &w, NULL);
+        FlushFileBuffers(hf); CloseHandle(hf);
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
 }
 static void uiLogDump(char* out, size_t cap, uint64_t sinceSeq)
 {
@@ -2695,9 +2735,11 @@ static DWORD WINAPI uiScanThreadsThread(LPVOID)
     VgThreadInfoUI tmp[2048]; uint32_t n = 0;
     EnterCriticalSection(&g_apiLock);          // DLL tek baglanti — serilestir
     int rc = vgScanThreads ? vgScanThreads(tmp, 2048, &n) : -1;
+    // kopya da KILIT icinde: disarida yapilirsa /api/g/threads ayni anda
+    // yarim yazilmis g_threads dizisini okuyabilirdi (yirik veri)
+    if (rc == 0) { memcpy(g_threads, tmp, (size_t)n * sizeof(VgThreadInfoUI)); g_nThreads = n; g_threadsTime = GetTickCount64(); }
     LeaveCriticalSection(&g_apiLock);
-    if (rc == 0) { memcpy(g_threads, tmp, (size_t)n * sizeof(VgThreadInfoUI)); g_nThreads = n; g_threadsTime = GetTickCount64();
-        uiLog("thread taramasi: %u thread", n); }
+    if (rc == 0) uiLog("thread taramasi: %u thread", n);
     else uiLog("thread taramasi basarisiz");
     InterlockedExchange(&g_threadScan, 0);
     return 0;
@@ -3377,6 +3419,7 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
         if (!p) { apiResp(j, 0); jsStr(j, "error", "pid yok"); apiDone(j); LeaveCriticalSection(&g_apiLock); return; }
         CuModule mods[96]; int nMods = 0;
         uiModsFor(p, mods, &nMods);
+        ULONGLONG t0 = GetTickCount64(); int nCaves = 0;
         apiResp(j, 1);
         jsNum(j, "peb", 0); // (yalnız liste)
         jsSep(j); jsPut(j, "\"mods\":[");
@@ -3413,10 +3456,13 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
                 jsHex(j, "base", mods[i].base + vaddr + vsize);
                 jsNum(j, "size", slack);
                 jsPut(j, "}");
+                nCaves++;
             }
         }
         jsPut(j, "]");
         apiDone(j);
+        uiLog("x3 moduller+magaralar: pid %u (%s) → %d modul, %d magara (%u ms)",
+              pid, p->name, nMods, nCaves, (unsigned)(GetTickCount64() - t0));
         LeaveCriticalSection(&g_apiLock);
         return;
     }
@@ -3447,7 +3493,11 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
         jsNum(j, "rc", rcR);
         jsNum(j, "total", nr);
         apiDone(j);
-        if (rg) HeapFree(GetProcessHeap(), 0, rg);
+        // DKKAT: rg YIGIN dizisidir (VgRegionInfoUI rg[1024]) — HeapFree BURAYA YAZILAMAZ.
+        // Eskiden burada 'HeapFree(GetProcessHeap(), 0, rg)' vardi: yigin adresi heap'e iade
+        // ediliyordu → 0xC0000374 heap bozulmasi → surec SECTIGI AN cokuyordu (regions
+        // istegi secimde otomatik atiliyor). Yigin dizisi fonksiyon bitince kendiliginden gider.
+        uiLog("x3 bolgeler: pid %u → %u bolge, rc=%d", pid, nr, rcR);
         LeaveCriticalSection(&g_apiLock);
         return;
     }
@@ -3466,9 +3516,10 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
                 minCt = g_threads[i].createTime;
         CuModule mods[96]; int nMods = 0;
         uiModsFor(p, mods, &nMods);
-        bool firstThr = true;
+        bool firstThr = true; uint32_t nMatch = 0;
         for (uint32_t i = 0; i < g_nThreads; i++) {
             if (g_threads[i].pid != (int32_t)pid) continue;
+            nMatch++;
             if (!firstThr) jsPut(j, ",");
             firstThr = false;
             uint64_t sa = g_threads[i].win32StartAddress ? g_threads[i].win32StartAddress : g_threads[i].startAddress;
@@ -3492,6 +3543,8 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
         }
         jsPut(j, "]");
         apiDone(j);
+        uiLog("x4 threadler: pid %u (%s) → %u thread%s", pid, p->name, nMatch,
+              g_threadScan ? " (tarama suruyor — 4 sn sonra tekrar cekilir)" : "");
         LeaveCriticalSection(&g_apiLock);
         return;
     }
@@ -3502,6 +3555,7 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
         apiResp(j, 1);
         jsSep(j); jsPut(j, "\"handles\":[");
         VgHandleInfoUI ha[512]; uint32_t nh = 0;
+        ULONGLONG t0 = GetTickCount64();
         if (vgDumpHandles2 && vgDumpHandles2(p, ha, 512, &nh, 0) == 0) {
             for (uint32_t i = 0; i < nh; i++) {
                 if (i) jsPut(j, ",");
@@ -3517,6 +3571,8 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
         }
         jsPut(j, "]");
         apiDone(j);
+        uiLog("x4 handlelar: pid %u (%s) → %u handle (%u ms)", pid, p->name, nh,
+              (unsigned)(GetTickCount64() - t0));
         LeaveCriticalSection(&g_apiLock);
         return;
     }
@@ -3553,6 +3609,7 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
         apiResp(j, p ? 1 : 0);
         jsStr(j, "path", path); jsStr(j, "cmdline", cmdl);
         apiDone(j);
+        if (p) uiLog("x2 yol: pid %u (%s) → %s", pid, p->name, path[0] ? path : "okunamadi (PEB pagefile'da?)");
         LeaveCriticalSection(&g_apiLock);
         return;
     }
@@ -3981,6 +4038,25 @@ int wmain(int argc, wchar_t** argv)
     InitializeCriticalSection(&g_apiLock);
     InitializeCriticalSection(&g_vmCs);
 
+    // kalici log dosyasi (exe'nin yaninda): her satir aninda flush — cokus olsa bile
+    // "neden coktu" sorusunun cevabi dosyada kalir (GENEL LOG paneli = bunun aynasi)
+    {
+        wchar_t self[MAX_PATH];
+        if (GetModuleFileNameW(NULL, self, MAX_PATH)) {
+            wchar_t* sl = wcsrchr(self, L'\\');
+            if (sl) *(sl + 1) = 0; else self[0] = 0;
+            _snwprintf(g_logPath, MAX_PATH, L"%sControlManagerUI.log", self);
+        }
+        g_logFile = _wfopen(g_logPath, L"a");
+        SYSTEMTIME tm; GetLocalTime(&tm);
+        if (g_logFile) {
+            fprintf(g_logFile, "\n=== ControlManagerUI oturumu %04u-%02u-%02u %02u:%02u — kalici log (cokus sonrasi icin) ===\n",
+                    tm.wYear, tm.wMonth, tm.wDay, tm.wHour, tm.wMinute);
+            fflush(g_logFile);
+        }
+    }
+    SetUnhandledExceptionFilter(uiCrashFilter);
+
     HMODULE h = LoadLibraryW(L"vmxgate3.dll");
     if (!h) { printf("[HATA] vmxgate3.dll bulunamadi — exe'nin yanina koyun\n"); return 1; }
     vgInit            = (PFN_vgInit)GetProcAddress(h, "vgInit");
@@ -4042,6 +4118,7 @@ int wmain(int argc, wchar_t** argv)
 
     uiCaptureStdout();
     uiLog("ControlManagerUI basladi (vmxgate v6 uzerinde)");
+    uiLog("kalici log: %ls — cokus olsa bile GENEL LOG buraya yansir, son satirlar dosyada kalir", g_logPath);
     uiLog("baglanti: %s", rcInit == 0 ? (g_fileMode ? "dosya modu (.vmem)" : "canli (vmware-vmx)") : "YOK — VM baslatinca tekrar dene (/api/mode?m=live)");
 
     CreateThread(NULL, 0, uiAcceptThread, NULL, 0, NULL);

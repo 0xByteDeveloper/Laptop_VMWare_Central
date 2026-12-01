@@ -80,6 +80,10 @@ devam zinciri, otomatik), **DOSYA KONUMU ÇEK** (PEB ImagePathName/CommandLine).
 
 ### LOG (en alt)
 Motor çıktıları (stdout yakalanır), op adımları ve izleme olayları — hep canlı.
+Bu log **exe'nin yanındaki `ControlManagerUI.log` dosyasına da yazılır** (her satır
+anında diske yazılır): exe çökse bile son satırlar dosyada kalır ve çöküş anında
+`*** COKUS: islenmeyen istisna 0x... @ 0x... (modul+0x...) ***` satırı eklenir —
+"neden çöktü" sorusunun cevabı çöküşten SONRA da okunabilir.
 
 ## Konsol sürümü (hatırlatma)
 ```
