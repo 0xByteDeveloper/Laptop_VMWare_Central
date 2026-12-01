@@ -4111,12 +4111,16 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
         //     (guard KURULUysa; IZLEME kipinde engelleme olmadan sadece görülür)
         static uint64_t evLastSeen = 0, evLastCaught = 0;
         static bool evFirst = true;
-        static GUARDFILE evGf; static bool evGfLoaded = false;
-        if (!evGfLoaded) { evGfLoaded = stateLoad(&evGf); evFirst = true; }
+        static GUARDFILE evGf;
+        // stateLoad her yoklamada tazelensin (72 baytlık dosya — ucuz): guard
+        // SONRADAN kurulursa/kaldırılırsa olay paneli anında fark eder
+        bool evGfLoaded = stateLoad(&evGf);
         if (evGfLoaded && evGf.installed && vgGuardReadTelem) {
             VgGuardStats st; ZeroMemory(&st, sizeof(st));
             if (vgGuardReadTelem(evGf.dataVa, &st) == 0) {
-                if (evFirst) { evLastSeen = st.seenCount; evLastCaught = st.blockedCount; evFirst = false; }
+                // guard yeniden kurulunca sayaçlar 0'dan başlar → taban çizgisini
+                // geri çek (yoksa eski büyük değerden yakalayamaz)
+                if (evFirst || st.seenCount < evLastSeen) { evLastSeen = st.seenCount; evLastCaught = st.blockedCount; evFirst = false; }
                 else if (st.seenCount > evLastSeen) {
                     // çağıranı isimle: lastCallerEprocess (VA) → GPA → g_procs
                     char cname[24] = "?"; uint32_t cpid = 0;
