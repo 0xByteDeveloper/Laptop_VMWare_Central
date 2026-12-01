@@ -166,3 +166,21 @@ telem okumayı atlar (2 sn sonra yeniden denenir), kimseyi bekletemez.
 (2) Doğum/ölüm olayları /api/g/ps taramalarına bindi (uiWatchProcessBirths
 artık her yoklamada fark çıkarır + olay halkasına yazar; g_obMonitor kapısı
 kalktı; yeni liste eskinin yarısından küçükse yanlış "ÖLDÜ" basılmaz).
+
+## v2.2 (01.12 13:54 sonrası) — KİLİT SIZDIRMA KÖKÜ BULUNDU + SÜRÜM BANDI
+**Belirti:** v1.7'de tarama başlıyor ama bitmiyordu; v1.8'de tarama HİÇ
+başlamıyordu (log'da PHYS satırı yok, x2 "zaman aşımı"). v1.6 sorunsuzdu.
+**Kök (kesin):** /api/events işleyicisi g_apiLock bölgesinin İÇİNDEYDİ ve
+return öncesinde LeaveCriticalSection YOKTU → sayfa açıldıktan ~2 sn sonra
+gelen İLK olay yoklaması kilidi SONSUZ sızdırıyordu → süreç tarama thread'i
+kilidi alamıyor (PHYS satırları hiç gelmiyor), g_apiLock isteyen HER çağrı
+ölüyordu. (13:33 logundaki tarama, v1.7'nin kendi olay-yoklaması taramasıydı
+— aynı thread özyinelemeli kilidi; 13:54'te telem bloğu hızlıydı, tarama
+hiç başlamadı. İkisi de aynı sızıntı.)
+**Düzeltme:** (1) /api/events PROLOG bölgesine taşındı — KİLİTSİZ, yalnız
+bellek içi olay halkası dökümü (g_evCs): motor/dosya/kilit çağrısı YOK,
+tarama sürerken bile anında döner. (2) Guard telemetri olayları /api/guard'a
+bindi (Durum/Kur/Kapat/Önek + OLAY PANELİ "Guard Telem Oku" düğmesi) — arka
+planda motor çağrısı yapılmaz. (3) SÜRÜM BANDI: exe açılış logu
+"ControlManagerUI v2.2 basladi", /api/ping "ver":"v2.2", sayfa başlığında ve
+"exe:" rozetinde görünür — hangi exe çalışıyor artık hep belli.

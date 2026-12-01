@@ -3489,6 +3489,7 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
     // ---- bağlantısızlar ----
     if (!strcmp(path, "/api/ping")) {
         apiResp(j, 1); jsNum(j, "port", g_port);
+        jsStr(j, "ver", "v2.2");
         jsStr(j, "mode", g_fileMode ? "file" : "live");
         jsNum(j, "busy", g_busy); jsNum(j, "scanning", g_scanning);
         apiDone(j); return;
@@ -3516,6 +3517,44 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
         apiResp(j, 1); jsNum(j, "seq", (long long)seq);
         jsSep(j); jsPut(j, "\"text\":\""); jsPutEsc(j, dump); jsPut(j, "\"");
         apiDone(j); free(dump); return;
+    }
+
+    // ---- v2.2 OLAY HALKASI DÖKÜMÜ — KİLİTSİZ + SALT BELLEK (01.12 13:54 DERSİ) ----
+    // /api/events bir zamanlar g_apiLock bölgesinin İÇİNDEYDİ ve return öncesi
+    // LeaveCriticalSection YOKTU → sayfa açıldıktan ~2 sn sonraki İLK olay
+    // yoklaması kilidi SONSUZ sızdırıyordu → tarama thread'i (uiScanPsThread,
+    // satır ~2713) kilidi sonsuz bekliyor (PHYS satırları HİÇ gelmiyordu),
+    // x2 dahil her API çağrısı kilitte ölüyordu → "HATA: zaman aşımı (exe
+    // meşgul?)" (13:33 + 13:54 saha logları). Ayrıca bu işleyici canlı VM
+    // üstünde vgGuardReadTelem (karankutu DLL çağrısı) yapıyordu. ARTIK:
+    // yalnız bellek içi halka dökümü (g_evCs) — motor/dosya/g_apiLock YOK,
+    // tarama sürerken bile anında döner, tarayıcı bağlantı havuzunu da
+    // şişirmez. Guard telem olayları /api/guard'a bindi (butonla tetiklenir).
+    if (!strcmp(path, "/api/events")) {
+        uint32_t sinceSeq = (uint32_t)strtoul(qGet(q, "seq") ? qGet(q, "seq") : "0", NULL, 10);
+        apiResp(j, 1);
+        jsStr(j, "ver", "v2.2");
+        EnterCriticalSection(&g_evCs);
+        uint32_t cur = g_evSeq;
+        if (cur > sinceSeq && cur - sinceSeq > 256) sinceSeq = cur - 256;
+        jsNum(j, "seq", cur);
+        jsSep(j); jsPut(j, "\"events\":[");
+        bool firstE = true;
+        for (uint32_t v = sinceSeq + 1; v <= cur; v++) {
+            int idx = (int)((v - 1) % 256);
+            if (!g_evs[idx].txt[0]) continue;
+            if (!firstE) jsPut(j, ",");
+            firstE = false;
+            jsPut(j, "{");
+            jsNum(j, "seq", v);
+            jsStr(j, "time", g_evs[idx].time);
+            jsStr(j, "text", g_evs[idx].txt);
+            jsPut(j, "}");
+        }
+        jsPut(j, "]");
+        LeaveCriticalSection(&g_evCs);
+        apiDone(j);
+        return;
     }
 
     // ---- VM tarafı (x1) ----
@@ -4099,6 +4138,41 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
             }
             VgGuardStats st; ZeroMemory(&st, sizeof(st));
             bool have = gfLoaded && vgGuardReadTelem(gf.dataVa, &st) == 0;
+            // v2.2 OLAY PANELİ: guard telemetri FARKI buraya bindi. /api/events
+            // artık salt bellek dökümü olduğundan "kim ne yaptı" NtOpenProcess
+            // olayları BURADA üretilir — /api/guard'a her gelişte (guard paneli
+            // Durum/Kur/Kapat/Önek + OLAY PANELİ 'Guard Telem Oku' düğmesi;
+            // arka planda otomatik motor çağrısı YOK) sayaç farkından olay düşer.
+            static uint64_t gEvSeen = 0, gEvCaught = 0;
+            static bool gEvFirst = true;
+            if (have) {
+                if (gEvFirst || st.seenCount < gEvSeen) { gEvSeen = st.seenCount; gEvCaught = st.blockedCount; gEvFirst = false; }
+                else if (st.seenCount > gEvSeen) {
+                    char cname[24] = "?"; uint32_t cpid = 0;
+                    uint64_t sdtb = vgGetSystemDtb ? vgGetSystemDtb() : 0;
+                    if (sdtb && vgVirt2Phys && st.lastCallerEprocess) {
+                        uint64_t gpa = 0;
+                        if (vgVirt2Phys(sdtb, st.lastCallerEprocess, &gpa) == 0)
+                            for (uint32_t i2 = 0; i2 < g_nProcs; i2++)
+                                if (g_procs[i2].eprocessPhys == gpa) {
+                                    _snprintf(cname, 24, "%s", g_procs[i2].name);
+                                    cpid = (uint32_t)g_procs[i2].pid; break;
+                                }
+                    }
+                    if (cname[0] == '?')
+                        uiEv("NtOpenProcess +%llu cagri (cagiran cozumlenemedi, erisim 0x%llX)",
+                             (unsigned long long)(st.seenCount - gEvSeen),
+                             (unsigned long long)st.lastDesiredAccess);
+                    else
+                        uiEv("%s (pid %u) → NtOpenProcess +%llu (erisim 0x%llX)",
+                             cname, cpid, (unsigned long long)(st.seenCount - gEvSeen),
+                             (unsigned long long)st.lastDesiredAccess);
+                    if (st.blockedCount > gEvCaught)
+                        uiEv("%s (pid %u) → OPENPROCESS ENGELLENDI (guard, +%llu)",
+                             cname, cpid, (unsigned long long)(st.blockedCount - gEvCaught));
+                    gEvSeen = st.seenCount; gEvCaught = st.blockedCount;
+                }
+            } else gEvFirst = true;   // telem okunamadı → kurulum kalktı olabilir
             char p4[5]; printPrefix4(st.prefixDword, p4);
             apiResp(j, have ? 1 : 0);
             jsNum(j, "installed", have ? 1 : 0);
@@ -4115,83 +4189,6 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
     }
 
     // ---- v1.7 OLAY PANELİ: kim ne yaptı ----
-    if (!strcmp(path, "/api/events")) {
-        // v1.8 DERS (01.12 13:33 REGRESYONU — "son zip çalışmıyor"): bu işleyici
-        // bir zamanlar (b) bloğunda KENDİ vgScanProcs'unu çalıştırıyordu. Canlı
-        // VM'de tarama dakikalar sürebiliyor; sıraya giren her /api/events
-        // yoklaması kilit boşalınca gate'i yeniden değerlendirip YENİ tarama
-        // başlatıyordu → g_apiLock sürekli meşgul → x2 taraması "zaman aşımı"
-        // ile ölüyordu. ARTIK SUNUCU TARAFINDA TARAMA YOK:
-        //  - guard telemetrisi TryEnter ile okunur (kilit meşgulse BU yoklama
-        //    telem okumayı atlar, 2 sn sonra yeniden dener — kimseyi bekletemez),
-        //  - doğum/ölüm olayları /api/g/ps taramalarına biner (uiWatchProcessBirths).
-        static uint64_t evLastSeen = 0, evLastCaught = 0;
-        static bool evFirst = true;
-        static GUARDFILE evGf;
-        bool evGfLoaded = stateLoad(&evGf);
-        if (evGfLoaded && evGf.installed && vgGuardReadTelem
-            && TryEnterCriticalSection(&g_apiLock)) {
-            VgGuardStats st; ZeroMemory(&st, sizeof(st));
-            if (vgGuardReadTelem(evGf.dataVa, &st) == 0) {
-                // guard yeniden kurulunca sayaçlar 0'dan başlar → taban çizgisini
-                // geri çek (yoksa eski büyük değerden yakalayamaz)
-                if (evFirst || st.seenCount < evLastSeen) { evLastSeen = st.seenCount; evLastCaught = st.blockedCount; evFirst = false; }
-                else if (st.seenCount > evLastSeen) {
-                    // çağıranı isimle: lastCallerEprocess (VA) → GPA → g_procs
-                    char cname[24] = "?"; uint32_t cpid = 0;
-                    uint64_t sdtb = vgGetSystemDtb ? vgGetSystemDtb() : 0;
-                    if (sdtb && vgVirt2Phys && st.lastCallerEprocess) {
-                        uint64_t gpa = 0;
-                        if (vgVirt2Phys(sdtb, st.lastCallerEprocess, &gpa) == 0)
-                            for (uint32_t i2 = 0; i2 < g_nProcs; i2++)
-                                if (g_procs[i2].eprocessPhys == gpa) {
-                                    _snprintf(cname, 24, "%s", g_procs[i2].name);
-                                    cpid = (uint32_t)g_procs[i2].pid; break;
-                                }
-                    }
-                    if (cname[0] == '?')
-                        uiEv("NtOpenProcess +%llu cagri (cagiran cozumlenemedi, erisim 0x%llX)",
-                             (unsigned long long)(st.seenCount - evLastSeen),
-                             (unsigned long long)st.lastDesiredAccess);
-                    else
-                        uiEv("%s (pid %u) → NtOpenProcess +%llu (erisim 0x%llX)",
-                             cname, cpid, (unsigned long long)(st.seenCount - evLastSeen),
-                             (unsigned long long)st.lastDesiredAccess);
-                    if (st.blockedCount > evLastCaught)
-                        uiEv("%s (pid %u) → OPENPROCESS ENGELLENDI (guard, +%llu)",
-                             cname, cpid, (unsigned long long)(st.blockedCount - evLastCaught));
-                    evLastSeen = st.seenCount; evLastCaught = st.blockedCount;
-                }
-            } else evFirst = true;        // telem okunamadı → kurulum kalktı olabilir
-            LeaveCriticalSection(&g_apiLock);
-        } else evFirst = true;
-
-        // (c) olay halkasını JSON'a dök (seq'den beri)
-        uint32_t sinceSeq = (uint32_t)strtoul(qGet(q, "seq") ? qGet(q, "seq") : "0", NULL, 10);
-        apiResp(j, 1);
-        EnterCriticalSection(&g_evCs);
-        uint32_t cur = g_evSeq;
-        if (cur > sinceSeq && cur - sinceSeq > 256) sinceSeq = cur - 256;
-        jsNum(j, "seq", cur);
-        jsSep(j); jsPut(j, "\"events\":[");
-        bool firstE = true;
-        for (uint32_t v = sinceSeq + 1; v <= cur; v++) {
-            int idx = (int)((v - 1) % 256);
-            if (!g_evs[idx].txt[0]) continue;
-            if (!firstE) jsPut(j, ",");
-            firstE = false;
-            jsPut(j, "{");
-            jsNum(j, "seq", v);
-            jsStr(j, "time", g_evs[idx].time);
-            jsStr(j, "text", g_evs[idx].txt);
-            jsPut(j, "}");
-        }
-        jsPut(j, "]");
-        LeaveCriticalSection(&g_evCs);
-        apiDone(j);
-        return;
-    }
-
     // ---- Ob envanter / gerçek-zamanlı izleme (propanel) ----
     if (!strcmp(path, "/api/ob")) {
         const char* op = qGet(q, "op");
@@ -4496,7 +4493,7 @@ int wmain(int argc, wchar_t** argv)
     gfLoaded = stateLoad(&gf);
 
     uiCaptureStdout();
-    uiLog("ControlManagerUI basladi (vmxgate v6 uzerinde)");
+    uiLog("ControlManagerUI v2.2 basladi (vmxgate v6 uzerinde)");   // v2.2: hangi exe calisiyor log'dan gorunsun
     uiLog("kalici log: %ls — cokus olsa bile GENEL LOG buraya yansir, son satirlar dosyada kalir", g_logPath);
     uiLog("baglanti: %s", rcInit == 0 ? (g_fileMode ? "dosya modu (.vmem)" : "canli (vmware-vmx)") : "YOK — VM baslatinca tekrar dene (/api/mode?m=live)");
 

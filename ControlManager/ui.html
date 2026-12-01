@@ -85,7 +85,8 @@
 </head>
 <body>
 <div class="hdr">
-  <h1>CONTROL MANAGER — VM MERKEZ ÜNİTESİ</h1>
+  <h1>CONTROL MANAGER <span style="color:var(--dim)">v2.2</span> — VM MERKEZ ÜNİTESİ</h1>
+  <span class="badge on" id="bVer">exe: <b>?</b></span>
   <span class="badge" id="bMode">mod: <b>?</b></span>
   <span class="badge" id="bVmx">vmware-vmx: <b>?</b></span>
   <span class="badge" id="bBusy">işlem: <b>boşta</b></span>
@@ -266,6 +267,8 @@
     <div class="flexline">
       <button class="go" id="evBtn" onclick="evToggle()">İzlemeyi Durdur</button>
       <button onclick="evClear()">Temizle</button>
+      <button class="warn" title="guard kuruluysa NtOpenProcess telemetrisini şimdi okur — sayaç farkındaki çağrı/engelleme olayları bu panele düşer (sunucu arka planda motor çağrısı YAPMAZ)"
+        onclick="guardDo('status')">Guard Telem Oku</button>
       <span class="reshead" id="evInfo">olay bekleniyor</span>
     </div>
     <div class="tblwrap" style="max-height:230px"><table>
@@ -273,9 +276,10 @@
       <tbody id="evBody"><tr><td colspan="2" style="color:var(--dim)">— olay bekleniyor —</td></tr></tbody>
     </table></div>
     <div class="note">Kaynaklar: <b>süreç doğum/ölümü</b> (süreç listesi her çekildiğinde fark —
-      x2 "Yenile"/"canlı çek" taramaları besler; <b>sunucu kendi taramasını YAPMAZ</b>, UI'ı
-      asla kilitlemez) + <b>guard kuruluysa</b> SSDT telemetrisinden NtOpenProcess çağrıları ve
-      engellemeler ("Kur (Cheat Engine)" = IZLEME kipi: hiçbir şey engellemez, sadece görür).
+      x2 "Yenile"/"canlı çek" taramaları besler; guard'sız da çalışır) + <b>guard kuruluysa</b>
+      SSDT telemetrisinden NtOpenProcess çağrıları/engellemeleri — bunun için <b>"Guard Telem Oku"</b>
+      ya da guard panelindeki <b>"Durum"</b> düğmesine basın (sunucu arka planda motor çağrısı
+      <b>yapmaz</b> — hiçbir istek kilit bekletemez).
       <b>Dürüst sınır:</b> Ob callback'lerin <u>çağrı anlarını</u> yakalamak yürütme olayı gerektirir
       (WinDbg/EPT) — bu panel çağrı sayaçlarını ve kimin çağırdığını gösterir.</div>
   </div>
@@ -349,6 +353,7 @@ async function api(p, tmo){
 setInterval(async ()=>{
   const s = await api('/api/ping');
   MODE = s.mode || '?'; BUSY = s.busy; SCANNING = s.scanning;
+  if(s.ver) $('bVer').innerHTML = 'exe: <b>'+s.ver+'</b>';   // hangi exe calisiyor — kafa karisikligi bitsin
   $('bMode').innerHTML = 'mod: <b>'+(MODE==='file'?'DOSYA (.vmem)':(MODE==='live'?'CANLI (vmx)':'? (bağlantı yok)'))+'</b>';
   $('bMode').className = 'badge '+(MODE==='file'?'':'on');
   $('bBusy').innerHTML = 'işlem: <b>'+(BUSY?'OP SÜRÜYOR…':'boşta')+'</b>';
