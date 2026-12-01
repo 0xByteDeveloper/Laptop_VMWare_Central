@@ -85,7 +85,7 @@
 </head>
 <body>
 <div class="hdr">
-  <h1>CONTROL MANAGER <span style="color:var(--dim)">v2.3</span> — VM MERKEZ ÜNİTESİ</h1>
+  <h1>CONTROL MANAGER <span style="color:var(--dim)">v2.4</span> — VM MERKEZ ÜNİTESİ</h1>
   <span class="badge on" id="bVer">exe: <b>?</b></span>
   <span class="badge" id="bMode">mod: <b>?</b></span>
   <span class="badge" id="bVmx">vmware-vmx: <b>?</b></span>
@@ -316,6 +316,8 @@
         <button onclick="moveDo(2)">SAĞ ▶</button>
         <button onclick="moveDo(3)">▲ YUKARI</button>
         <button onclick="moveDo(4)">▼ AŞAĞI</button>
+        <input id="gCav" placeholder="mağara 0x... (boş=otomatik)" style="width:190px"
+          title="v2.4: boş bırak = otomatik (bölüm-sonu boşluğu ≥0x60 + exec bölüm içi ölü-dolgu taraması). x3'teki mağara adresini buraya yazarsan o mağara kullanılır (ölü-dolgu/kalıntı doğrulanır).">
         <span style="color:var(--dim);font-size:11px">= trap-frame hijack ile oyunun kendi fonksiyonu, kendi thread'inde</span>
       </div>
     </div>
@@ -837,13 +839,15 @@ async function guardDo(op, mode){
 async function moveDo(dir){
   if(!SELNAME){ alert('önce x2\'den Test_64.exe\'yi seç'); return; }
   if(!confirm(SELNAME+' içinde MovePlayer('+dir+') çağrılsın mı? (askı-hijack-devam zinciri; LOG\'u izle)')) return;
-  const s = await api('/api/op?kind=move&pid='+SEL+'&dir='+dir);
-  alert(s.ok ? 'op başladı — LOG panelini izle (2-4 dk)' : 'HATA: '+s.error);
+  const cav = ($('gCav').value||'').trim().replace(/^0x/i,'');
+  const s = await api('/api/op?kind=move&pid='+SEL+'&dir='+dir+(cav?'&addr=0x'+cav:''));
+  alert(s.ok ? 'op başladı (~15 sn: askı 7sn + dosya modu 5sn + motor <1sn + devam 6sn) — LOG\'u izle. Konsol oyunuysa: op bittikten sonra oyunun konsolunda bir tuşa bas (fgets parkı — tetik girdiyle uyanır, o yüzden anında değil)' : 'HATA: '+s.error);
 }
 async function msgDo(){
   if(!SEL){ alert('süreç seç'); return; }
+  const cav = ($('gCav').value||'').trim().replace(/^0x/i,'');
   const s = await api('/api/op?kind=msgbox&pid='+SEL+
-    '&text='+encodeURIComponent($('mbText').value)+'&caption='+encodeURIComponent($('mbCap').value));
+    '&text='+encodeURIComponent($('mbText').value)+'&caption='+encodeURIComponent($('mbCap').value)+(cav?'&addr=0x'+cav:''));
   alert(s.ok ? 'gönderildi — LOG\'u izle' : 'HATA: '+s.error);
 }
 async function winDo(){

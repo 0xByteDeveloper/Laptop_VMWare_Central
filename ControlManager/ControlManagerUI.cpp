@@ -594,14 +594,24 @@ static bool cuIsDeadFill(const uint8_t* b, uint32_t n)
 }
 static bool cuIsOurShellcode(const uint8_t* b)
 {
-    return b[0]==0x48 && b[1]==0xB9  &&  b[10]==0x48 && b[11]==0xBA;
+    // v2.4: üç kipin kalıntısı da tanınır — jmp-rax/callFull: mov rcx(48 B9)+mov rdx(48 BA @10);
+    // useCallSeq (MOVE kipi: sub rsp,0x28): mov rcx(48 B9)+48 83 EC @10
+    return b[0]==0x48 && b[1]==0xB9 && b[10]==0x48 &&
+           (b[11]==0xBA || (b[11]==0x83 && b[12]==0xEC));
 }
 
 // exec mağarası: exec bölüm sonu sıfır-dolgu boşluğu (shellcode buraya)
+// v2.4: minCave — op'a göre asgari mağara (move: 0x60 = shellcode 52B + thunk;
+// msgbox/calluser: 0x260 = metin/yuva alanı). PASS-3: bölüm-sonu slack'i
+// yetmeyen küçük ikililerde (Test_64.exe saha kanıtı 01.12 15:52: slack
+// 0x60-0x25F → [6] HATA) exec bölümün İÇİNDEKİ 00/CC ölü-dolgu koşularını
+// tara — yalnız tercih edilen modülde (canlı modda okuma maliyeti) ve yalnız
+// küçük asgari isteyen op'larda; kendi 52 baytlık kalıntımız da yeniden kullanılır.
 static bool cuFindCave(uint64_t dtb, const CuModule* mods, int nMods, const char* prefer,
                        uint64_t* caveOut, uint32_t* caveLenOut, char* ownerOut,
-                       uint64_t caveForce = 0)
+                       uint64_t caveForce = 0, uint32_t minCave = 0x260)
 {
+    if (minCave < 0x40) minCave = 0x40;
     if (caveForce) {
         uint8_t chk[64] = {0};
         if (!rdV(dtb, caveForce, chk, 64)) return false;
@@ -634,10 +644,10 @@ static bool cuFindCave(uint64_t dtb, const CuModule* mods, int nMods, const char
                 if (!(chars & 0x20000000)) continue;
                 if (vaddr + vsize > mod.size) continue;
                 uint32_t slack = (0x1000 - (vsize & 0xFFF)) & 0xFFF;
-                if (slack < 0x260) continue;
+                if (slack < minCave) continue;
                 uint64_t slackVa = mod.base + vaddr + vsize;
                 uint64_t cave = (slackVa + 15) & ~15ull;
-                if (cave + 0x250 > slackVa + slack) continue;
+                if (cave + (minCave - 0x10) > slackVa + slack) continue;
                 uint8_t* chk = (uint8_t*)HeapAlloc(GetProcessHeap(), 0, slack);
                 if (!chk) continue;
                 bool dead = rdV(dtb, slackVa, chk, slack);
@@ -652,6 +662,67 @@ static bool cuFindCave(uint64_t dtb, const CuModule* mods, int nMods, const char
                 if (ownerOut) { strncpy(ownerOut, mod.name, 39); ownerOut[39] = 0; }
                 return true;
             }
+        }
+    }
+    // ---- v2.4 PASS-3: exec bölüm İÇİ ölü-dolgu koşusu (yalnız tercih edilen modül) ----
+    if (prefer && minCave <= 0x80) {
+        for (int m = 0; m < nMods; m++) {
+            const CuModule& mod = mods[m];
+            if (_stricmp(mod.name, prefer) != 0) continue;
+            if (!mod.size || mod.size > 0x10000000ull) continue;
+            int32_t e = 0;
+            if (!cuReadNtHeaders(dtb, mod.base, &e)) continue;
+            uint16_t nSec = 0, szOpt = 0;
+            if (!rdV(dtb, mod.base + e + 6, &nSec, 2)) continue;
+            if (!rdV(dtb, mod.base + e + 0x14, &szOpt, 2)) continue;
+            if (!nSec || nSec > 16) continue;
+            uint64_t secTab = mod.base + e + 0x18 + szOpt;
+            for (uint16_t s = 0; s < nSec; s++) {
+                uint8_t sec[40];
+                if (!rdV(dtb, secTab + 40ull * s, sec, 40)) continue;
+                uint32_t vsize, vaddr, chars;
+                memcpy(&vsize, sec + 8, 4);
+                memcpy(&vaddr, sec + 12, 4);
+                memcpy(&chars, sec + 36, 4);
+                if (!(chars & 0x20000000)) continue;
+                if (!vsize || vaddr + vsize > mod.size) continue;
+                uint32_t span = vsize < 0x40000 ? vsize : 0x40000;
+                uint8_t* buf = (uint8_t*)HeapAlloc(GetProcessHeap(), 0, span);
+                if (!buf) continue;
+                bool got = rdV(dtb, mod.base + vaddr, buf, span);
+                if (got) {
+                    uint32_t need = minCave + 0x10;
+                    // (a) kendi kalıntımız: hizalı ofisteki 52 baytlık imza — yeniden kullan
+                    for (uint32_t off = 0; off + 52 <= span; off += 16) {
+                        if (cuIsOurShellcode(buf + off)) {
+                            *caveOut = mod.base + vaddr + off;
+                            *caveLenOut = (uint32_t)(span - off);
+                            if (ownerOut) { strncpy(ownerOut, mod.name, 39); ownerOut[39] = 0; }
+                            HeapFree(GetProcessHeap(), 0, buf);
+                            return true;
+                        }
+                    }
+                    // (b) 00/CC ölü-dolgu koşusu
+                    uint32_t run = 0;
+                    for (uint32_t i = 0; i <= span; i++) {
+                        if (i < span && (buf[i] == 0x00 || buf[i] == 0xCC)) { run++; continue; }
+                        if (run >= need) {
+                            uint64_t runVa = mod.base + vaddr + i - run;
+                            uint64_t cave = (runVa + 15) & ~15ull;
+                            if (cave + need <= runVa + run) {
+                                *caveOut = cave;
+                                *caveLenOut = (uint32_t)(runVa + run - cave);
+                                if (ownerOut) { strncpy(ownerOut, mod.name, 39); ownerOut[39] = 0; }
+                                HeapFree(GetProcessHeap(), 0, buf);
+                                return true;
+                            }
+                        }
+                        run = 0;
+                    }
+                }
+                HeapFree(GetProcessHeap(), 0, buf);
+            }
+            break;   // yalnız tercih edilen modülde ara
         }
     }
     return false;
@@ -845,7 +916,7 @@ static bool hjEmitShellcode(uint8_t* sc, uint32_t* snOut, const HjArgs* H)
 static bool g_hjNeverAsk = false;
 static int hjRun(const VgProcess* p, CuModule* mods, int nMods, const char* preferDll,
                 HjArgs* H, uint64_t dataNeed, uint64_t* dataCaveOut,
-                uint64_t caveForce, uint64_t checkSlot)
+                uint64_t caveForce, uint64_t checkSlot, uint32_t caveMin = 0x260)
 {
     // donukluk denetimi
     uint64_t t1 = 0, t2 = 0;
@@ -923,11 +994,11 @@ static int hjRun(const VgProcess* p, CuModule* mods, int nMods, const char* pref
 
     // exec mağarası
     uint64_t cave = 0; uint32_t caveLen = 0; char caveOwner[40] = {0};
-    if (!cuFindCave(p->dtb, mods, nMods, preferDll, &cave, &caveLen, caveOwner, caveForce)) {
-        printf("[6] HATA: exec bolum sonunda 0x260+ bayt olum dolgu bulunamadi\n");
+    if (!cuFindCave(p->dtb, mods, nMods, preferDll, &cave, &caveLen, caveOwner, caveForce, caveMin)) {
+        printf("[6] HATA: exec bolum sonunda %u+ bayt olum dolgu bulunamadi (ic bolge taramasi da tukendi)\n", caveMin);
         return 1;
     }
-    printf("[6] CODE CAVE: 0x%llX (%u bayt, sahibi: %s exec-sonu olum dolgu)\n",
+    printf("[6] CODE CAVE: 0x%llX (%u bayt, sahibi: %s)\n",
            (unsigned long long)cave, caveLen, caveOwner);
 
     // veri mağarası (istendiyse)
@@ -1729,7 +1800,7 @@ int cmdMove(int argc, wchar_t** argv, int argi)
     H.fnVa = fnVa; H.rcxV = rcxV; H.useCallSeq = true; H.yes = yes; H.dry = dry;
     printf("    yon argumani: rcx=0x%llX | cagri: sub rsp,0x28; call MovePlayer; add rsp,0x28; ret\n",
            (unsigned long long)rcxV);
-    int rc = hjRun(&p, mods, nMods, p.name, &H, 0, NULL, caveV, checkSlot);
+    int rc = hjRun(&p, mods, nMods, p.name, &H, 0, NULL, caveV, checkSlot, 0x60);   // v2.4: move = shellcode 52B + thunk → 0x60 yeter
     if (rc == 2) { printf("[i] kuru calistirma tamam\n"); return 0; }
     if (rc != 0) return 1;
     if (g_vmxPath[0]) {
@@ -3189,9 +3260,18 @@ static DWORD WINAPI uiOpThread(LPVOID pv)
         // v1.7 KÖK DÜZELTME: --yes EKSİKTİ → hjRun [9]'da getchar() ile konsol
         // onayı istiyor, op thread'i (arka planda stdin yok) SONSUZA KADAR
         // asılı kalıyor, g_busy=1 kilitli kalıyor, "baska op suruyor" her şeye.
-        wchar_t* av[5] = { (wchar_t*)L"move", wsel2, w1, w2, (wchar_t*)L"--yes" };
-        uiLog("MovePlayer cagrisi: yon=%llu — orkestrasyon loglari asagida", (unsigned long long)op->arg);
-        cmdMove(5, av, 1);
+        // v2.4: op->addr doluysa -> --cave 0x... (elle mağara; boşsa otomatik:
+        // bölüm-sonu slack ≥0x60 + exec bölüm içi ölü-dolgu koşusu taranır)
+        static wchar_t wcav[24];
+        wchar_t* av[7] = { (wchar_t*)L"move", wsel2, w1, w2, (wchar_t*)L"--yes", 0, 0 };
+        int nav = 5;
+        if (op->addr) {
+            _snwprintf(wcav, 24, L"0x%llX", (unsigned long long)op->addr);
+            av[nav++] = (wchar_t*)L"--cave"; av[nav++] = wcav;
+        }
+        uiLog("MovePlayer cagrisi: yon=%llu%s — orkestrasyon loglari asagida",
+              (unsigned long long)op->arg, op->addr ? " (elle mağara)" : "");
+        cmdMove(nav, av, 1);
     } else if (op->kind == OP_MSGBOX) {
         // MessageBoxW: jmp-rax kipi + mağara içi metinler
         uint64_t t1=0,t2=0;
@@ -3208,7 +3288,7 @@ static DWORD WINAPI uiOpThread(LPVOID pv)
             uiLog("HATA: user32!MessageBoxW cozumlenemedi"); goto done;
         }
         uint64_t cave = 0; uint32_t cl = 0; char co[40] = {0};
-        if (!cuFindCave(op->target.dtb, mods, nMods, "user32.dll", &cave, &cl, co, 0)) {
+        if (!cuFindCave(op->target.dtb, mods, nMods, "user32.dll", &cave, &cl, co, op->addr)) {
             uiLog("HATA: mağara yok"); goto done;
         }
         uint64_t textVa = cave + 0x48, capVa = cave + 0x128;
@@ -3226,7 +3306,7 @@ static DWORD WINAPI uiOpThread(LPVOID pv)
         HjArgs H; ZeroMemory(&H, sizeof(H));
         H.fnVa = fnVa; H.rcxV = 0; H.rdxV = textVa; H.r8V = capVa; H.r9V = 0x50040;
         H.useCallSeq = false; H.yes = true;
-        int rc = hjRun(&op->target, mods, nMods, "user32.dll", &H, 0, NULL, 0, 0);
+        int rc = hjRun(&op->target, mods, nMods, "user32.dll", &H, 0, NULL, op->addr ? op->addr : cave, 0);   // v2.4: metinlerin yazıldığı mağara (elle seçim = op->addr)
         if (rc != 0) { uiLog("HATA: hijack basarisiz (rc=%d)", rc); goto done;
         } else uiLog("MESAJ KUTUSU hazir — resume sonrasi gorunecek");
     } else if (op->kind == OP_VPROTECT || op->kind == OP_VFREE || op->kind == OP_VALLOC) {
@@ -3489,7 +3569,7 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
     // ---- bağlantısızlar ----
     if (!strcmp(path, "/api/ping")) {
         apiResp(j, 1); jsNum(j, "port", g_port);
-        jsStr(j, "ver", "v2.3");
+        jsStr(j, "ver", "v2.4");
         jsStr(j, "mode", g_fileMode ? "file" : "live");
         jsNum(j, "busy", g_busy); jsNum(j, "scanning", g_scanning);
         apiDone(j); return;
@@ -3533,7 +3613,7 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
     if (!strcmp(path, "/api/events")) {
         uint32_t sinceSeq = (uint32_t)strtoul(qGet(q, "seq") ? qGet(q, "seq") : "0", NULL, 10);
         apiResp(j, 1);
-        jsStr(j, "ver", "v2.3");
+        jsStr(j, "ver", "v2.4");
         EnterCriticalSection(&g_evCs);
         uint32_t cur = g_evSeq;
         if (cur > sinceSeq && cur - sinceSeq > 256) sinceSeq = cur - 256;
@@ -4493,7 +4573,7 @@ int wmain(int argc, wchar_t** argv)
     gfLoaded = stateLoad(&gf);
 
     uiCaptureStdout();
-    uiLog("ControlManagerUI v2.3 basladi (vmxgate v6 uzerinde)");   // v2.2: hangi exe calisiyor log'dan gorunsun
+    uiLog("ControlManagerUI v2.4 basladi (vmxgate v6 uzerinde)");   // v2.2: hangi exe calisiyor log'dan gorunsun
     uiLog("kalici log: %ls — cokus olsa bile GENEL LOG buraya yansir, son satirlar dosyada kalir", g_logPath);
     uiLog("baglanti: %s", rcInit == 0 ? (g_fileMode ? "dosya modu (.vmem)" : "canli (vmware-vmx)") : "YOK — VM baslatinca tekrar dene (/api/mode?m=live)");
 

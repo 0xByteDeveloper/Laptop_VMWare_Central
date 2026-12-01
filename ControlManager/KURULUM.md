@@ -203,3 +203,17 @@ shellcode syscall dönerken çalışır → oyun konsolunda tuş gerekir (ENTER 
 değişmesinin nedeni). Girdisiz tetik (special user APC) = motor çalışması, sıradaki adım.
 **(5) ntfy köprüsü (sandbox ↔ PC):** MQTT sandbox çıkışında protokol filtresine takılıyor;
 taşıyıcı ntfy.sh (HTTPS) oldu — agent: zbx_ntfy.py (PC'de "python zbx_ntfy.py").
+
+## v2.4 (01.12 16:20) — MOVEPLAYER MAĞARA KÖK DÜZELTMESİ (canlı köprü teşhisi)
+**Kök neden (kalıcı log + canlı okuma, 01.12 15:51-15:53):** op zinciri 15 sn'de
+çalışıyordu ama motor [6] HATA veriyordu — `cuFindCave` yalnız exec bölümü SONU
+sayfa-hizalama boşluğunda ≥0x260 bayt ölü dolgu arıyordu; Test_64.exe'nin boşluğu
+0x60-0x25F arasında (x3 mağara tarayıcısı 6 mağara görüyordu) → shellcode hiç
+yazılamıyordu → karakter HİÇ hareket etmiyordu. 29.11'deki başarı elle --cave ile gelmişti.
+**Düzeltme:** (1) `cuFindCave`'e op'a göre asgari boyut (move=0x60, msgbox/calluser=0x260);
+(2) yeni PASS-3: exec bölüm İÇİNDE 00/CC ölü-dolgu koşusu taraması (yalnız tercih edilen
+modülde — canlı modda okuma maliyeti; 0x40000 bayta kadar); (3) kalıntı imzası üç kipi de
+tanır (jmp-rax/callFull/useCallSeq — MOVE kipi daha önce tanınmıyordu);
+(4) UI: mağara girişi (boş=otomatik; x3'ten adres alınabilir) — move + msgbox'a `--cave`;
+(5) "op başladı (2-4 dk)" uydurması kaldırıldı — gerçek zincir: askı ~7sn + dosya modu ~5sn +
+motor <1sn + devam ~6sn ≈ 15 sn (konsol oyunu tetiği girdiyle uyanır — fgets parkı).
