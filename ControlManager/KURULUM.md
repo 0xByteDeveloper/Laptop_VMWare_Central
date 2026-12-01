@@ -127,3 +127,26 @@ ControlManager.exe [--vmem <yol>] [--vmx <yol>] pslist|psinfo|rename|read|write|
    Ayrıca **çalışan VM otomatik seçilir** (x1'de SEÇ'e basmak zorunda değilsin).
 6. `Tampon kucuk: 16 / 61` uyarısı: UI'nin System-DTB yardımcısındaki 16'lık
    tampondu — zararsızdı, şimdi 1024'lük.
+
+## v1.7 (01.12 öğleden sonra) — op asılması + vmware çöküşü kökleri + OLAY PANELİ
+1. **"başka op sürüyor" kilitlenmesinin KÖKÜ**: MovePlayer op'u `cmdMove`'u `--yes`
+   OLMADAN çağırıyordu → hijack [9] adımında `EMIN MISINIZ? (y/N)` konsol onayı
+   getchar() ile ARKA PLAN thread'inde sonsuza kadar bekliyordu → `g_busy=1`
+   kalıyordu → MessageBox dahil HER op reddediliyordu. Düzeltme: `--yes` artık
+   iletiliyor + UI sunucu kipinde hjRun ASLA konsol onayı istemez (`g_hjNeverAsk`).
+2. **VMware çöküşü (01.12 12:48)**: op zinciri ortasında (VM askıda + .vmem dosya
+   modu) x1'den VM **elle başlatıldı** → sunucu canlı moda geçti → op zinciri
+   motorun altından çekilen halıyla yarı yolda kaldı → vmware-vmx öldü. Düzeltme:
+   op sürerken (`g_busy`) x1 VM kontrol düğmeleri RED edilir (SEÇ serbest).
+3. **Op Kurtarma (kilit aç)**: MISC panelde — asılı kalan op'un `g_busy` kilidini
+   elle açar (LOG'da `=== OP BITTI` gelmiyorsa kullan).
+4. **x4 Taze Tara**: thread/handle listesi eski oturumdan kalabiliyordu (VM
+   yeniden başladıysa pid'ler değişir → "thread'ler ona ait değil" görünürdü).
+   "Taze Tara" önce süreç listesini, sonra thread'leri yeniden tarar; panelde
+   "toplam N thread tarandı, bu sürece ait M" bağlam satırı da var. Tarama
+   sürerken kopan yeniden deneme zinciri de sağlamlaştırıldı (25×3 sn).
+5. **OLAY PANELİ (yeni)**: "kim ne yaptı" — süreç doğum/ölümü (guard'sız, ~15 sn)
+   + guard kuruluysa SSDT telemetrisinden NtOpenProcess çağrıları/engellemeler
+   (IZLEME kipi = engellemeden yalnız görme). Dürüst sınır: Ob callback'lerin
+   çağrı ANLARI yürütme olayı gerektirir (WinDbg/EPT) — bu panel kayıt listesi +
+   çağrı telemetrisi gösterir.

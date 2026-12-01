@@ -841,6 +841,8 @@ static bool hjEmitShellcode(uint8_t* sc, uint32_t* snOut, const HjArgs* H)
 
 // tam hijack akışı: (donukluk →) frame seç → mağara → yazma → yama
 // Dönen: 0=başarılı, 1=hata, 2=dry (yazılmadı)
+// v1.7: UI sunucu kipinde konsol onayı YASAK (getchar op thread'ini asar)
+static bool g_hjNeverAsk = false;
 static int hjRun(const VgProcess* p, CuModule* mods, int nMods, const char* preferDll,
                 HjArgs* H, uint64_t dataNeed, uint64_t* dataCaveOut,
                 uint64_t caveForce, uint64_t checkSlot)
@@ -992,7 +994,12 @@ static int hjRun(const VgProcess* p, CuModule* mods, int nMods, const char* pref
     }
 
     // trap frame yaması
-    if (!H->yes) {
+    // v1.7 DERS (01.12 saha): UI sunucu modunda bu prompt asla GÖRÜNMEZ ama
+    // getchar() op thread'ini SONSUZA KADAR ASILI TUTAR (cmdMove'a --yes
+    // iletilmemişti → [9]'da takıldı → g_busy=1 kilitli kaldı → "baska op
+    // suruyor" her şeye). UI kipinde (g_hjNeverAsk) onay tarayıcıdaki
+    // confirm() kutusunda zaten verilmiştir.
+    if (!H->yes && !g_hjNeverAsk) {
         printf("[9] EMIN MISINIZ? Konukta GERCEK bir usermode yurutme tetiklenecek (y/N): ");
         int c = getchar();
         if (c != 'y' && c != 'Y') { printf("    iptal edildi\n"); return 1; }
@@ -2763,11 +2770,23 @@ static PFN_vgEnumRegions  vgEnumRegions;
 // ---- thread önbelleği ----
 static VgThreadInfoUI g_threads[2048]; static uint32_t g_nThreads = 0;
 static uint64_t g_threadsTime = 0; static volatile LONG g_threadScan = 0;
+static volatile LONG g_threadFresh = 0;       // v1.7: taze tara (once surec listesini yenile)
 static DWORD WINAPI uiScanThreadsThread(LPVOID)
 {
     if (InterlockedCompareExchange(&g_threadScan, 1, 0) != 0) return 0;
     VgThreadInfoUI tmp[2048]; uint32_t n = 0;
     EnterCriticalSection(&g_apiLock);          // DLL tek baglanti — serilestir
+    // v1.7 TAZE TARA: once surec listesi tazelensin — eski oturumdan kalan
+    // g_procs (VM yeniden baslamis / pid'ler degismis olabilir) yanlis pid
+    // eslemesi uretir ("thread'ler ona ait degildi" sikayetinin nedeni)
+    if (InterlockedExchange(&g_threadFresh, 0)) {
+        VgProcess tmpP[CM_MAX_PROCS]; uint32_t nP = 0;
+        if (vgScanProcs && vgScanProcs(tmpP, CM_MAX_PROCS, &nP) == 0 && nP) {
+            memcpy(g_procs, tmpP, (size_t)nP * sizeof(VgProcess));
+            g_nProcs = nP; g_psTime = GetTickCount64();
+            uiLog("taze surec taramasi (x4): %u surec", nP);
+        }
+    }
     // v1.6: ONCELIK vgScanThreads2 — UI'nin kendi taze surec listesiyle.
     // (eski yol = motorun IC taramasi: yuruyus haritasi yetersiz kaldiginda
     //  pid eslemesi hic tutmuyor, 751 thread'in hepsi pid=0 donuyordu)
@@ -3059,6 +3078,36 @@ static void uiWatchProcessBirths(void)
     memcpy(prev, g_procs, (size_t)g_nProcs * sizeof(VgProcess));
 }
 
+// ---- v1.7 OLAY HALKASI: "kim ne yaptı" paneli ----
+// Kaynaklar: (1) süreç doğum/ölümü (RAM taraması farkı — guardsız çalışır),
+// (2) guard kuruluysa SSDT telemetrisi: NtOpenProcess çağrıları + engellemeler
+// (IZLEME kipinde yalnız sayar/görüntüler — hiçbir şey engellemez).
+// DÜRÜST SINIR: Ob callback'lerin ÇAĞRI ANLARI yürütme olayı gerektirir
+// (WinDbg/EPT) — burada kayıt listesi + çağrı sayaç telemetrisi görülür.
+struct UiEv { char time[12]; char txt[184]; };
+static UiEv g_evs[256]; static int g_evHead = 0; static uint32_t g_evSeq = 0;
+static CRITICAL_SECTION g_evCs;
+static void uiEv(const char* fmt, ...)
+{
+    char tmp[192];
+    va_list ap; va_start(ap, fmt);
+    _vsnprintf(tmp, sizeof(tmp), fmt, ap);
+    va_end(ap);
+    tmp[sizeof(tmp) - 1] = 0;
+    SYSTEMTIME tm; GetLocalTime(&tm);
+    char tbuf[12];
+    _snprintf(tbuf, sizeof(tbuf), "%02d:%02d:%02d", tm.wHour, tm.wMinute, tm.wSecond);
+    tbuf[11] = 0;
+    EnterCriticalSection(&g_evCs);
+    _snprintf(g_evs[g_evHead].time, 12, "%s", tbuf);
+    _snprintf(g_evs[g_evHead].txt, 184, "%s", tmp);
+    g_evs[g_evHead].txt[183] = 0;
+    g_evHead = (g_evHead + 1) % 256;
+    g_evSeq++;
+    LeaveCriticalSection(&g_evCs);
+    uiLog("[OLAY] %s", tmp);           // GENEL LOG'a da düşsün
+}
+
 // ---- uzun op çerçevesi (kill/move/msgbox/windows/bölge) — arka plan ----
 struct UiOp { char name[32]; VgProcess target; int kind; uint64_t arg; char s1[160], s2[96];
               uint64_t addr, size; uint32_t prot; };
@@ -3128,9 +3177,12 @@ static DWORD WINAPI uiOpThread(LPVOID pv)
         _snwprintf(wsel2, 64, L"*%hs", op->target.name);
         _snwprintf(w1, 16, L"--rcx");
         _snwprintf(w2, 24, L"0x%llX", (unsigned long long)op->arg);
-        wchar_t* av[4] = { (wchar_t*)L"move", wsel2, w1, w2 };
+        // v1.7 KÖK DÜZELTME: --yes EKSİKTİ → hjRun [9]'da getchar() ile konsol
+        // onayı istiyor, op thread'i (arka planda stdin yok) SONSUZA KADAR
+        // asılı kalıyor, g_busy=1 kilitli kalıyor, "baska op suruyor" her şeye.
+        wchar_t* av[5] = { (wchar_t*)L"move", wsel2, w1, w2, (wchar_t*)L"--yes" };
         uiLog("MovePlayer cagrisi: yon=%llu — orkestrasyon loglari asagida", (unsigned long long)op->arg);
-        cmdMove(4, av, 1);
+        cmdMove(5, av, 1);
     } else if (op->kind == OP_MSGBOX) {
         // MessageBoxW: jmp-rax kipi + mağara içi metinler
         uint64_t t1=0,t2=0;
@@ -3509,6 +3561,17 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
             uiLog("SECILI VM: %ls", wvmx);
             return;
         }
+        // v1.7 DERS (01.12 saha — vmware cokusu): op zinciri ortasinda VM'i
+        // elle BASLATMA op'i bozuyor (op askidaki VM'e patch yazar; canli moda
+        // gecis motoru zincirin altindan halıyı cekiyor → vmware-vmx cokuyor).
+        // Op surerken VM kontrol dugmeleri RED edilir (secim serbest).
+        if (g_busy) {
+            apiResp(j, 0);
+            jsStr(j, "error", "op zinciri suruyor — VM'i simdi elle baslatmak/durdurmak op'i ve VMware'i bozuyor. LOG'dan '=== OP BITTI' satirini bekle ya da MISC'ten 'Op Kurtarma' ile kilidi ac");
+            apiDone(j);
+            uiLog("RED: VM op reddedildi — op zinciri suruyor (x1 kilidi)");
+            return;
+        }
         if (!strcmp(opA, "stop")) strcpy(opA, "stop hard");
         if (!strcmp(opA, "shutdown")) strcpy(opA, "stop");           // soft: guest kapanması
         if (!strcmp(opA, "play") || !strcmp(opA, "resume")) strcpy(opA, "start");
@@ -3671,9 +3734,15 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
         uint32_t pid = (uint32_t)strtoul(qGet(q, "pid") ? qGet(q, "pid") : "0", NULL, 10);
         VgProcess* p = uiProc(pid);
         if (!p) { apiResp(j, 0); jsStr(j, "error", "pid yok"); apiDone(j); LeaveCriticalSection(&g_apiLock); return; }
+        // v1.7: fresh=1 → taze tara (eski oturumdan kalan taramayi at);
+        // tarama once surec listesini de yeniler (uiScanThreadsThread icinde)
+        if (qGet(q, "fresh") && !g_threadScan) { g_threadsTime = 0; g_threadFresh = 1; }
         if (!g_threadsTime && !g_threadScan) CreateThread(NULL, 0, uiScanThreadsThread, NULL, 0, NULL);
         apiResp(j, 1);
         jsNum(j, "scanning", g_threadScan);
+        // v1.7: tarama baglami — kac thread tarandi, kaci bu surece ait
+        jsNum(j, "totalScanned", g_nThreads);
+        jsNum(j, "scanAgeMs", g_threadsTime ? (long long)(GetTickCount64() - g_threadsTime) : 0);
         jsSep(j); jsPut(j, "\"threads\":[");
         // ana thread: en düşük createTime
         uint64_t minCt = (uint64_t)-1;
@@ -3909,6 +3978,19 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
 
     // ---- ops (x2/x5/misc — uzun işler, arka planda; sonuç logda) ----
     if (!strcmp(path, "/api/op")) {
+        // v1.7 KURTARMA: asili kalan bir op (01.12: getchar asilmasi) g_busy'yi
+        // sonsuza kadar kilitli tutuyordu — elle kilit acma anahtari.
+        // Asili thread hicbir kilit tutmuyorsa (konsol beklemede) guvenlidir.
+        if (qGet(q, "reset")) {
+            InterlockedExchange(&g_busy, 0);
+            apiResp(j, 1);
+            jsStr(j, "reset", "ok");
+            jsStr(j, "note", "g_busy kilidi acildi — artik yeni op baslayabilir (asili op thread'i varsa o hala bellekte uykuda kalir, zararsiz)");
+            apiDone(j);
+            uiLog("OP KURTARMA: busy kilidi elle acildi (MISC panel)");
+            LeaveCriticalSection(&g_apiLock);
+            return;
+        }
         const char* kind = qGet(q, "kind");
         uint32_t pid = (uint32_t)strtoul(qGet(q, "pid") ? qGet(q, "pid") : "0", NULL, 10);
         if (!kind || !pid) { apiResp(j, 0); jsStr(j, "error", "kind/pid eksik"); apiDone(j); LeaveCriticalSection(&g_apiLock); return; }
@@ -4020,6 +4102,101 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
             apiDone(j);
         }
         LeaveCriticalSection(&g_apiLock);
+        return;
+    }
+
+    // ---- v1.7 OLAY PANELİ: kim ne yaptı ----
+    if (!strcmp(path, "/api/events")) {
+        // (a) GUARD telemetri izleyici: NtOpenProcess çağrıları + engellemeler
+        //     (guard KURULUysa; IZLEME kipinde engelleme olmadan sadece görülür)
+        static uint64_t evLastSeen = 0, evLastCaught = 0;
+        static bool evFirst = true;
+        static GUARDFILE evGf; static bool evGfLoaded = false;
+        if (!evGfLoaded) { evGfLoaded = stateLoad(&evGf); evFirst = true; }
+        if (evGfLoaded && evGf.installed && vgGuardReadTelem) {
+            VgGuardStats st; ZeroMemory(&st, sizeof(st));
+            if (vgGuardReadTelem(evGf.dataVa, &st) == 0) {
+                if (evFirst) { evLastSeen = st.seenCount; evLastCaught = st.blockedCount; evFirst = false; }
+                else if (st.seenCount > evLastSeen) {
+                    // çağıranı isimle: lastCallerEprocess (VA) → GPA → g_procs
+                    char cname[24] = "?"; uint32_t cpid = 0;
+                    uint64_t sdtb = vgGetSystemDtb ? vgGetSystemDtb() : 0;
+                    if (sdtb && vgVirt2Phys && st.lastCallerEprocess) {
+                        uint64_t gpa = 0;
+                        if (vgVirt2Phys(sdtb, st.lastCallerEprocess, &gpa) == 0)
+                            for (uint32_t i2 = 0; i2 < g_nProcs; i2++)
+                                if (g_procs[i2].eprocessPhys == gpa) {
+                                    _snprintf(cname, 24, "%s", g_procs[i2].name);
+                                    cpid = (uint32_t)g_procs[i2].pid; break;
+                                }
+                    }
+                    if (cname[0] == '?')
+                        uiEv("NtOpenProcess +%llu cagri (cagiran cozumlenemedi, erisim 0x%llX)",
+                             (unsigned long long)(st.seenCount - evLastSeen),
+                             (unsigned long long)st.lastDesiredAccess);
+                    else
+                        uiEv("%s (pid %u) → NtOpenProcess +%llu (erisim 0x%llX)",
+                             cname, cpid, (unsigned long long)(st.seenCount - evLastSeen),
+                             (unsigned long long)st.lastDesiredAccess);
+                    if (st.blockedCount > evLastCaught)
+                        uiEv("%s (pid %u) → OPENPROCESS ENGELLENDI (guard, +%llu)",
+                             cname, cpid, (unsigned long long)(st.blockedCount - evLastCaught));
+                    evLastSeen = st.seenCount; evLastCaught = st.blockedCount;
+                }
+            } else evFirst = true;        // telem okunamadı → kurulum kalktı olabilir
+        } else evFirst = true;
+
+        // (b) süreç doğum/ölüm izleyici (GUARDSIZ da çalışır) — 15 sn zaman kapısı;
+        //     op zinciri sürerken (g_busy) tarama YOK (op askı zincirini bozardı)
+        static uint64_t evLastPs = 0;
+        static VgProcess evPrev[CM_MAX_PROCS]; static int evPrevN = -1;
+        if (GetTickCount64() - evLastPs > 15000 && !g_busy && vgScanProcs) {
+            evLastPs = GetTickCount64();
+            EnterCriticalSection(&g_apiLock);
+            VgProcess tmpP[CM_MAX_PROCS]; uint32_t nP = 0;
+            int rcP = vgScanProcs(tmpP, CM_MAX_PROCS, &nP);
+            LeaveCriticalSection(&g_apiLock);
+            if (rcP == 0 && nP) {
+                if (evPrevN >= 0) {
+                    for (uint32_t i2 = 0; i2 < nP; i2++) {
+                        bool isNew = true;
+                        for (int jj = 0; jj < evPrevN; jj++) if (evPrev[jj].pid == tmpP[i2].pid) { isNew = false; break; }
+                        if (isNew) uiEv("SUREC DOGDU: %s (pid %d)", tmpP[i2].name, tmpP[i2].pid);
+                    }
+                    for (int jj = 0; jj < evPrevN; jj++) {
+                        bool gone = true;
+                        for (uint32_t i2 = 0; i2 < nP; i2++) if (tmpP[i2].pid == evPrev[jj].pid) { gone = false; break; }
+                        if (gone && evPrev[jj].active) uiEv("SUREC OLDU: %s (pid %d)", evPrev[jj].name, evPrev[jj].pid);
+                    }
+                }
+                memcpy(evPrev, tmpP, (size_t)nP * sizeof(VgProcess));
+                evPrevN = (int)nP;
+            }
+        }
+
+        // (c) olay halkasını JSON'a dök (seq'den beri)
+        uint32_t sinceSeq = (uint32_t)strtoul(qGet(q, "seq") ? qGet(q, "seq") : "0", NULL, 10);
+        apiResp(j, 1);
+        EnterCriticalSection(&g_evCs);
+        uint32_t cur = g_evSeq;
+        if (cur > sinceSeq && cur - sinceSeq > 256) sinceSeq = cur - 256;
+        jsNum(j, "seq", cur);
+        jsSep(j); jsPut(j, "\"events\":[");
+        bool firstE = true;
+        for (uint32_t v = sinceSeq + 1; v <= cur; v++) {
+            int idx = (int)((v - 1) % 256);
+            if (!g_evs[idx].txt[0]) continue;
+            if (!firstE) jsPut(j, ",");
+            firstE = false;
+            jsPut(j, "{");
+            jsNum(j, "seq", v);
+            jsStr(j, "time", g_evs[idx].time);
+            jsStr(j, "text", g_evs[idx].txt);
+            jsPut(j, "}");
+        }
+        jsPut(j, "]");
+        LeaveCriticalSection(&g_evCs);
+        apiDone(j);
         return;
     }
 
@@ -4240,6 +4417,7 @@ int wmain(int argc, wchar_t** argv)
     InitializeCriticalSection(&g_logCs);
     InitializeCriticalSection(&g_apiLock);
     InitializeCriticalSection(&g_vmCs);
+    InitializeCriticalSection(&g_evCs);      // v1.7: olay halkasi (OLAY PANELI)
 
     // kalici log dosyasi (exe'nin yaninda): her satir aninda flush — cokus olsa bile
     // "neden coktu" sorusunun cevabi dosyada kalir (GENEL LOG paneli = bunun aynasi)
@@ -4306,6 +4484,11 @@ int wmain(int argc, wchar_t** argv)
     }
     // UI modu: (argüman verildiyse atla — yukarıda ele alındı)
     if (argi < argc) argi = argc;
+
+    // v1.7: UI sunucu kipindeyiz — hijack onayı tarayıcıdaki confirm()
+    // kutusunda verilir; hjRun konsoldan getchar() ile BEKLEMEZ (op thread'ini
+    // sonsuza kadar asardi — 01.12 saha dersi)
+    g_hjNeverAsk = true;
 
     // sunucu: canlı moda bağlan (çalışmıyorsa dosya modu denenir)
     VGConfig cfg; ZeroMemory(&cfg, sizeof(cfg));

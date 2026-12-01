@@ -164,6 +164,7 @@
       <button id="t4a" class="act" onclick="x4tab('thr')">Thread'ler</button>
       <button id="t4b" onclick="x4tab('hdl')">Handle'lar + izinler</button>
       <button class="warn" style="margin-left:auto" onclick="x4pull()">Yenile</button>
+      <button class="warn" title="eski oturumdan kalan taramayı atar — önce süreç listesi, sonra thread'ler yeniden taranır (VM yeniden başladıysa / pid'ler değiştiyse bunu kullan)" onclick="x4pull(true)">Taze Tara</button>
     </div>
     <div class="tblwrap"><table id="x4Table">
       <thead id="x4Head"></thead><tbody id="x4Body"></tbody>
@@ -259,6 +260,25 @@
       yakalamak yürütme olayı ister (WinDbg/EPT) — kayıt/kaldırma anları 250 ms içinde burada yakalanır.</div>
   </div>
 
+  <!-- ==================== OLAY PANELİ (v1.7): kim ne yaptı ==================== -->
+  <div class="panel" id="evPanel">
+    <h2>OLAY PANELİ — kim ne yaptı <small id="evState">(izleme açık)</small></h2>
+    <div class="flexline">
+      <button class="go" id="evBtn" onclick="evToggle()">İzlemeyi Durdur</button>
+      <button onclick="evClear()">Temizle</button>
+      <span class="reshead" id="evInfo">olay bekleniyor</span>
+    </div>
+    <div class="tblwrap" style="max-height:230px"><table>
+      <thead><tr><th style="width:86px">SAAT</th><th>OLAY</th></tr></thead>
+      <tbody id="evBody"><tr><td colspan="2" style="color:var(--dim)">— olay bekleniyor —</td></tr></tbody>
+    </table></div>
+    <div class="note">Kaynaklar: <b>süreç doğum/ölümü</b> (RAM taraması farkı — guard'sız da çalışır,
+      ~15 sn'de bir) + <b>guard kuruluysa</b> SSDT telemetrisinden NtOpenProcess çağrıları ve
+      engellemeler ("Kur (Cheat Engine)" = IZLEME kipi: hiçbir şey engellemez, sadece görür).
+      <b>Dürüst sınır:</b> Ob callback'lerin <u>çağrı anlarını</u> yakalamak yürütme olayı gerektirir
+      (WinDbg/EPT) — bu panel çağrı sayaçlarını ve kimin çağırdığını gösterir.</div>
+  </div>
+
   <!-- ==================== MISC PANEL ==================== -->
   <div class="panel misc" id="misc">
     <h2>MISC PANEL — Araçlar</h2>
@@ -291,11 +311,14 @@
         <button class="go" onclick="msgDo()">MessageBox Gönder</button>
         <button class="go" onclick="winDo()">Pencere Listesi Çek</button>
         <button onclick="kinfoDo()">Kernel Bilgisi</button>
+        <button class="stop" title="asılı kalan bir op 'başka op sürüyor' kilidi bırakmadıysa (01.12 dersi) kilit açılır — LOG'dan '=== OP BITTI' gelmiyorsa kullan"
+          onclick="opReset()">Op Kurtarma (kilit aç)</button>
       </div>
     </div>
     <div class="note" style="margin-top:6px">MovePlayer/MessageBox/Pencere/Sonlandır işlemleri <b>otomatik
       zincir</b>: VM askıya alınır → .vmem dosya modu → trap-frame hijack → VM devamı → sonuç LOG'a düşer.
-      Test_64 için konukta oyun açık olmalı.</div>
+      Test_64 için konukta oyun açık olmalı. <b>Op sürerken x1'den VM'i elle başlatmayın</b> (zinciri
+      bozar — VMware çökebilir); x1 düğmeleri op sürerken kilitli, LOG'da '=== OP BITTI' görünce serbest kalır.</div>
   </div>
 </div>
 
@@ -538,12 +561,22 @@ const WAITREASONS = {0:'Executive',1:'FreePage',2:'PageIn',3:'PoolAllocation',4:
   11:'DelayExecution',12:'Suspended',13:'UserRequest',14:'EventPairHigh',15:'EventPairLow',
   16:'LPCReceive',17:'LPCReply',18:'VirtualMemory',19:'PageOut',20:'Spare1',22:'Spare3',23:'Spare4',
   26:'Spare7',34:'UserRequest',42:'Spare14',43:'Spare15',64:'QoS'};
-async function x4pull(){
+let X4RETR = 0;                      // v1.7: tarama sırasında kopan zinciri kurtar
+async function x4pull(fresh){
   if(!SEL){ return; }
-  const [t, hd] = await Promise.all([api('/api/g/threads?pid='+SEL), api('/api/g/handles?pid='+SEL)]);
-  X4DATA = {thr: t.ok?(t.threads||[]):[], hdl: hd.ok?(hd.handles||[]):[], scanning: t.scanning};
+  const q = '/api/g/threads?pid='+SEL+(fresh?'&fresh=1':'');
+  const [t, hd] = await Promise.all([api(q), api('/api/g/handles?pid='+SEL)]);
+  // v1.7 DERS: ilk denemede thread taraması sürerken kilit bekleyip zaman aşımına
+  // düşen istek zinciri koparıyordu → panel boş kalıyordu. Tarama sürerken /
+  // istek başarısızken tekrar dene (tarama: 25 kez × 3 sn); taze tarama eski
+  // oturumun listesini atar.
+  X4DATA = {thr: t.ok?(t.threads||[]):[], hdl: hd.ok?(hd.handles||[]):[], scanning: t.scanning,
+            total: t.totalScanned||0, scanAge: t.scanAgeMs||0, failed: !t.ok};
+  if(fresh && t.ok) { for(const k in X4PREV) if(k[0]==='t') delete X4PREV[k]; }
   x4render();
-  if(X4DATA.scanning) setTimeout(x4pull, 4000);
+  if(X4DATA.scanning && X4RETR < 25){ X4RETR++; setTimeout(()=>x4pull(false), 3000); }
+  else if(!t.ok && X4RETR < 3){ X4RETR++; setTimeout(()=>x4pull(false), 3500); }
+  else X4RETR = 0;
 }
 let X4DATA = null;
 function accStr(a){
@@ -569,8 +602,15 @@ function x4render(){
       <td>${t.kind}</td><td title="${t.startAddr}">${t.start}</td><td>${t.teb||'—'}</td>
       <td>${t.state}</td><td>${WAITREASONS[t.waitReason]||t.waitReason}</td><td>${t.priority}</td>
       <td class="died">${isDead?('⌛ '+it.diedAt):''}</td></tr>`;};
-    $('x4Body').innerHTML = alive.sort((a,b)=>a.e.tid-b.e.tid).map(x=>mk(x,false)).join('')
-      + dead.map(x=>mk(x,true)).join('') || '<tr><td colspan="8" style="color:var(--dim)">— yok —</td></tr>';
+    // v1.7: tarama bağlamı — toplam kaç thread tarandı, kaçı bu sürece ait?
+    // (kullanıcı "thread'ler buna ait değil" diyordu — artık sayılar görünür;
+    //  0 gelirse tarama eski oturumdan kalmıştır → "Taze Tara")
+    const ctx = X4DATA.total
+      ? `<tr><td colspan="8" style="color:var(--dim)">son tarama: ${Math.round((X4DATA.scanAge||0)/1000)} sn önce — toplam <b>${X4DATA.total}</b> thread tarandı, bu sürece ait: <b>${X4DATA.thr.length}</b></td></tr>` : '';
+    const empty = alive.length ? '' :
+      `<tr><td colspan="8" style="color:var(--dim)">— yok — ${X4DATA.scanning?'tarama sürüyor':(X4DATA.total?'(0 thread — yanlış süreç mi seçili? "Taze Tara" ile yenile)':'')}</td></tr>`;
+    $('x4Body').innerHTML = ctx + alive.sort((a,b)=>a.e.tid-b.e.tid).map(x=>mk(x,false)).join('')
+      + dead.map(x=>mk(x,true)).join('') + empty;
   } else {
     $('x4Head').innerHTML = '<tr><th>HANDLE</th><th>TİP</th><th>NESNE (base)</th><th>ERİŞİM (izinler)</th><th>REF</th></tr>';
     const now = new Date().toLocaleTimeString('tr-TR');
@@ -693,6 +733,27 @@ async function obPull(){
 }
 setInterval(()=>{ if(MONITOR){ obPull(); psRender(); } }, 2500);
 
+/* ---------- v1.7 OLAY PANELİ: kim ne yaptı ---------- */
+let EVON = true, EVSEQ = 0, EVROWS = [];
+setInterval(()=>{ if(EVON) evPull(); }, 2000);
+async function evPull(){
+  const s = await api('/api/events?seq='+EVSEQ);
+  if(!s.ok || !s.seq) return;
+  EVSEQ = s.seq;
+  for(const e of (s.events||[])) EVROWS.push(e);
+  if(EVROWS.length > 400) EVROWS = EVROWS.slice(-400);
+  $('evInfo').textContent = EVROWS.length+' olay'+(EVROWS.length?(' — son: '+EVROWS[EVROWS.length-1].time):'');
+  $('evBody').innerHTML = EVROWS.length
+    ? EVROWS.slice().reverse().map(e=>`<tr><td style="color:var(--dim)">${e.time}</td><td>${e.text}</td></tr>`).join('')
+    : '<tr><td colspan="2" style="color:var(--dim)">— olay bekleniyor —</td></tr>';
+}
+function evToggle(){
+  EVON = !EVON;
+  $('evBtn').textContent = EVON ? 'İzlemeyi Durdur' : 'İzlemeyi Başlat';
+  $('evState').textContent = EVON ? '(izleme açık)' : '(durduruldu)';
+}
+function evClear(){ EVROWS = []; $('evBody').innerHTML = '<tr><td colspan="2" style="color:var(--dim)">— temizlendi —</td></tr>'; }
+
 /* ---------- MISC ---------- */
 async function guardDo(op, mode){
   let q = '/api/guard?op='+op;
@@ -726,6 +787,13 @@ async function winDo(){
 async function kinfoDo(){
   const s = await api('/api/kinfo');
   alert(s.ok ? s.kinfo : 'HATA: '+(s.error||'?'));
+}
+async function opReset(){
+  // v1.7: asılı kalan bir op g_busy'yi sonsuza dek kilitli tutuyordu
+  // (01.12 dersi: [9] konsol onayı getchar'da asılı) — elle kilit açma
+  if(!confirm('Asılı kalan op\'un kilidi açılsın mı? (LOG\'da "=== OP BITTI" gelmiyorsa kullan)')) return;
+  const s = await api('/api/op?reset=1');
+  alert(s.ok ? 'Kilit açıldı — artık yeni op başlayabilir' : 'HATA: '+(s.error||'?'));
 }
 </script>
 </body>
