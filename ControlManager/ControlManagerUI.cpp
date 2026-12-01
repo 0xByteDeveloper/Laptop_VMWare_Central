@@ -3058,20 +3058,29 @@ static DWORD WINAPI uiMonitorThread(LPVOID)
 }
 
 // ---- süreç doğum/ölüm izleyicisi (tarama döngüsüne biner) ----
+static void uiEv(const char* fmt, ...);   // olay halkası (aşağıda tanımlı — v1.7)
 static void uiWatchProcessBirths(void)
 {
     static VgProcess prev[CM_MAX_PROCS]; static int prevN = -1;
     if (prevN < 0) { prevN = (int)g_nProcs; memcpy(prev, g_procs, (size_t)g_nProcs * sizeof(VgProcess)); return; }
-    if (g_obMonitor) {
-        for (uint32_t i = 0; i < g_nProcs; i++) {
-            bool isNew = true;
-            for (int j = 0; j < prevN; j++) if (prev[j].pid == g_procs[i].pid) { isNew = false; break; }
-            if (isNew) uiLog("[PS] SUREC DOGDU: %s (pid %d)", g_procs[i].name, g_procs[i].pid);
-        }
-        for (int j = 0; j < prevN; j++) {
-            bool gone = true;
-            for (uint32_t i = 0; i < g_nProcs; i++) if (g_procs[i].pid == prev[j].pid) { gone = false; break; }
-            if (gone && prev[j].active) uiLog("[PS] SUREC OLDU: %s (pid %d)", prev[j].name, prev[j].pid);
+    // v1.8: fark artık her /api/g/ps yoklamasında çalışır (g_obMonitor kapısı
+    // kalktı) ve OLAY PANELİ'ne de düşer. Sunucu KENDİ taramasını yapmaz —
+    // doğum/ölüm olayları x2 "Yenile"/"canlı çek"/PRO izleme taramalarından beslenir.
+    // Sağlamlık: yeni liste eskisinin yarısından küçükse tarama kalitesi düşüktür →
+    // yanlış "ÖLDÜ" basma (doğumlar her koşulda güvenli).
+    bool deathsOk = (int)g_nProcs >= prevN / 2;
+    for (uint32_t i = 0; i < g_nProcs; i++) {
+        bool isNew = true;
+        for (int j = 0; j < prevN; j++) if (prev[j].pid == g_procs[i].pid) { isNew = false; break; }
+        if (isNew) { uiLog("[PS] SUREC DOGDU: %s (pid %d)", g_procs[i].name, g_procs[i].pid);
+                     uiEv("SUREC DOGDU: %s (pid %d)", g_procs[i].name, g_procs[i].pid); }
+    }
+    for (int j = 0; j < prevN; j++) {
+        bool gone = true;
+        for (uint32_t i = 0; i < g_nProcs; i++) if (g_procs[i].pid == prev[j].pid) { gone = false; break; }
+        if (gone && prev[j].active && deathsOk) {
+            uiLog("[PS] SUREC OLDU: %s (pid %d)", prev[j].name, prev[j].pid);
+            uiEv("SUREC OLDU: %s (pid %d)", prev[j].name, prev[j].pid);
         }
     }
     prevN = (int)g_nProcs;
@@ -4107,15 +4116,21 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
 
     // ---- v1.7 OLAY PANELİ: kim ne yaptı ----
     if (!strcmp(path, "/api/events")) {
-        // (a) GUARD telemetri izleyici: NtOpenProcess çağrıları + engellemeler
-        //     (guard KURULUysa; IZLEME kipinde engelleme olmadan sadece görülür)
+        // v1.8 DERS (01.12 13:33 REGRESYONU — "son zip çalışmıyor"): bu işleyici
+        // bir zamanlar (b) bloğunda KENDİ vgScanProcs'unu çalıştırıyordu. Canlı
+        // VM'de tarama dakikalar sürebiliyor; sıraya giren her /api/events
+        // yoklaması kilit boşalınca gate'i yeniden değerlendirip YENİ tarama
+        // başlatıyordu → g_apiLock sürekli meşgul → x2 taraması "zaman aşımı"
+        // ile ölüyordu. ARTIK SUNUCU TARAFINDA TARAMA YOK:
+        //  - guard telemetrisi TryEnter ile okunur (kilit meşgulse BU yoklama
+        //    telem okumayı atlar, 2 sn sonra yeniden dener — kimseyi bekletemez),
+        //  - doğum/ölüm olayları /api/g/ps taramalarına biner (uiWatchProcessBirths).
         static uint64_t evLastSeen = 0, evLastCaught = 0;
         static bool evFirst = true;
         static GUARDFILE evGf;
-        // stateLoad her yoklamada tazelensin (72 baytlık dosya — ucuz): guard
-        // SONRADAN kurulursa/kaldırılırsa olay paneli anında fark eder
         bool evGfLoaded = stateLoad(&evGf);
-        if (evGfLoaded && evGf.installed && vgGuardReadTelem) {
+        if (evGfLoaded && evGf.installed && vgGuardReadTelem
+            && TryEnterCriticalSection(&g_apiLock)) {
             VgGuardStats st; ZeroMemory(&st, sizeof(st));
             if (vgGuardReadTelem(evGf.dataVa, &st) == 0) {
                 // guard yeniden kurulunca sayaçlar 0'dan başlar → taban çizgisini
@@ -4148,35 +4163,8 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
                     evLastSeen = st.seenCount; evLastCaught = st.blockedCount;
                 }
             } else evFirst = true;        // telem okunamadı → kurulum kalktı olabilir
-        } else evFirst = true;
-
-        // (b) süreç doğum/ölüm izleyici (GUARDSIZ da çalışır) — 15 sn zaman kapısı;
-        //     op zinciri sürerken (g_busy) tarama YOK (op askı zincirini bozardı)
-        static uint64_t evLastPs = 0;
-        static VgProcess evPrev[CM_MAX_PROCS]; static int evPrevN = -1;
-        if (GetTickCount64() - evLastPs > 15000 && !g_busy && vgScanProcs) {
-            evLastPs = GetTickCount64();
-            EnterCriticalSection(&g_apiLock);
-            VgProcess tmpP[CM_MAX_PROCS]; uint32_t nP = 0;
-            int rcP = vgScanProcs(tmpP, CM_MAX_PROCS, &nP);
             LeaveCriticalSection(&g_apiLock);
-            if (rcP == 0 && nP) {
-                if (evPrevN >= 0) {
-                    for (uint32_t i2 = 0; i2 < nP; i2++) {
-                        bool isNew = true;
-                        for (int jj = 0; jj < evPrevN; jj++) if (evPrev[jj].pid == tmpP[i2].pid) { isNew = false; break; }
-                        if (isNew) uiEv("SUREC DOGDU: %s (pid %d)", tmpP[i2].name, tmpP[i2].pid);
-                    }
-                    for (int jj = 0; jj < evPrevN; jj++) {
-                        bool gone = true;
-                        for (uint32_t i2 = 0; i2 < nP; i2++) if (tmpP[i2].pid == evPrev[jj].pid) { gone = false; break; }
-                        if (gone && evPrev[jj].active) uiEv("SUREC OLDU: %s (pid %d)", evPrev[jj].name, evPrev[jj].pid);
-                    }
-                }
-                memcpy(evPrev, tmpP, (size_t)nP * sizeof(VgProcess));
-                evPrevN = (int)nP;
-            }
-        }
+        } else evFirst = true;
 
         // (c) olay halkasını JSON'a dök (seq'den beri)
         uint32_t sinceSeq = (uint32_t)strtoul(qGet(q, "seq") ? qGet(q, "seq") : "0", NULL, 10);

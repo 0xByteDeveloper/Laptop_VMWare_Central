@@ -150,3 +150,19 @@ ControlManager.exe [--vmem <yol>] [--vmx <yol>] pslist|psinfo|rename|read|write|
    (IZLEME kipi = engellemeden yalnız görme). Dürüst sınır: Ob callback'lerin
    çağrı ANLARI yürütme olayı gerektirir (WinDbg/EPT) — bu panel kayıt listesi +
    çağrı telemetrisi gösterir.
+
+## v1.8 (01.12 öğleden sonra 2) — v1.7 REGRESYONU: OLAY PANELİ UI'ı KİLİTLİYORDU
+**Belirti (13:33 saha logu):** sayfa açılır açılmaz tarama başlıyor, hiç
+"surec taramasi: N surec" tamamlanma satırı gelmiyor, x2 "taranıyor…" →
+"HATA: zaman aşımı (exe meşgul?)". (v1.7'den önceki zip'ler çalışıyordu.)
+**Kök:** /api/events işleyicisi 15 sn'de bir SUNUCU TARAFINDA kendi
+vgScanProcs'unu çalıştırıyordu. Canlı VM'de tarama dakikalar sürebiliyor;
+sırada bekleyen her /api/events yoklaması kilit boşalınca gate'i yeniden
+değerlendirip YENİ tarama başlatıyordu → g_apiLock sürekli meşgul → x2
+taraması açlıkta zaman aşımına düşüyordu.
+**Düzeltme:** sunucu tarafında tarama TAMAMEN kaldırıldı. (1) Guard
+telemetrisi TryEnterCriticalSection ile okunur — kilit meşgulse o yoklama
+telem okumayı atlar (2 sn sonra yeniden denenir), kimseyi bekletemez.
+(2) Doğum/ölüm olayları /api/g/ps taramalarına bindi (uiWatchProcessBirths
+artık her yoklamada fark çıkarır + olay halkasına yazar; g_obMonitor kapısı
+kalktı; yeni liste eskinin yarısından küçükse yanlış "ÖLDÜ" basılmaz).

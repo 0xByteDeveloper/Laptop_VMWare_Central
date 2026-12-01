@@ -272,8 +272,9 @@
       <thead><tr><th style="width:86px">SAAT</th><th>OLAY</th></tr></thead>
       <tbody id="evBody"><tr><td colspan="2" style="color:var(--dim)">— olay bekleniyor —</td></tr></tbody>
     </table></div>
-    <div class="note">Kaynaklar: <b>süreç doğum/ölümü</b> (RAM taraması farkı — guard'sız da çalışır,
-      ~15 sn'de bir) + <b>guard kuruluysa</b> SSDT telemetrisinden NtOpenProcess çağrıları ve
+    <div class="note">Kaynaklar: <b>süreç doğum/ölümü</b> (süreç listesi her çekildiğinde fark —
+      x2 "Yenile"/"canlı çek" taramaları besler; <b>sunucu kendi taramasını YAPMAZ</b>, UI'ı
+      asla kilitlemez) + <b>guard kuruluysa</b> SSDT telemetrisinden NtOpenProcess çağrıları ve
       engellemeler ("Kur (Cheat Engine)" = IZLEME kipi: hiçbir şey engellemez, sadece görür).
       <b>Dürüst sınır:</b> Ob callback'lerin <u>çağrı anlarını</u> yakalamak yürütme olayı gerektirir
       (WinDbg/EPT) — bu panel çağrı sayaçlarını ve kimin çağırdığını gösterir.</div>
