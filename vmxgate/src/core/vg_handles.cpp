@@ -38,15 +38,18 @@ struct RawEnt { uint32_t slot; uint64_t q0, q1; };
 // ---------------------------------------------------------------------------
 // ObjectTable bul: EPROCESS+links..+0x400 içindeki kernel işaretçisi,
 // hedefinde geçerli bir TableCode taşıyan yapı (v1 yöntemi, güçlendirilmiş)
+// v1.6: (a) bulunan ofset KALİTİLİR (sonraki aramalar tek ofsette anında),
+//       (b) boş handle tablolarında ilk slot 0 olabilir → ilk 4 qword'dan
+//           herhangi biri doluysa tablo geçerli sayılır (önce yalnız q0'ı
+//           istiyordu — küçük süreçlerde bu yüzden "bulunamadi" diyordu).
 // ---------------------------------------------------------------------------
-static bool findObjectTable(uint64_t eprocPhys, uint64_t* tableVaOut,
-                            uint64_t* tableCodeOut, uint64_t sysDtb)
+static uint32_t g_offObjectTable = 0;   // bir kez bulununca kalır (kalibrasyon)
+
+static bool findObjectTableScan(uint64_t eprocPhys, uint32_t fromOff, uint32_t toOff,
+                                uint64_t* tableVaOut, uint64_t* tableCodeOut,
+                                uint64_t sysDtb, uint32_t* offOut)
 {
-    // v1.5 NOT: links/blink ofsetleri ATLANIR — flink de kernel işaretçidir
-    // ama HANDLE_TABLE değildir (önceki sürüm burada yanlış taban buluyordu).
-    // EK DOĞRULAMA: tablo tabanı (TableCode & ~7) SAYFA HİZALI olmalı —
-    // handle tabloları kendi havuz sayfalarında yaşar.
-    for (uint32_t off = g_vg.offsLinks + 0x10; off < g_vg.offsLinks + 0x400; off += 8) {
+    for (uint32_t off = fromOff; off < toOff; off += 8) {
         uint64_t p = 0;
         if (!VgReadPhys64(eprocPhys + off, &p)) continue;
         if (!hkKernPtr(p)) continue;
@@ -66,13 +69,36 @@ static bool findObjectTable(uint64_t eprocPhys, uint64_t* tableVaOut,
             uint64_t baseGpa = 0;
             if (!VgVirtToPhys(sysDtb, baseVa, &baseGpa, NULL)) continue;
 
-            uint64_t q0 = 0;
-            if (VgReadPhys64(baseGpa, &q0) && q0 != 0) {
-                *tableVaOut = p;
-                *tableCodeOut = tc;
-                return true;
+            // v1.6 gevşek doluluk: ilk 4 qword'dan biri doluysa yeter
+            for (uint32_t k = 0; k < 4; k++) {
+                uint64_t q0 = 0;
+                if (VgReadPhys64(baseGpa + (uint64_t)k * 8, &q0) && q0 != 0) {
+                    *tableVaOut = p;
+                    *tableCodeOut = tc;
+                    if (offOut) *offOut = off;
+                    return true;
+                }
             }
         }
+    }
+    return false;
+}
+
+static bool findObjectTable(uint64_t eprocPhys, uint64_t* tableVaOut,
+                            uint64_t* tableCodeOut, uint64_t sysDtb)
+{
+    // 1) önceden kalibre edilen ofset (tek deneme — anında)
+    if (g_offObjectTable &&
+        findObjectTableScan(eprocPhys, g_offObjectTable, g_offObjectTable + 8,
+                            tableVaOut, tableCodeOut, sysDtb, NULL))
+        return true;
+    // 2) tam aralık (bulunan ofset kalibre edilir)
+    uint32_t found = 0;
+    if (findObjectTableScan(eprocPhys, g_vg.offsLinks + 0x10, g_vg.offsLinks + 0x400,
+                            tableVaOut, tableCodeOut, sysDtb, &found)) {
+        g_offObjectTable = found;
+        VGINF("HANDLE", "ObjectTable ofseti kalibre edildi: EPROCESS+0x%X", found);
+        return true;
     }
     return false;
 }

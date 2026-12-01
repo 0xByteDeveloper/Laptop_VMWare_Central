@@ -130,6 +130,24 @@
       <button id="t3c" onclick="x3tab('regions')">Bölgeler (free/commit)</button>
       <button class="warn" style="margin-left:auto" onclick="x3pull()">Yenile</button>
     </div>
+    <div class="flexline" style="margin:4px 0">
+      <span id="x3selinfo" style="color:var(--dim)">bölge seçilmedi — satıra tıkla</span>
+      <select id="x3prot" style="width:70px" title="yeni koruma (PAGE_*)">
+        <option value="0x04">RW</option>
+        <option value="0x02">R</option>
+        <option value="0x20">RX</option>
+        <option value="0x40">RWX</option>
+      </select>
+      <button class="warn" onclick="x3protect()">Korumayı Değiştir</button>
+      <button class="stop" onclick="x3free()">Bölgeyi Sil (decommit)</button>
+      <span style="margin-left:8px">yeni bellek (KB):</span>
+      <input id="x3alloc" value="64" style="width:60px">
+      <button class="go" onclick="x3allocDo()">Bellek Oluştur</button>
+    </div>
+    <div class="note" style="margin:2px 0 4px">Bölge işlemleri (koruma/sil/oluştur) sürecin KENDİ
+      kernel32 çağrısıyla (VirtualProtect/VirtualFree/VirtualAlloc) trap-frame hijack zincirinde
+      yürütülür — VAD/PTE'yi konuk çekirdeği kendisi yönetir. Zincir: askı → hijack → devam →
+      sonuç yakala (~1-2 dk, LOG'dan izle).</div>
     <div class="tblwrap"><table>
       <thead><tr><th>AD / DURUM</th><th>BASE</th><th>END</th><th>BOYUT</th><th>SİLDİĞİ AN</th></tr></thead>
       <tbody id="x3Body"></tbody>
@@ -198,7 +216,17 @@
         <div class="tblwrap" style="height:92px"><table><tbody id="rwBody">
           <tr><td style="color:var(--dim)">— adresi yazıp Oku —</td></tr></tbody></table></div>
         <div class="flexline" style="margin-top:6px">
-          <input id="rwHex" placeholder="yaz (hex: 0F 27 00 00)" style="width:230px">
+          <select id="rwType" style="width:104px" title="yazma tipi">
+            <option value="bytes">bayt (hex)</option>
+            <option value="u8">1 bayt</option>
+            <option value="u16">2 bayt</option>
+            <option value="u32" selected>4 bayt</option>
+            <option value="u64">8 bayt</option>
+            <option value="f32">float</option>
+            <option value="f64">double</option>
+            <option value="aob">AoB (hex)</option>
+          </select>
+          <input id="rwHex" placeholder="değer (4bayt: 250 / hex: 0F 27 00 00)" style="width:216px">
           <button class="warn" onclick="memWrite()">Yaz</button>
         </div>
         <div class="note" style="margin:4px 0 0">Sonuca tıkla → adres okuma kutusuna düşer.
@@ -454,7 +482,9 @@ function x3render(){
     const e = it.e;
     const nm = X3TAB==='regions' ? e.state : e.name;
     const size = e.sizeKB!==undefined ? fmtKB(e.sizeKB) : fmtSize(e.size||0);
-    return `<tr class="${isDead?'dead':''}">
+    const isSel = X3SEL && X3SEL.base===e.base && !isDead;
+    return `<tr class="clickable ${isDead?'dead':''} ${isSel?'sel':''}"
+      onclick="x3pick('${e.base}','${e.end||''}',${e.size||0})">
       <td>${nm}</td><td>${e.base}</td><td>${e.end||''}</td><td>${size}</td>
       <td class="died">${isDead?('⌛ '+it.diedAt):''}</td></tr>`;
   };
@@ -462,6 +492,41 @@ function x3render(){
     alive.sort((a,b)=>a.e.base.localeCompare(b.e.base)).map(x=>row(x,false)).join('') +
     dead.map(x=>row(x,true)).join('') ||
     '<tr><td colspan="5" style="color:var(--dim)">— veri yok —</td></tr>';
+}
+
+/* ---------- x3: bölge işlemleri (koruma/sil/oluştur — hijack zinciri) ---------- */
+let X3SEL = null;
+function x3pick(base, end, size){
+  X3SEL = { base, end, size: end ? Number(BigInt(end)-BigInt(base)) : (size||0) };
+  $('x3selinfo').innerHTML = 'seçili: <b>'+base+'</b>'+
+    (X3SEL.size ? (' ('+fmtSize(X3SEL.size)+')') : '');
+  x3render();
+}
+async function x3protect(){
+  if(!SEL){ alert('önce x2\'den süreç seç'); return; }
+  if(!X3SEL){ alert('önce x3 listesinden bir satıra tıkla (bölge seç)'); return; }
+  if(!confirm(X3SEL.base+' bölgesinin koruması '+$('x3prot').selectedOptions[0].text+
+    ' yapılsın mı? (VirtualProtect hijack zinciri — askı/yürüt/devam, ~1-2 dk)')) return;
+  const s = await api('/api/op?kind=vprotect&pid='+SEL+'&addr='+X3SEL.base+
+    '&size='+X3SEL.size+'&prot='+$('x3prot').value);
+  alert(s.ok ? 'koruma op\'u başladı — LOG\'u izle (SONUC satırı düşecek)' : 'HATA: '+s.error);
+}
+async function x3free(){
+  if(!SEL){ alert('önce x2\'den süreç seç'); return; }
+  if(!X3SEL){ alert('önce x3 listesinden bir satıra tıkla (bölge seç)'); return; }
+  if(!confirm(X3SEL.base+' bölgesi DECOMMIT edilsin mi?\n(kullanımdaki bir modül/yığın'+
+    ' bölgesiyse süreç ÇÖKEBİLİR — kendi sorumluluğunda)')) return;
+  const s = await api('/api/op?kind=vfree&pid='+SEL+'&addr='+X3SEL.base+'&size='+X3SEL.size);
+  alert(s.ok ? 'silme op\'u başladı — LOG\'u izle; bölge x3 Yenile ile kaybolur' : 'HATA: '+s.error);
+}
+async function x3allocDo(){
+  if(!SEL){ alert('önce x2\'den süreç seç'); return; }
+  const kb = parseInt($('x3alloc').value||'0', 10);
+  if(!kb || kb<1 || kb>16384){ alert('1-16384 KB arası bir değer gir'); return; }
+  if(!confirm('Seçili süreçte '+kb+' KB yeni bellek ayrılsın mı? (VirtualAlloc — hijack zinciri, ~1-2 dk)')) return;
+  const s = await api('/api/op?kind=valloc&pid='+SEL+'&size='+(kb*1024));
+  alert(s.ok ? 'oluşturma op\'u başladı — LOG\'u izle; SONUC satırında adresi düşer, x3 Yenile ile görünür'
+    : 'HATA: '+s.error);
 }
 
 /* ---------- x4: thread + handle ---------- */
@@ -583,10 +648,15 @@ function hexdump(base, hexStr){
 }
 async function memWrite(){
   if(!SEL){ alert('süreç seç'); return; }
-  const va = $('rwVa').value.trim(), hex = $('rwHex').value.trim();
-  if(!va||!hex){ alert('adres + hex gir'); return; }
-  const s = await api('/api/g/write?pid='+SEL+'&va='+encodeURIComponent(va)+'&hex='+encodeURIComponent(hex));
-  alert(s.ok ? ('yazıldı ('+s.written+' bayt) — Oku ile doğrula') : ('HATA: '+s.error));
+  const va = $('rwVa').value.trim(), val = $('rwHex').value.trim();
+  const type = $('rwType').value;
+  if(!va||!val){ alert('adres + değer gir'); return; }
+  // v1.6: TİPLİ YAZMA — combobox'tan seçilen tipe göre değer çözümlenir
+  let q = '/api/g/write?pid='+SEL+'&va='+encodeURIComponent(va)+'&type='+type;
+  if(type==='bytes'||type==='aob') q += '&hex='+encodeURIComponent(val);
+  else q += '&val='+encodeURIComponent(val);
+  const s = await api(q);
+  alert(s.ok ? ('yazıldı ('+s.written+' bayt, tip: '+type+') — Oku ile doğrula') : ('HATA: '+s.error));
 }
 
 /* ---------- PRO PANEL ---------- */
@@ -649,7 +719,8 @@ async function msgDo(){
   alert(s.ok ? 'gönderildi — LOG\'u izle' : 'HATA: '+s.error);
 }
 async function winDo(){
-  const s = await api('/api/op?kind=windows');
+  if(!SEL){ alert('önce x2\'den bir süreç seç (taşıyıcı zinciri hedef listesinden kurar)'); return; }
+  const s = await api('/api/op?kind=windows&pid='+SEL);
   alert(s.ok ? 'pencere listesi op\'u başladı (EnumWindows hijack) — LOG\'u izle' : 'HATA: '+s.error);
 }
 async function kinfoDo(){

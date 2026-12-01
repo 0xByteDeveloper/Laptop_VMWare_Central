@@ -101,3 +101,29 @@ ControlManager.exe [--vmem <yol>] [--vmx <yol>] pslist|psinfo|rename|read|write|
    okumaları boş döner — canlı bir süreç seç (vmtoolsd hep sıcak).
 4. KPTI tarzı durumlar görülürse EPROCESS+0x28 DTB'si kullanıcı yarısını
    içermeyebilir — bölgeler boş dönerse canlı bir süreçle doğrula.
+
+## v1.6 (01.12) — x4 onarımı + bölge işlemleri + tipli yazma
+1. **x4 Thread artık dolu** (kök neden): motorun iç süreç taraması yürüyüş
+   haritası yetersiz kaldığında thread→pid eşlemesi hiç tutmuyordu (751
+   thread, hepsi pid=0). Yeni `vgScanThreads2` çağıranın TAZE süreç listesiyle
+   çalışır; ayrıca kalan pid=0'lar UI tarafında ownerEprocVa→GPA→eprocessPhys
+   eşlemesiyle çözümlenir. **VM v1.6 DLL gerektirir** (eski DLL ile eski
+   davranışa düşer — zararsız ama boş x4).
+2. **x4 Handle**: boş tablolarda ilk slot 0 olabildiğinden "ObjectTable
+   bulunamadi" deniyordu — artık ilk 4 qword'dan biri doluysa geçerli + bulunan
+   ofset kalibre edilir (sonraki aramalar anında) + UI tarafında 0.7 sn sonra
+   bir kez daha denenir.
+3. **Bölge işlemleri (x3)**: satıra tıkla → seç → *Korumayı Değiştir*
+   (VirtualProtect: RW/R/RX/RWX), *Bölgeyi Sil* (VirtualFree decommit),
+   *Bellek Oluştur* (VirtualAlloc, KB girişli). Hepsi sürecin KENDİ kernel32
+   çağrısı, kendi thread'inde (trap-frame hijack zinciri) — VAD/PTE'yi konuk
+   çekirdeği kendisi yönetir. Zincir: askı → hijack → devam → 10 sn → tekrar
+   askı → SONUC okuma → devam (LOG'da `SONUC:` satırı).
+4. **Tipli yazma (x5)**: Yaz kutusunun yanındaki combobox — bayt(hex)/1/2/4/8
+   bayt/float/double/AoB. Önce hep 1 bayt hex yazılıyordu.
+5. **Op hataları artık görünür**: "HATA: x1 panelinden once bir VM sec" gibi
+   hatalar yalnız LOG'a düşüyordu (MovePlayer/MessageBox hiç çalışmamış gibi
+   görünüyordu) — artık API cevabıyla döner ve butonda uyarı olarak çıkar.
+   Ayrıca **çalışan VM otomatik seçilir** (x1'de SEÇ'e basmak zorunda değilsin).
+6. `Tampon kucuk: 16 / 61` uyarısı: UI'nin System-DTB yardımcısındaki 16'lık
+   tampondu — zararsızdı, şimdi 1024'lük.

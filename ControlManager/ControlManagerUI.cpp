@@ -256,11 +256,14 @@ static void printPrefix4(uint32_t p, char* out5)
 }
 
 // DTB yalnız süreç taramasından doluyor (eski ders)
+#define CM_MAX_PROCS 1024          // (bölüm 3'te de kullanılır — erken tanım)
 static void ensureDtb(void)
 {
     if (!vgGetSystemDtb || vgGetSystemDtb()) return;
-    static VgProcess tmp[16]; uint32_t n = 0;
-    if (vgScanProcs && vgScanProcs(tmp, 16, &n) == 0 && n)
+    // ESKİ DERS: burada 16 girişlik tampon vardı → motor "Tampon kucuk: 16 / 61
+    // surec donduruldu" uyarısı basıyordu (işlevsel zararı yoktu ama şüphe uyandırıyordu)
+    static VgProcess tmp[CM_MAX_PROCS]; uint32_t n = 0;
+    if (vgScanProcs && vgScanProcs(tmp, CM_MAX_PROCS, &n) == 0 && n)
         printf("[i] System DTB hazirlandi (0x%llX, %u surec)\n",
                (unsigned long long)vgGetSystemDtb(), n);
 }
@@ -309,7 +312,6 @@ static bool vmResume(void)
 // ============================================================================
 // 3. SÜREÇ MOTORU — pslist/psscan + seçim
 // ============================================================================
-#define CM_MAX_PROCS 1024
 static VgProcess g_procs[CM_MAX_PROCS];
 static uint32_t g_nProcs = 0;
 
@@ -780,6 +782,10 @@ struct HjArgs {
     uint64_t fnVa;              // çağrılacak fonksiyon (call/move)
     uint64_t rcxV, rdxV, r8V, r9V;
     bool     useCallSeq;        // true: sub rsp/call/add rsp/ret; false: jmp rax
+    bool     callFull;          // v1.6: 4 arg + call + (storeRax) + ret — dönen değeri okumak için
+    bool     storeRax;          // v1.6: çağrıdan sonra RAX'i storeRaxVa'ya yaz (sonucu yakala)
+    uint64_t storeRaxVa;        // hjRun veri mağarası bulunca doldurur (cave+0x40)
+    bool     r9ToCave;          // v1.6: r9 = veri mağarası (cave+0x10 — VirtualProtect &oldProt gibi)
     const uint8_t* extraCode;   // windows: ek kod (callback) — cave'a eklenir
     uint32_t extraLen;
     const uint8_t* payload;     // yazılacak ek veri (metin vb.)
@@ -795,7 +801,24 @@ struct HjArgs {
 static bool hjEmitShellcode(uint8_t* sc, uint32_t* snOut, const HjArgs* H)
 {
     uint32_t sn = 0;
-    if (H->useCallSeq) {
+    if (H->callFull) {
+        // v1.6: mov rcx,imm64; mov rdx,imm64; mov r8,imm64; mov r9,imm64;
+        //      sub rsp,0x28; mov rax,fnVa; call rax;
+        //      [mov [storeRaxVa],rax]; add rsp,0x28; ret
+        // (4 parametreli Windows x64 çağrısı + dönüş değerini mağaraya sakla)
+        sc[sn++] = 0x48; sc[sn++] = 0xB9; memcpy(sc + sn, &H->rcxV, 8); sn += 8;
+        sc[sn++] = 0x48; sc[sn++] = 0xBA; memcpy(sc + sn, &H->rdxV, 8); sn += 8;
+        sc[sn++] = 0x49; sc[sn++] = 0xB8; memcpy(sc + sn, &H->r8V, 8);  sn += 8;
+        sc[sn++] = 0x49; sc[sn++] = 0xB9; memcpy(sc + sn, &H->r9V, 8);  sn += 8;
+        sc[sn++] = 0x48; sc[sn++] = 0x83; sc[sn++] = 0xEC; sc[sn++] = 0x28;
+        sc[sn++] = 0x48; sc[sn++] = 0xB8; memcpy(sc + sn, &H->fnVa, 8); sn += 8;
+        sc[sn++] = 0xFF; sc[sn++] = 0xD0;
+        if (H->storeRax && H->storeRaxVa) {
+            sc[sn++] = 0x48; sc[sn++] = 0xA3; memcpy(sc + sn, &H->storeRaxVa, 8); sn += 8;
+        }
+        sc[sn++] = 0x48; sc[sn++] = 0x83; sc[sn++] = 0xC4; sc[sn++] = 0x28;
+        sc[sn++] = 0xC3;
+    } else if (H->useCallSeq) {
         // mov rcx,imm64; [mov rdx..r9]; sub rsp,0x28; call fnVa; add rsp,0x28; ret
         sc[sn++] = 0x48; sc[sn++] = 0xB9; memcpy(sc + sn, &H->rcxV, 8); sn += 8;
         sc[sn++] = 0x48; sc[sn++] = 0x83; sc[sn++] = 0xEC; sc[sn++] = 0x28;
@@ -916,6 +939,12 @@ static int hjRun(const VgProcess* p, CuModule* mods, int nMods, const char* pref
         printf("[6] VERI CAVE: 0x%llX (%u bayt, sahibi: %s .data-sonu)\n",
                (unsigned long long)dataCave, dLen, dOwner);
         if (dataCaveOut) *dataCaveOut = dataCave;
+        // v1.6: sonuc yakalama slotlari — emit'ten ONCE cozulur
+        // (+0x10: cikis isaretcisi, orn. VirtualProtect &oldProt; +0x40: RAX donusu)
+        if (H->storeRax) H->storeRaxVa = dataCave + 0x40;
+        if (H->r9ToCave) H->r9V = dataCave + 0x10;
+        printf("[6] sonuc slotlari: RAX->0x%llX  r9(out)->0x%llX\n",
+               (unsigned long long)H->storeRaxVa, (unsigned long long)H->r9V);
     }
 
     // shellcode + ek kod
@@ -2721,9 +2750,14 @@ struct VgHandleInfoUI {
 };
 struct VgRegionInfoUI { uint64_t vaStart, vaEnd; uint32_t kind, pageCount; };
 typedef int32_t (*PFN_vgScanThreads)(VgThreadInfoUI*, uint32_t, uint32_t*);
+// v1.6: ÇAĞIRANIN süreç listesiyle — motorun iç taraması yürüyüş haritası
+// yetersiz kaldığında pid eşlemesi hiç tutmuyordu (751 thread, hepsi pid=0 →
+// x4 hiçbir şey göstermiyordu). UI artık kendi taze g_procs'unu verir.
+typedef int32_t (*PFN_vgScanThreads2)(const VgProcess*, uint32_t, VgThreadInfoUI*, uint32_t, uint32_t*);
 typedef int32_t (*PFN_vgDumpHandles2)(const VgProcess*, VgHandleInfoUI*, uint32_t, uint32_t*, uint32_t);
 typedef int32_t (*PFN_vgEnumRegions)(uint64_t, VgRegionInfoUI*, uint32_t, uint32_t*);
 static PFN_vgScanThreads  vgScanThreads;
+static PFN_vgScanThreads2 vgScanThreads2;
 static PFN_vgDumpHandles2 vgDumpHandles2;
 static PFN_vgEnumRegions  vgEnumRegions;
 // ---- thread önbelleği ----
@@ -2734,12 +2768,34 @@ static DWORD WINAPI uiScanThreadsThread(LPVOID)
     if (InterlockedCompareExchange(&g_threadScan, 1, 0) != 0) return 0;
     VgThreadInfoUI tmp[2048]; uint32_t n = 0;
     EnterCriticalSection(&g_apiLock);          // DLL tek baglanti — serilestir
-    int rc = vgScanThreads ? vgScanThreads(tmp, 2048, &n) : -1;
+    // v1.6: ONCELIK vgScanThreads2 — UI'nin kendi taze surec listesiyle.
+    // (eski yol = motorun IC taramasi: yuruyus haritasi yetersiz kaldiginda
+    //  pid eslemesi hic tutmuyor, 751 thread'in hepsi pid=0 donuyordu)
+    int rc;
+    if (vgScanThreads2 && g_nProcs > 0)
+        rc = vgScanThreads2(g_procs, g_nProcs, tmp, 2048, &n);
+    else
+        rc = vgScanThreads ? vgScanThreads(tmp, 2048, &n) : -1;
     // kopya da KILIT icinde: disarida yapilirsa /api/g/threads ayni anda
     // yarim yazilmis g_threads dizisini okuyabilirdi (yirik veri)
     if (rc == 0) { memcpy(g_threads, tmp, (size_t)n * sizeof(VgThreadInfoUI)); g_nThreads = n; g_threadsTime = GetTickCount64(); }
     LeaveCriticalSection(&g_apiLock);
-    if (rc == 0) uiLog("thread taramasi: %u thread", n);
+    if (rc == 0) {
+        // yedek esleme: hala pid=0 kalan thread'leri ownerEprocVa -> (systemDtb ile)
+        // GPA -> g_procs[].eprocessPhys eslesmesiyle cozumle (UI listesiyle)
+        int remapped = 0;
+        uint64_t sdtb = vgGetSystemDtb ? vgGetSystemDtb() : 0;
+        if (sdtb && vgVirt2Phys) for (uint32_t i = 0; i < g_nThreads; i++) {
+            if (g_threads[i].pid != 0 || !g_threads[i].ownerEprocVa) continue;
+            uint64_t gpa = 0;
+            if (vgVirt2Phys(sdtb, g_threads[i].ownerEprocVa, &gpa) != 0) continue;
+            for (uint32_t j = 0; j < g_nProcs; j++)
+                if (g_procs[j].eprocessPhys == gpa) {
+                    g_threads[i].pid = g_procs[j].pid; remapped++; break;
+                }
+        }
+        uiLog("thread taramasi: %u thread (%d tanesi surec listesinden eslesti)", n, remapped);
+    }
     else uiLog("thread taramasi basarisiz");
     InterlockedExchange(&g_threadScan, 0);
     return 0;
@@ -3003,9 +3059,13 @@ static void uiWatchProcessBirths(void)
     memcpy(prev, g_procs, (size_t)g_nProcs * sizeof(VgProcess));
 }
 
-// ---- uzun op çerçevesi (kill/move/msgbox/windows) — arka plan ----
-struct UiOp { char name[32]; VgProcess target; int kind; uint64_t arg; char s1[160], s2[96]; };
-enum { OP_KILL, OP_MOVE, OP_MSGBOX, OP_WINDOWS, OP_MSGBOXW };
+// ---- uzun op çerçevesi (kill/move/msgbox/windows/bölge) — arka plan ----
+struct UiOp { char name[32]; VgProcess target; int kind; uint64_t arg; char s1[160], s2[96];
+              uint64_t addr, size; uint32_t prot; };
+enum { OP_KILL, OP_MOVE, OP_MSGBOX, OP_WINDOWS, OP_MSGBOXW, OP_VPROTECT, OP_VFREE, OP_VALLOC };
+// v1.6 bölge-opları sonuç yakalama: hjRun veri mağarası slotları (RAX dönüşü)
+static uint64_t g_opResultCave = 0;
+static uint64_t g_opResultDtb = 0;
 static DWORD WINAPI uiOpThread(LPVOID pv)
 {
     UiOp* op = (UiOp*)pv;
@@ -3108,6 +3168,50 @@ static DWORD WINAPI uiOpThread(LPVOID pv)
         int rc = hjRun(&op->target, mods, nMods, "user32.dll", &H, 0, NULL, 0, 0);
         if (rc != 0) { uiLog("HATA: hijack basarisiz (rc=%d)", rc); goto done;
         } else uiLog("MESAJ KUTUSU hazir — resume sonrasi gorunecek");
+    } else if (op->kind == OP_VPROTECT || op->kind == OP_VFREE || op->kind == OP_VALLOC) {
+        // v1.6 BÖLGE İŞLEMLERİ — hedef sürecin KENDİ kernel32 çağrısı, kendi
+        // thread'inde (trap-frame hijack): VAD/PTE yönetimini konuk çekirdeği
+        // kendisi yapar → TLB/VAD tutarlı kalır (RAM'den doğrudan PTE
+        // kazımaktan güvenli — TLB bayat kalıntısı sorunu yaşamaz)
+        CuModule mods[96]; int nMods = 0; char from[40] = {0}; uint64_t peb = 0;
+        if (!cuGetModules(g_procs, g_nProcs, &op->target, mods, 96, &nMods, from, &peb)) {
+            uiLog("HATA: modul listesi yok (kernel32 gerek)"); goto done;
+        }
+        uint64_t k32 = 0;
+        for (int i = 0; i < nMods; i++) if (!_stricmp(mods[i].name, "kernel32.dll")) k32 = mods[i].base;
+        if (!k32) { uiLog("HATA: kernel32.dll bulunamadi"); goto done; }
+        const char* fn = op->kind == OP_VPROTECT ? "VirtualProtect" :
+                         op->kind == OP_VFREE   ? "VirtualFree" : "VirtualAlloc";
+        uint64_t fnVa = 0; uint32_t rv = 0;
+        if (!cuFindExport(op->target.dtb, k32, fn, &fnVa, &rv)) {
+            uiLog("HATA: kernel32!%s cozumlenemedi", fn); goto done;
+        }
+        uiLog("kernel32!%s = 0x%llX (hedefin kendi DLL'i, kendi tabanindan)",
+              fn, (unsigned long long)fnVa);
+        HjArgs H; ZeroMemory(&H, sizeof(H));
+        H.fnVa = fnVa; H.callFull = true; H.storeRax = true; H.yes = true;
+        if (op->kind == OP_VPROTECT) {
+            // VirtualProtect(addr, size, newProt, &oldProt)
+            H.rcxV = op->addr; H.rdxV = op->size; H.r8V = op->prot; H.r9ToCave = true;
+            uiLog("VirtualProtect(0x%llX, %llu bayt, koruma 0x%X) — hedef thread'inde cagrilacak",
+                  (unsigned long long)op->addr, (unsigned long long)op->size, op->prot);
+        } else if (op->kind == OP_VFREE) {
+            // VirtualFree(addr, size, MEM_DECOMMIT)
+            H.rcxV = op->addr; H.rdxV = op->size; H.r8V = 0x4000; H.r9V = 0;
+            uiLog("VirtualFree(0x%llX, %llu bayt, MEM_DECOMMIT) — hedef thread'inde",
+                  (unsigned long long)op->addr, (unsigned long long)op->size);
+        } else {
+            // VirtualAlloc(NULL, size, MEM_RESERVE|MEM_COMMIT, prot)
+            H.rcxV = 0; H.rdxV = op->size; H.r8V = 0x3000; H.r9V = op->prot ? op->prot : 0x04;
+            uiLog("VirtualAlloc(NULL, %llu bayt, RESERVE|COMMIT, koruma 0x%llX) — hedef thread'inde",
+                  (unsigned long long)op->size, (unsigned long long)(op->prot ? op->prot : 0x04));
+        }
+        uint64_t dataCave = 0;
+        int rc = hjRun(&op->target, mods, nMods, "kernel32.dll", &H, 64, &dataCave, 0, 0);
+        if (rc != 0) { uiLog("HATA: hijack basarisiz (rc=%d) — detaylar yukarida", rc); goto done; }
+        g_opResultCave = dataCave;      // sonuc slotlari: +0x10 out, +0x40 RAX
+        g_opResultDtb  = op->target.dtb;
+        uiLog("yama tamam — resume sonrasi konuk cagriyi kendi yurutur, sonucu yakalayacagiz");
     } else if (op->kind == OP_WINDOWS) {
         wcscpy(g_vmxPath, g_curVmx);          // cmdWindows kendi resume + yoklamasi yapar
         cmdWindows(L"", true, false);
@@ -3123,7 +3227,38 @@ done:
         uiLog("VM devam ettiriliyor (vmrun start)...");
         char out[512]; DWORD ec;
         vmrunExec(args, out, sizeof(out), &ec);
-        Sleep(2500);
+        // v1.6 SONUÇ YAKALAMA (vprotect/vfree/valloc): konuk çağrıyı yürütsün
+        // (10 sn), sonra tekrar askıya al → sonucu oku → tekrar devam ettir
+        if (g_opResultCave) {
+            uiLog("konugun cagriyi yurutmesi bekleniyor (10 sn)...");
+            Sleep(10000);
+            _snprintf(args, sizeof(args), "suspend \"%s\"", vmxA);
+            uiLog("sonuc okumasi icin tekrar askiya aliniyor (vmrun suspend)...");
+            vmrunExec(args, out, sizeof(out), &ec);
+            Sleep(5000);
+            if (uiFindVmemFor(g_curVmx) && uiReinitMode(true)) {
+                uint64_t rax = 0, outv = 0;
+                rdV(g_opResultDtb, g_opResultCave + 0x40, &rax, 8);
+                rdV(g_opResultDtb, g_opResultCave + 0x10, &outv, 8);
+                if (op->kind == OP_VALLOC)
+                    uiLog("SONUC: VirtualAlloc = 0x%llX %s", (unsigned long long)rax,
+                          rax ? "— OK, yeni bolge x3'te 'Yenile' ile gorunur" : "(0 — BASARISIZ)");
+                else if (op->kind == OP_VPROTECT)
+                    uiLog("SONUC: VirtualProtect donus=%llu (1=OK), eski koruma=0x%llX",
+                          (unsigned long long)rax, (unsigned long long)outv);
+                else
+                    uiLog("SONUC: VirtualFree donus=%llu (1=OK — bolge decommit edildi, x3'te 'Yenile' ile kaybolur)",
+                          (unsigned long long)rax);
+                g_opResultCave = 0;
+                _snprintf(args, sizeof(args), "start \"%s\"", vmxA);
+                uiLog("VM tekrar devam ettiriliyor (vmrun start)...");
+                vmrunExec(args, out, sizeof(out), &ec);
+            } else {
+                uiLog("HATA: sonuc icin .vmem alinamadi — VM'yi elle devam ettirin: vmrun -T ws start \"%s\"", vmxA);
+                g_opResultCave = 0;
+            }
+            Sleep(2500);
+        } else Sleep(2500);
         uiReinitMode(false);
     }
     uiLog("=== OP BITTI: %s ===", op->name);
@@ -3131,19 +3266,40 @@ done:
     delete op;
     return 0;
 }
-static void uiOpStart(int kind, uint32_t pid, uint64_t arg, const char* s1, const char* s2)
+// dönen: NULL = op başladı; aksi halde hata metni (UI'da gösterilir —
+// v1.5'te hata yalnız LOG'a düşüyordu, kullanıcı niye hiçbir olmadığını sanıyordu)
+static const char* uiOpStart(int kind, uint32_t pid, uint64_t arg, const char* s1, const char* s2,
+                             uint64_t addr = 0, uint64_t size = 0, uint32_t prot = 0)
 {
-    if (g_busy) { uiLog("HATA: baska op suruyor — bekle"); return; }
+    if (g_busy) return "baska op suruyor — bitmesini bekle (durum cubugunda 'OP SURIYOR')";
     VgProcess* p = uiProc(pid);
-    if (!p) { uiLog("HATA: pid %u listede yok (once surec cek)", pid); return; }
-    if (!g_curVmx[0]) { uiLog("HATA: x1 panelinden once bir VM sec"); return; }
+    if (!p && kind != OP_WINDOWS) return "pid listede yok — once 'Surec Listesi Cek' yap ve tekrar dene";
+    if (!p && kind == OP_WINDOWS) return "once bir surec sec (pencere listesi hedef surec ister)";
+    if (!g_curVmx[0]) {
+        // v1.6 OTOMATİK SEÇİM: çalışır VM varsa onu kullan — kullanıcı x1'de
+        // SEÇ'e basmayı unuttu diye op sessizce reddedilmesin (geçmişte
+        // "HATA: x1 panelinden once bir VM sec" yalnız log'a düşüyordu)
+        EnterCriticalSection(&g_vmCs);
+        for (int i = 0; i < g_nVms; i++) {
+            if (g_vms[i].running) { wcscpy(g_curVmx, g_vms[i].vmx); break; }
+        }
+        LeaveCriticalSection(&g_vmCs);
+        if (g_curVmx[0])
+            uiLog("otomatik VM secimi yapildi (calisan VM — x1'de SEC'e basmak gerekmez)");
+        else
+            return "calisan VM yok — once x1'den bir VM'yi baslatin ve secin";
+    }
     UiOp* op = new UiOp(); ZeroMemory(op, sizeof(UiOp));
     op->target = *p; op->kind = kind; op->arg = arg;
     if (s1) strncpy(op->s1, s1, 159);
     if (s2) strncpy(op->s2, s2, 95);
+    op->addr = addr; op->size = size; op->prot = prot;
     strcpy(op->name, kind == OP_KILL ? "SONLANDIR" : kind == OP_MOVE ? "MOVEPLAYER" :
-                 kind == OP_MSGBOX ? "MESAJ KUTUSU" : "PENCERE LISTESI");
+                 kind == OP_MSGBOX ? "MESAJ KUTUSU" : kind == OP_VPROTECT ? "KORUMA DEGISTIR" :
+                 kind == OP_VFREE ? "BOLGE SIL" : kind == OP_VALLOC ? "BELLEK OLUSTUR" : "PENCERE LISTESI");
+    g_opResultCave = 0;
     CreateThread(NULL, 0, uiOpThread, op, 0, NULL);
+    return NULL;
 }
 
 // ---- first/next/new scan ----
@@ -3310,6 +3466,16 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
         static ULONGLONG vmLast = 0;
         EnterCriticalSection(&g_vmCs);
         if (GetTickCount64() - vmLast > 6000) { uiVmRefresh(); vmLast = GetTickCount64(); }
+        // v1.6: henüz VM seçilmemişse ÇALIŞAN VM otomatik seçilir (op'lar için —
+        // kullanıcı x1'de SEÇ'e basmasa da MovePlayer/MessageBox/bölge-opları çalışsın)
+        if (!g_curVmx[0]) {
+            for (int i = 0; i < g_nVms; i++)
+                if (g_vms[i].running) {
+                    wcscpy(g_curVmx, g_vms[i].vmx);
+                    uiLog("otomatik VM secimi: %ls (calisan VM)", g_vms[i].vmx);
+                    break;
+                }
+        }
         apiResp(j, 1);
         jsNum(j, "vmwareRunning", uiVmxProcessCount());
         jsStr(j, "mode", g_fileMode ? "file" : "live");
@@ -3556,7 +3722,12 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
         jsSep(j); jsPut(j, "\"handles\":[");
         VgHandleInfoUI ha[512]; uint32_t nh = 0;
         ULONGLONG t0 = GetTickCount64();
-        if (vgDumpHandles2 && vgDumpHandles2(p, ha, 512, &nh, 0) == 0) {
+        // v1.6: ilk deneme basarisizsa KISA bir bekleme + tekrar deneme
+        // (canli VM'de handle tablosu sayfasi gecici olarak cevrilemeyebilir;
+        // motor v1.6 kalibre ofsetle ikinci denemede cok daha hizli yakalar)
+        int rcH = vgDumpHandles2 ? vgDumpHandles2(p, ha, 512, &nh, 0) : -1;
+        if (rcH != 0) { Sleep(700); rcH = vgDumpHandles2 ? vgDumpHandles2(p, ha, 512, &nh, 0) : -1; }
+        if (rcH == 0) {
             for (uint32_t i = 0; i < nh; i++) {
                 if (i) jsPut(j, ",");
                 jsPut(j, "{");
@@ -3638,28 +3809,53 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
         uint32_t pid = (uint32_t)strtoul(qGet(q, "pid") ? qGet(q, "pid") : "0", NULL, 10);
         uint64_t va = _strtoui64(qGet(q, "va") ? qGet(q, "va") : "0", NULL, 16);
         const char* hex = qGet(q, "hex");
+        // v1.6: TİPLİ YAZMA — tip seçicisi (u8/u16/u32/u64/f32/f64/aob/bytes)
+        const char* wt  = qGet(q, "type");
+        const char* val = qGet(q, "val");
         VgProcess* p = uiProc(pid);
         uint8_t bytes[256];
         int n = -1;
-        if (hex) {
-            n = 0; int hi = -1;
-            for (const char* s = hex; *s && n < 256; s++) {
+        // hex-bayt çözümleyici (bytes / aob kipleri)
+        auto parseHex = [&](const char* s) -> int {
+            int m = 0; int hi = -1;
+            for (; s && *s && m < 256; s++) {
                 int v;
                 if (*s >= '0' && *s <= '9') v = *s - '0';
                 else if (*s >= 'a' && *s <= 'f') v = *s - 'a' + 10;
                 else if (*s >= 'A' && *s <= 'F') v = *s - 'A' + 10;
                 else if (*s == ' ' || *s == ',') continue;
-                else { n = -1; break; }
-                if (hi < 0) hi = v; else { bytes[n++] = (uint8_t)((hi << 4) | v); hi = -1; }
+                else return -1;
+                if (hi < 0) hi = v; else { bytes[m++] = (uint8_t)((hi << 4) | v); hi = -1; }
             }
-            if (hi >= 0) bytes[n++] = (uint8_t)(hi << 4);
+            if (hi >= 0) bytes[m++] = (uint8_t)(hi << 4);
+            return m;
+        };
+        if (!wt || !strcmp(wt, "bytes")) {
+            n = parseHex(hex);
+        } else if (!strcmp(wt, "aob")) {
+            n = parseHex(hex ? hex : val);
+        } else {
+            long long iv = _strtoi64(val ? val : "0", NULL, 0);
+            double dv = atof(val ? val : "0");
+            if (!strcmp(wt, "u8"))  { bytes[0] = (uint8_t)iv; n = 1; }
+            else if (!strcmp(wt, "u16")) { uint16_t v = (uint16_t)iv; memcpy(bytes, &v, 2); n = 2; }
+            else if (!strcmp(wt, "u32")) { uint32_t v = (uint32_t)iv; memcpy(bytes, &v, 4); n = 4; }
+            else if (!strcmp(wt, "u64")) { uint64_t v = (uint64_t)iv; memcpy(bytes, &v, 8); n = 8; }
+            else if (!strcmp(wt, "f32")) { float f = (float)dv; memcpy(bytes, &f, 4); n = 4; }
+            else if (!strcmp(wt, "f64")) { memcpy(bytes, &dv, 8); n = 8; }
+            else n = -1;
         }
-        if (!p || n <= 0) { apiResp(j, 0); jsStr(j, "error", "pid/hex gecersiz"); apiDone(j); LeaveCriticalSection(&g_apiLock); return; }
+        if (!p || n <= 0) { apiResp(j, 0); jsStr(j, "error", "pid/deger gecersiz (tip: u8/u16/u32/u64/f32/f64/aob/bytes)"); apiDone(j); LeaveCriticalSection(&g_apiLock); return; }
         bool ok = wrV(p->dtb, va, bytes, n);
         apiResp(j, ok ? 1 : 0);
         jsHex(j, "va", va); jsNum(j, "written", n);
         apiDone(j);
-        if (ok) uiLog("WRITE: pid %u VA 0x%llX <- %d bayt", pid, (unsigned long long)va, n);
+        if (ok) {
+            char tb[80] = "";
+            for (int i = 0; i < n && i < 24; i++) _snprintf(tb + i * 3, 4, "%02X ", bytes[i]);
+            uiLog("WRITE: pid %u VA 0x%llX <- %d bayt (%s) [%s]", pid, (unsigned long long)va, n,
+                  wt ? wt : "bytes", tb);
+        }
         LeaveCriticalSection(&g_apiLock);
         return;
     }
@@ -3721,10 +3917,17 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
         else if (!strcmp(kind, "move")) k = OP_MOVE;
         else if (!strcmp(kind, "msgbox")) k = OP_MSGBOX;
         else if (!strcmp(kind, "windows")) k = OP_WINDOWS;
+        else if (!strcmp(kind, "vprotect")) k = OP_VPROTECT;   // v1.6: bölge işlemleri
+        else if (!strcmp(kind, "vfree"))    k = OP_VFREE;      // (x3 koruma/sil/oluştur)
+        else if (!strcmp(kind, "valloc"))   k = OP_VALLOC;
         if (k < 0) { apiResp(j, 0); jsStr(j, "error", "bilinmeyen kind"); apiDone(j); LeaveCriticalSection(&g_apiLock); return; }
         uint64_t arg = _strtoui64(qGet(q, "dir") ? qGet(q, "dir") : "1", NULL, 10);
-        if (k == OP_WINDOWS) { pid = 0; }
-        uiOpStart(k, pid, arg, qGet(q, "text"), qGet(q, "caption"));
+        // v1.6 bölge-op parametreleri (addr hex, size/prot ondalık)
+        uint64_t addr = _strtoui64(qGet(q, "addr") ? qGet(q, "addr") : "0", NULL, 16);
+        uint64_t size = _strtoui64(qGet(q, "size") ? qGet(q, "size") : "0", NULL, 0);
+        uint32_t prot = (uint32_t)strtoul(qGet(q, "prot") ? qGet(q, "prot") : "0", NULL, 0);
+        const char* opErr = uiOpStart(k, pid, arg, qGet(q, "text"), qGet(q, "caption"), addr, size, prot);
+        if (opErr) { apiResp(j, 0); jsStr(j, "error", opErr); apiDone(j); LeaveCriticalSection(&g_apiLock); return; }
         apiResp(j, 1);
         jsStr(j, "op", kind);
         jsStr(j, "note", "arka planda basladi — ilerlemeyi LOG panelinden izle");
@@ -4081,6 +4284,7 @@ int wmain(int argc, wchar_t** argv)
     vgGuardSetMode2   = (PFN_vgGuardSetMode2)GetProcAddress(h, "vgGuardSetMode2");
     vgGuardSetPrefix2 = (PFN_vgGuardSetPrefix2)GetProcAddress(h, "vgGuardSetPrefix2");
     vgScanThreads     = (PFN_vgScanThreads)GetProcAddress(h, "vgScanThreads");
+    vgScanThreads2    = (PFN_vgScanThreads2)GetProcAddress(h, "vgScanThreads2");
     vgDumpHandles2    = (PFN_vgDumpHandles2)GetProcAddress(h, "vgDumpHandles2");
     vgEnumRegions     = (PFN_vgEnumRegions)GetProcAddress(h, "vgEnumRegions");
     if (!vgInit || !vgReadVirt || !vgScanProcs) {

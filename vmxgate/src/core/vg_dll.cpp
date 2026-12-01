@@ -189,6 +189,21 @@ VG_EXPORT int32_t vgScanThreads(VgThreadInfo* out, uint32_t maxCount, uint32_t* 
     return VgScanThreads(NULL, 0, out, maxCount, actualCount);
 }
 
+// v1.6: ÇAĞIRANIN süreç listesiyle thread taraması.
+// Kök neden (v1.5'te x4 boş görünüyordu): vgScanThreads kendi iç taramasını
+// yapıyordu; o taramanın yürüyüş haritası o anki duruma göre eksik kalırsa
+// (ya da başka taramayla yarışırsa) linksVa'lar boş/yanlış oluyor ve
+// thread->pid eşlemesi HİÇBİR thread için tutmuyordu (751 thread, hepsi pid=0).
+// UI artık kendi taze g_procs listesini verir → eşleme garanti.
+VG_EXPORT int32_t vgScanThreads2(const VgProcess* procs, uint32_t nProcs,
+                                 VgThreadInfo* out, uint32_t maxCount, uint32_t* actualCount)
+{
+    if (int rc = requireInit()) return rc;
+    if (!out || !actualCount || maxCount == 0) return VG_ERR_INVALID_PARAM;
+    if (!procs || !nProcs) return vgScanThreads(out, maxCount, actualCount);
+    return VgScanThreads(procs, nProcs, out, maxCount, actualCount);
+}
+
 VG_EXPORT int32_t vgDumpHandles2(const VgProcess* target, VgHandleInfo* out,
                                  uint32_t maxCount, uint32_t* actualCount, uint32_t rawMode)
 {

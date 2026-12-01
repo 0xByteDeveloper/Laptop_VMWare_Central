@@ -33,8 +33,8 @@
 #define VG_TYPE_LEN           24u
 
 #define VG_VERSION_MAJOR 1
-#define VG_VERSION_MINOR 5
-#define VG_VERSION_STR  "1.5"
+#define VG_VERSION_MINOR 6
+#define VG_VERSION_STR  "1.6"
 
 // ---------------------------------------------------------------------------
 // Hata kodları
