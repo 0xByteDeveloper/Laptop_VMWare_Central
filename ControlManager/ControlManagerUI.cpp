@@ -2203,7 +2203,8 @@ static int runCmd(int argc, wchar_t** argv, int argi)
 
 #define UI_PORT_DEFAULT 8767
 static int      g_port = UI_PORT_DEFAULT;
-static CRITICAL_SECTION g_apiLock;             // DLL tek-bağlantı kilidi (bölüm 15'te Initialize)
+static CRITICAL_SECTION g_apiLock;
+static CRITICAL_SECTION g_vmCs;               // VM listesi kilidi (cok sekme + retry yarisi)             // DLL tek-bağlantı kilidi (bölüm 15'te Initialize)
 static wchar_t  g_curVmx[MAX_PATH];          // x1'de seçili VM (ops için)
 static bool     g_vmRunning = false;         // vmware-vmx süreci canlı mı
 static uint64_t g_psTime = 0;                // son süreç taraması (GetTickCount64)
@@ -3218,8 +3219,9 @@ static void apiResp(struct JS* j, int ok)
 }
 static void apiDone(struct JS* j)
 {
-    jsPut(j, "}");
-    while (j->n && (j->b[j->n-1] == ',')) { j->n--; j->b[j->n] = 0; } // sonda fazlalık virgül
+    // ONCE fazlalik virgülü kırp, SONRA TEK "}" — eski kod iki "}" basıyordu
+    // (her cevap "}}" ile bitiyor → tarayıcıda r.json() her seferinde patlıyordu!)
+    while (j->n && (j->b[j->n-1] == ',')) { j->n--; j->b[j->n] = 0; }
     jsPut(j, "}");
 }
 
@@ -3233,7 +3235,9 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
         apiDone(j); return;
     }
     if (!strcmp(path, "/api/log")) {
-        static char dump[256 * 1024];
+        // bağlantı başına (önce static'ti — eşzamanlı /api/log'lar birbirini ezerdi)
+        char* dump = (char*)malloc(256 * 1024);
+        if (!dump) { apiResp(j, 0); jsStr(j, "error", "bellek yok"); apiDone(j); return; }
         unsigned long long since = 0;
         const char* sq = qGet(q, "seq");
         if (sq) since = strtoull(sq, NULL, 10);
@@ -3243,21 +3247,27 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
             LeaveCriticalSection(&g_logCs);
             apiResp(j, 1); jsNum(j, "seq", (long long)(since > s2 ? since : s2));
             jsSep(j); jsPut(j, "\"text\":\"\"");
-            apiDone(j); return;
+            apiDone(j); free(dump); return;
         }
-        strncpy(dump, g_logBuf, sizeof(dump) - 1); dump[sizeof(dump)-1] = 0;
+        strncpy(dump, g_logBuf, 256 * 1024 - 1); dump[256 * 1024 - 1] = 0;
         uint64_t seq = g_logSeq;
         LeaveCriticalSection(&g_logCs);
         size_t dl = strlen(dump);
         if (dl > 64 * 1024) memmove(dump, dump + dl - 64 * 1024, 64 * 1024 + 1);   // son 64KB — tarayici sekmesi donmasin
         apiResp(j, 1); jsNum(j, "seq", (long long)seq);
         jsSep(j); jsPut(j, "\"text\":\""); jsPutEsc(j, dump); jsPut(j, "\"");
-        apiDone(j); return;
+        apiDone(j); free(dump); return;
     }
 
     // ---- VM tarafı (x1) ----
     if (!strcmp(path, "/api/vms")) {
-        uiVmRefresh();
+        // KILIT + ONBELLEK: birden cok /api/vms ayni anda uiVmRefresh'i yarislatabiliyordu
+        // (g_nVms=0 yapilip liste yeniden kurulurken diger baglanti diziyi okuyup kirik JSON
+        // uretiyordu → tarayicida r.json() patlar, x1 "baglanti yok" kalirdi).
+        // Simdi: tek tek + 6 sn onbellek → cok sekme/retry makineli tufegi sorun degil.
+        static ULONGLONG vmLast = 0;
+        EnterCriticalSection(&g_vmCs);
+        if (GetTickCount64() - vmLast > 6000) { uiVmRefresh(); vmLast = GetTickCount64(); }
         apiResp(j, 1);
         jsNum(j, "vmwareRunning", uiVmxProcessCount());
         jsStr(j, "mode", g_fileMode ? "file" : "live");
@@ -3272,6 +3282,7 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
             jsPut(j, "}");
         }
         jsPut(j, "]");
+        LeaveCriticalSection(&g_vmCs);
         apiDone(j); return;
     }
     if (!strcmp(path, "/api/vm") ) {
@@ -3903,8 +3914,11 @@ static void uiHttpConn(SOCKET cs)
         }
     } else if (!strncmp(path, "/api/", 5)) {
         struct Q q; qParse(&q, qm ? qm + 1 : "");
-        static char jbuf[512 * 1024];
-        struct JS j = { jbuf, 0, sizeof(jbuf) - 1 };
+        // BAGLANTI BASINA tampon (önce static'ti: eşzamanlı bağlantılar aynı buffer'ı
+        // ezip birbirinin JSON'unu bozuyordu → tarayıcıda r.json() patlardı)
+        char* jbuf = (char*)malloc(512 * 1024);
+        if (!jbuf) { closesocket(cs); return; }
+        struct JS j = { jbuf, 0, 512 * 1024 - 1 };
         jbuf[0] = 0;
         uiHandleApi(path, &q, &j);
         char head[256];
@@ -3912,6 +3926,7 @@ static void uiHttpConn(SOCKET cs)
                  "Content-Length: %zu\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n", j.n);
         uiSendAll(cs, head, (int)strlen(head));
         uiSendAll(cs, jbuf, (int)j.n);
+        free(jbuf);
     } else {
         const char* nf = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
         uiSendAll(cs, nf, (int)strlen(nf));
@@ -3964,6 +3979,7 @@ int wmain(int argc, wchar_t** argv)
 
     InitializeCriticalSection(&g_logCs);
     InitializeCriticalSection(&g_apiLock);
+    InitializeCriticalSection(&g_vmCs);
 
     HMODULE h = LoadLibraryW(L"vmxgate3.dll");
     if (!h) { printf("[HATA] vmxgate3.dll bulunamadi — exe'nin yanina koyun\n"); return 1; }

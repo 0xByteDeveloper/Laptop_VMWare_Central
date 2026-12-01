@@ -296,7 +296,7 @@ async function api(p, tmo){
 setInterval(async ()=>{
   const s = await api('/api/ping');
   MODE = s.mode || '?'; BUSY = s.busy; SCANNING = s.scanning;
-  $('bMode').innerHTML = 'mod: <b>'+(MODE==='file'?'DOSYA (.vmem)':'CANLI (vmx)')+'</b>';
+  $('bMode').innerHTML = 'mod: <b>'+(MODE==='file'?'DOSYA (.vmem)':(MODE==='live'?'CANLI (vmx)':'? (bağlantı yok)'))+'</b>';
   $('bMode').className = 'badge '+(MODE==='file'?'':'on');
   $('bBusy').innerHTML = 'işlem: <b>'+(BUSY?'OP SÜRÜYOR…':'boşta')+'</b>';
   $('bBusy').className = 'badge '+(BUSY?'err':'off');
@@ -321,33 +321,36 @@ setInterval(async ()=>{
 function vmBtn(op, vmx, label, cls){
   return `<button class="${cls||''}" onclick="vmDo('${op}','${vmx.replace(/\\/g,'\\\\').replace(/'/g,"\\'")}')">${label}</button>`;
 }
-let VMSERR = 1;
+let VMSERR = 1, VMSBUSY = 0;
 async function loadVms(force){
-  const s = await api('/api/vms');
-  VMSERR = !(s.ok && s.vms);
-  let html = '';
-  if(s.ok && s.vms){
-    for(const v of s.vms){
-      html += `<div class="vm ${v.running?'run':''}">
-        <div class="nm">${v.name} <span class="st ${v.running?'on':'off'}">${v.running?'ÇALIŞIYOR':'kapalı'}</span></div>
-        <div class="os">${v.os||'?'} — ${v.vmx}</div>
-        <div class="vmbtns">
-          ${vmBtn('select', v.vmx, 'SEÇ')}
-          ${vmBtn('play', v.vmx, '▶ Başlat', 'go')}
-          ${vmBtn('suspend', v.vmx, '⏸ Askıya Al', 'warn')}
-          ${vmBtn('resume', v.vmx, '⏵ Devam')}
-          ${vmBtn('shutdown', v.vmx, '⏻ Kapat (guest)')}
-          ${vmBtn('stop', v.vmx, '⏻ Kapat (hard)', 'stop')}
-          ${vmBtn('reset', v.vmx, '⟳ Reset')}
-          ${vmBtn('pause', v.vmx, '⏲ Pause')}
-          ${vmBtn('unpause', v.vmx, '⏲ Unpause')}
-        </div></div>`;
-    }
-    if(!s.vms.length) html = '<div style="color:var(--dim);padding:12px">VM bulunamadı (inventory.vmls yok?)</div>';
-    $('bVmx').innerHTML = 'vmware-vmx: <b>'+(s.vmwareRunning?('çalışıyor ×'+s.vmwareRunning):'KAPALI')+'</b>';
-    $('bVmx').className = 'badge '+(s.vmwareRunning?'on':'err');
-  } else html = '<div style="color:var(--dim);padding:12px">'+(s.error||'?')+'</div>';
-  $('vmList').innerHTML = html;
+  if(VMSBUSY) return; VMSBUSY = 1;   // ayni sekmeden ust uste cekilmez (binme yarisi onlenir)
+  try{
+    const s = await api('/api/vms');
+    VMSERR = !(s.ok && s.vms);
+    let html = '';
+    if(s.ok && s.vms){
+      for(const v of s.vms){
+        html += `<div class="vm ${v.running?'run':''}">
+          <div class="nm">${v.name} <span class="st ${v.running?'on':'off'}">${v.running?'ÇALIŞIYOR':'kapalı'}</span></div>
+          <div class="os">${v.os||'?'} — ${v.vmx}</div>
+          <div class="vmbtns">
+            ${vmBtn('select', v.vmx, 'SEÇ')}
+            ${vmBtn('play', v.vmx, '▶ Başlat', 'go')}
+            ${vmBtn('suspend', v.vmx, '⏸ Askıya Al', 'warn')}
+            ${vmBtn('resume', v.vmx, '⏵ Devam')}
+            ${vmBtn('shutdown', v.vmx, '⏻ Kapat (guest)')}
+            ${vmBtn('stop', v.vmx, '⏻ Kapat (hard)', 'stop')}
+            ${vmBtn('reset', v.vmx, '⟳ Reset')}
+            ${vmBtn('pause', v.vmx, '⏲ Pause')}
+            ${vmBtn('unpause', v.vmx, '⏲ Unpause')}
+          </div></div>`;
+      }
+      if(!s.vms.length) html = '<div style="color:var(--dim);padding:12px">VM bulunamadı (inventory.vmls yok?)</div>';
+      $('bVmx').innerHTML = 'vmware-vmx: <b>'+(s.vmwareRunning?('çalışıyor ×'+s.vmwareRunning):'KAPALI')+'</b>';
+      $('bVmx').className = 'badge '+(s.vmwareRunning?'on':'err');
+    } else html = '<div style="color:var(--dim);padding:12px">'+(s.error||'?')+'</div>';
+    $('vmList').innerHTML = html;
+  } finally { VMSBUSY = 0; }
 }
 async function vmDo(op, vmx){
   const s = await api('/api/vm?op='+encodeURIComponent(op)+'&vmx='+encodeURIComponent(vmx));
@@ -587,12 +590,21 @@ async function memWrite(){
 
 /* ---------- PRO PANEL ---------- */
 async function monToggle(){
-  MONITOR = !MONITOR;
-  $('monBtn').textContent = MONITOR ? 'İzlemeyi Durdur' : 'İzlemeyi Başlat';
-  $('monBtn').className = MONITOR ? 'stop' : 'go';
-  $('monState').textContent = MONITOR ?
-    ($('pmonSel').checked ? 'SEÇİLİ SÜREÇ — '+'açık' : 'HER ŞEY — açık') : 'kapalı';
-  await api('/api/ob?op='+(MONITOR?'start':'stop'));
+  // SÜREKLİ İZLEME GECICI OLARAK KAPALI: 250ms'lik yürüyüş sunucu belleğini
+  // yavaşça bozup ~dk içinde ÇÖKERTİYOR (iki kez canlı teyit: 03:03→03:07, ~03:37→03:39:53
+  // heap corruption). Motor okuma yolu onarilana kadar kapali — tek çekim "Ob envanterini
+  // çek" serbest.
+  if(!MONITOR){
+    $('monState').textContent = 'ONARIMDA: sürekli izleme sunucuyu ~dk içinde çökertiyordu (bellek bozulması, 2 kez teyitli) — motor onarılana kadar kapalı. Tek çekim: "Ob envanterini çek"';
+    $('monState').style.color = 'var(--err)';
+    return;
+  }
+  MONITOR = false;
+  $('monBtn').textContent = 'İzlemeyi Başlat';
+  $('monBtn').className = 'go';
+  $('monState').textContent = 'kapalı';
+  $('monState').style.color = '';
+  await api('/api/ob?op=stop');
   psPull();
 }
 async function obPull(){
