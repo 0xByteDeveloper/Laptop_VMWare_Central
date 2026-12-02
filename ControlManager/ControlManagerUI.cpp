@@ -156,16 +156,112 @@ static PFN_vgGuardSetPrefix2 vgGuardSetPrefix2;
 // içinde yeniden girilebilir — op thread'i içindeki hjRun rdV'leri serbest).
 static CRITICAL_SECTION g_engineCs;
 struct EngLock { EngLock(){ EnterCriticalSection(&g_engineCs); } ~EngLock(){ LeaveCriticalSection(&g_engineCs); } };
+
+// ---- v2.9: kendi sayfa yuruyusumuz (motor yedegi) ----
+// Kanit (02.12 17:31 uzak adli): ntdll BASE sayfasi (MZ) OK ama BITISIK .text
+// sayfasi FAIL; KUSER_SHARED_DATA OK. Motorun vgVirt2Phys yuruyusu yalniz
+// P=1 (Present) donanim PTE'lerini cozumluyor; atil konukta calisma setinden
+// atilmis sayfalar GECIS PTE'siyle (bit11=1, P=0, kare RAM'de) temsil edilir →
+// motor 'sayfa yok' der. Bu yuruyus: P=1 + buyuk sayfa (1GB/2MB) + gecis
+// (T=1) + prototype (bit10=1: proto PTE'yi vgGetSystemDtb ile oku) cozumler.
+static uint64_t g_sysDtb = 0;            // system DTB (vgGetSystemDtb, tembel)
+static uint64_t g_awPteDiag = 0;         // ilk dusen/yerine getirilen PTE (tani)
+static volatile LONG g_awRdFb = 0;        // rdV yedek yolu kullanim sayaci
+static bool awVa2Gpa(uint64_t dtb, uint64_t va, uint64_t* gpaOut, int depth);  // ileri bildirim
+static bool rdP(uint64_t gpa, void* buf, uint32_t len);                        // ileri bildirim (v2.9)
+static bool wrP(uint64_t gpa, const void* buf, uint32_t len);                  // ileri bildirim (v2.9)
+
 static bool rdV(uint64_t dtb, uint64_t va, void* buf, uint32_t len)
-{ if (!vgReadVirt) return false; EngLock L; return vgReadVirt(dtb, va, buf, len) == 0; }
+{
+    if (!vgReadVirt) return false;
+    EngLock L;
+    if (vgReadVirt(dtb, va, buf, len) == 0) return true;
+    // v2.9 yedegi: kendi yuruyusumuz (gecis/prototype PTE) + rdP — sayfa sayfa;
+    // herhangi bir sayfa cozumlenemezse false (eski tum-veya-hic davranisi).
+    InterlockedIncrement(&g_awRdFb);
+    uint8_t* p = (uint8_t*)buf;
+    uint32_t done = 0;
+    while (done < len) {
+        uint32_t page = 0x1000 - (uint32_t)((va + done) & 0xFFF);
+        if (!page) page = 0x1000;
+        uint32_t n = (len - done < page) ? (len - done) : page;
+        uint64_t gpa = 0;
+        if (!awVa2Gpa(dtb, va + done, &gpa, 0) || !rdP(gpa, p + done, n)) return false;
+        done += n;
+    }
+    return true;
+}
 static bool wrV(uint64_t dtb, uint64_t va, const void* buf, uint32_t len)
-{ if (!vgWriteVirt) return false; EngLock L; return vgWriteVirt(dtb, va, buf, len) == 0; }
+{
+    if (!vgWriteVirt) return false;
+    EngLock L;
+    if (vgWriteVirt(dtb, va, buf, len) == 0) return true;
+    // v2.9 yedegi: yazma da ayni yuruyusle (magara/frame yamalari gecis
+    // sayfalarina da degmeli — VM askidayken yazmak guvenli)
+    uint8_t* p = (uint8_t*)buf;
+    uint32_t done = 0;
+    while (done < len) {
+        uint32_t page = 0x1000 - (uint32_t)((va + done) & 0xFFF);
+        if (!page) page = 0x1000;
+        uint32_t n = (len - done < page) ? (len - done) : page;
+        uint64_t gpa = 0;
+        if (!awVa2Gpa(dtb, va + done, &gpa, 0) || !wrP(gpa, p + done, n)) return false;
+        done += n;
+    }
+    return true;
+}
 static bool rdP(uint64_t gpa, void* buf, uint32_t len)
 { if (!vgReadPhys) return false; EngLock L; return vgReadPhys(gpa, buf, len) == 0; }
 static bool wrP(uint64_t gpa, const void* buf, uint32_t len)
 { if (!vgWritePhys) return false; EngLock L; return vgWritePhys(gpa, buf, len) == 0; }
 static bool v2pOK(uint64_t dtb, uint64_t va)
 { if (!vgVirt2Phys) return false; EngLock L; uint64_t g; return vgVirt2Phys(dtb, va, &g) == 0; }
+
+// v2.9: dtb ile VA -> GPA. depth=0 normal; proto PTE takibi icin 1.
+static bool awVa2Gpa(uint64_t dtb, uint64_t va, uint64_t* gpaOut, int depth)
+{
+    uint64_t pml4i = (va >> 39) & 0x1FF, pdpti = (va >> 30) & 0x1FF,
+             pdi    = (va >> 21) & 0x1FF, pti    = (va >> 12) & 0x1FF;
+    uint64_t e = 0, t = 0;
+    if (!rdP(dtb + pml4i * 8, &e, 8) || !(e & 1)) return false;
+    t = e & 0x000FFFFFFFFFF000ull;
+    if (!rdP(t + pdpti * 8, &e, 8) || !(e & 1)) return false;
+    if (e & 0x80) { *gpaOut = (e & 0x000FFFFFFFFFF000ull) + (va & 0x3FFFFFFFull); return true; }  // 1GB
+    t = e & 0x000FFFFFFFFFF000ull;
+    if (!rdP(t + pdi * 8, &e, 8) || !(e & 1)) return false;
+    if (e & 0x80) { *gpaOut = (e & 0x000FFFFFFFFFF000ull) + (va & 0x1FFFFFull); return true; }    // 2MB
+    t = e & 0x000FFFFFFFFFF000ull;
+    uint64_t pte = 0;
+    if (!rdP(t + pti * 8, &pte, 8)) return false;
+    if (pte & 1) { *gpaOut = (pte & 0x000FFFFFFFFFF000ull) + (va & 0xFFF); return true; }
+    bool trans = (pte >> 11) & 1, proto = (pte >> 10) & 1;
+    uint64_t frame = pte & 0x000FFFFFFFFFF000ull;
+    if (trans && !proto && frame) {                                   // gecis: kare RAM'de
+        if (!g_awPteDiag) g_awPteDiag = pte;
+        *gpaOut = frame + (va & 0xFFF);
+        return true;
+    }
+    if (proto && !trans && frame && depth == 0) {                     // prototype: proto PTE'yi izle
+        if (!g_sysDtb && vgGetSystemDtb) g_sysDtb = vgGetSystemDtb();
+        if (g_sysDtb) {
+            uint64_t pg = 0, pte2 = 0;
+            if (awVa2Gpa(g_sysDtb, frame, &pg, 1) && rdP(pg, &pte2, 8)) {
+                if ((pte2 & 1) && (pte2 & 0x000FFFFFFFFFF000ull)) {
+                    if (!g_awPteDiag) g_awPteDiag = pte;
+                    *gpaOut = (pte2 & 0x000FFFFFFFFFF000ull) + (va & 0xFFF);
+                    return true;
+                }
+                if (((pte2 >> 11) & 1) && (pte2 & 0x000FFFFFFFFFF000ull)) {
+                    if (!g_awPteDiag) g_awPteDiag = pte;
+                    *gpaOut = (pte2 & 0x000FFFFFFFFFF000ull) + (va & 0xFFF);
+                    return true;
+                }
+            }
+        }
+    }
+    if (!g_awPteDiag) g_awPteDiag = pte;
+    return false;
+}
 
 // v2.8 (02.12 16:52 saha dersi): motor vgReadVirt buyuk bloklari tek cagrada
 // okumuyor (kanit: SSN taramasi 64KB x 17 parca = 17 okuma hatasi = 0 stub;
@@ -3402,6 +3498,13 @@ static int awBuildSsnMap(uint64_t dtb, const CuModule* mods, int nMods)
         }
         HeapFree(GetProcessHeap(), 0, buf);
         uiLog("[x6] %s: %u desen eslesmesi, %u benzersiz stub, %u okuma hatasi", want[w], rawHits, g_awNSsn, readFails);
+        // v2.9 tanı: yedek yürüyüş ne kadar devrede + ilk PTE nasıl görünüyordu
+        uiLog("[x6] tani: yedek yuruyus %ld rdV'de devrede | ilk PTE=0x%llX (P=%u T=%u proto=%u)",
+              InterlockedExchange(&g_awRdFb, g_awRdFb),   // okuma (sifirlamadan once)
+              (unsigned long long)g_awPteDiag,
+              (unsigned)(g_awPteDiag & 1), (unsigned)((g_awPteDiag >> 11) & 1),
+              (unsigned)((g_awPteDiag >> 10) & 1));
+        InterlockedExchange(&g_awRdFb, 0); g_awPteDiag = 0;
     }
     if (g_awNSsn > 1) { qsort(g_awSsn, g_awNSsn, sizeof(AwSsnEntry), awSsnCmp); g_awSsnSorted = true; }
     return g_awNSsn;
@@ -4513,7 +4616,7 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
     // ---- bağlantısızlar ----
     if (!strcmp(path, "/api/ping")) {
         apiResp(j, 1); jsNum(j, "port", g_port);
-        jsStr(j, "ver", "v2.8");
+        jsStr(j, "ver", "v2.9");
         jsStr(j, "mode", g_fileMode ? "file" : "live");
         jsNum(j, "busy", g_busy); jsNum(j, "scanning", g_scanning);
         apiDone(j); return;
@@ -4557,7 +4660,7 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
     if (!strcmp(path, "/api/events")) {
         uint32_t sinceSeq = (uint32_t)strtoul(qGet(q, "seq") ? qGet(q, "seq") : "0", NULL, 10);
         apiResp(j, 1);
-        jsStr(j, "ver", "v2.8");
+        jsStr(j, "ver", "v2.9");
         EnterCriticalSection(&g_evCs);
         uint32_t cur = g_evSeq;
         if (cur > sinceSeq && cur - sinceSeq > 256) sinceSeq = cur - 256;
@@ -5652,7 +5755,7 @@ int wmain(int argc, wchar_t** argv)
     gfLoaded = stateLoad(&gf);
 
     uiCaptureStdout();
-    uiLog("ControlManagerUI v2.8 basladi (vmxgate v6 uzerinde)");   // v2.2: hangi exe calisiyor log'dan gorunsun
+    uiLog("ControlManagerUI v2.9 basladi (vmxgate v6 uzerinde)");   // v2.2: hangi exe calisiyor log'dan gorunsun
     uiLog("kalici log: %ls — cokus olsa bile GENEL LOG buraya yansir, son satirlar dosyada kalir", g_logPath);
     uiLog("baglanti: %s", rcInit == 0 ? (g_fileMode ? "dosya modu (.vmem)" : "canli (vmware-vmx)") : "YOK — VM baslatinca tekrar dene (/api/mode?m=live)");
 
