@@ -263,6 +263,32 @@ static bool awVa2Gpa(uint64_t dtb, uint64_t va, uint64_t* gpaOut, int depth)
     return false;
 }
 
+// v2.9.8: va'nin PT girdisindeki NX bitini (63) sondur — stack cave'deki kabuk
+// kodu resume'da calissin (stack sayfasi RW'dir; NX acik kalirsa thread
+// STATUS_ACCESS_VIOLATION ile coker). Donus: basari. 2MB buyuk sayfada PT yoktur
+// (stack sayfalari 4KB'dir) → false.
+static bool awClearNx(uint64_t dtb, uint64_t va)
+{
+    uint64_t pml4i = (va >> 39) & 0x1FF, pdpti = (va >> 30) & 0x1FF,
+             pdi    = (va >> 21) & 0x1FF, pti    = (va >> 12) & 0x1FF;
+    uint64_t e = 0, t = 0;
+    EngLock L;
+    if (!rdP(dtb + pml4i * 8, &e, 8) || !(e & 1)) return false;
+    t = e & 0x000FFFFFFFFFF000ull;
+    if (!rdP(t + pdpti * 8, &e, 8) || !(e & 1)) return false;
+    t = e & 0x000FFFFFFFFFF000ull;
+    if (!rdP(t + pdi * 8, &e, 8) || !(e & 1)) return false;
+    if (e & 0x80) return false;                    // 2MB buyuk sayfa — PT yok
+    t = e & 0x000FFFFFFFFFF000ull;
+    uint64_t pteGpa = t + pti * 8, pte = 0;
+    if (!rdP(pteGpa, &pte, 8) || !(pte & 1)) return false;
+    if (!(pte & 0x8000000000000000ull)) return true;   // NX zaten kapali
+    pte &= ~0x8000000000000000ull;
+    if (!wrP(pteGpa, &pte, 8)) return false;
+    uint64_t chk = 0;
+    return rdP(pteGpa, &chk, 8) && !(chk & 0x8000000000000000ull);
+}
+
 // v2.8 (02.12 16:52 saha dersi): motor vgReadVirt buyuk bloklari tek cagrada
 // okumuyor (kanit: SSN taramasi 64KB x 17 parca = 17 okuma hatasi = 0 stub;
 // ayni oturumda <=4KB okumalar + 1MB FIZIKSEL okumalar sorunsuz). Export
@@ -906,6 +932,7 @@ static bool cuFindDataCave(uint64_t dtb, const CuModule* mods, int nMods,
 // ============================================================================
 // 5. TRAP FRAME MOTORU — hedef thread'lerinin syscall-park anları (RAM taraması)
 // ============================================================================
+static void uiLog(const char* fmt, ...);   // v2.9.7 ileri bildirim (bölüm 5-6'dan tanı satırları)
 struct CuFrame {
     uint64_t ripSlotGpa, rspSlotGpa;
     uint64_t rip, rsp, eflags;
@@ -917,7 +944,11 @@ static int cuScanFrames(const VgProcess* p, const CuModule* mods, int nMods,
                         CuFrame* out, int maxOut)
 {
     VGInfo info;
-    if (vgGetInfo(&info) != 0) return -1;
+    int giRc = vgGetInfo ? vgGetInfo(&info) : -99;
+    if (giRc != 0) {
+        uiLog("[hj5] HATA: vgGetInfo rc=%d — GPA bolge listesi yok (motor dosya modunda mi?)", giRc);
+        return -1;
+    }
     uint64_t ntdllBase = 0, ntdllEnd = 0, win32uBase = 0, win32uEnd = 0;
     for (int i = 0; i < nMods; i++) {
         if (!_stricmp(mods[i].name, "ntdll.dll")) {
@@ -964,7 +995,16 @@ static int cuScanFrames(const VgProcess* p, const CuModule* mods, int nMods,
                 f.ripInWin32u = win32uBase && rip >= win32uBase && rip < win32uEnd;
                 f.ntName[0] = 0;
                 uint8_t sb[2] = {0, 0};
-                f.syscallVerified = rdV(p->dtb, rip - 2, sb, 2) && sb[0] == 0x0F && sb[1] == 0x05;
+                bool ok2 = rdV(p->dtb, rip - 2, sb, 2);
+                f.syscallVerified = ok2 && sb[0] == 0x0F && sb[1] == 0x05;
+                // v2.9.9 tani: aday cerceveler log'a (19:44 saha: 1 aday, dogrulama
+                // dustu — RIP nerede, okunabildi mi, 0F05/CD2E mi gorelim)
+                if (n < 8)
+                    uiLog("[hj5] aday: rip=0x%llX rsp=0x%llX efl=0x%llX dogrulama=%s ok2=%d b=%02X %02X%s%s",
+                          (unsigned long long)rip, (unsigned long long)rsp,
+                          (unsigned long long)efl, f.syscallVerified ? "OK" : "YOK",
+                          ok2, sb[0], sb[1],
+                          f.ripInNtdll ? " ntdll" : "", f.ripInWin32u ? " win32u" : "");
                 n++;
             }
         }
@@ -972,6 +1012,10 @@ static int cuScanFrames(const VgProcess* p, const CuModule* mods, int nMods,
     HeapFree(GetProcessHeap(), 0, buf);
     printf("[5] Tarama: %llu MB, %d aday cerceve (hedef DTB filtresiyle)\n",
            (unsigned long long)(total >> 20), n);
+    // v2.9.7: uzaktan tanı — konsol satırları UI log'una da düşsün (19:29 saha:
+    // hijack rc=1 1 saniyede dustu, hangi asamanin oldugunu log gosteremiyordu)
+    uiLog("[hj5] KTRAP tarama: %u GPA bolgesi, %llu MB, %d aday cerceve",
+          info.gpaRangeCount, (unsigned long long)(total >> 20), n);
     return n;
 }
 
@@ -1043,6 +1087,10 @@ static bool hjEmitShellcode(uint8_t* sc, uint32_t* snOut, const HjArgs* H)
 // Dönen: 0=başarılı, 1=hata, 2=dry (yazılmadı)
 // v1.7: UI sunucu kipinde konsol onayı YASAK (getchar op thread'ini asar)
 static bool g_hjNeverAsk = false;
+// v2.9.10: uyandi-denetimi — hjRun yama slotunu kaydeder; op akisi resume
+// dongusunden sonra slotu yeniden okur: cave'den degismisse thread uyandi
+// (yeni syscall slotu yeniden yazdi), cave'de kaldiysa hic uyanmadi.
+static uint64_t g_hjRipSlotGpa = 0, g_hjCave = 0;
 static int hjRun(const VgProcess* p, CuModule* mods, int nMods, const char* preferDll,
                 HjArgs* H, uint64_t dataNeed, uint64_t* dataCaveOut,
                 uint64_t caveForce, uint64_t checkSlot, uint32_t caveMin = 0x260)
@@ -1053,7 +1101,7 @@ static int hjRun(const VgProcess* p, CuModule* mods, int nMods, const char* pref
     Sleep(600);
     rdV(p->dtb, 0x7FFE0014, &t2, 8);
     if (t1 != t2) {
-        printf("[2] HATA: konuk SystemTime ilerliyor — VM CALISIYOR.\n");
+        printf("[2] HATA: konuk SystemTime ilerliyor — VM CALISIYOR.\n"); uiLog("[hj2] HATA: konuk SystemTime ilerliyor — VM CALISIYOR (askiya alinmamis mi?)");
         printf("    Once askiya alin:  zbx vm suspend 0   (veya araca --vmx <yolu> verin)\n");
         return 1;
     }
@@ -1080,7 +1128,7 @@ static int hjRun(const VgProcess* p, CuModule* mods, int nMods, const char* pref
     } else {
     CuFrame frames[64];
     int nf = cuScanFrames(p, mods, nMods, frames, 64);
-    if (nf <= 0) { printf("[HATA] hedefe ait trap frame bulunamadi\n"); return 1; }
+    if (nf <= 0) { printf("[HATA] hedefe ait trap frame bulunamadi\n"); uiLog("[hj] HATA: trap frame bulunamadi (KTRAP tarama satirina bak)"); return 1; }
     uint64_t ntdllBase = 0, win32uBase = 0;
     for (int i = 0; i < nMods; i++) {
         if (!_stricmp(mods[i].name, "ntdll.dll"))  ntdllBase  = mods[i].base;
@@ -1109,9 +1157,29 @@ static int hjRun(const VgProcess* p, CuModule* mods, int nMods, const char* pref
             pick = i;
         }
     }
-    if (pick < 0) { printf("[HATA] syscall-stub dogrulamali cerceve yok\n"); return 1; }
+    if (pick < 0) {
+        // v2.9.9 tier-3: dogrulanmamis cerceve yedegi — istisna frame'i de olsa
+        // kullanici moduna DONECEK her frame isimizi gorur (kernel'e girmeden
+        // once RIP yamasiyla usermod'da kod calisir). 19:44 saha: 1 aday vardi,
+        // dogrulama yoktu, op tamamen red ediliyordu.
+        for (int i = 0; i < nf; i++) {
+            if (!isUserPtr(frames[i].rip) || !isUserPtr(frames[i].rsp)) continue;
+            pick = i;
+            uiLog("[hj5] UYARI: syscall-dogrulanmamis cerceve kullaniliyor (rip=0x%llX) — istisna/eski frame olabilir",
+                  (unsigned long long)frames[i].rip);
+            break;
+        }
+    }
+    if (pick < 0) { printf("[HATA] syscall-stub dogrulamali cerceve yok\n"); uiLog("[hj] HATA: syscall-dogrulamali cerceve yok (aday=%d)", nf); return 1; }
     if (frames[pick].ntName[0])
         printf("    (park yeri: %s — resume'da kendiliginden uyanir)\n", frames[pick].ntName);
+    // v2.9.10 tani: secilen cerceve + park yeri log'a (19:56 dwm sahasi: 13 aday
+    // dogrulandi ama VirtualAlloc=0 — hangisi secildi, uyanir cinsten mi?)
+    uiLog("[hj5] SECIM: rip=0x%llX name='%s' dogrulama=%d rsp=0x%llX",
+          (unsigned long long)frames[pick].rip,
+          frames[pick].ntName[0] ? frames[pick].ntName : "(isim cozulemedi)",
+          frames[pick].syscallVerified ? 1 : 0,
+          (unsigned long long)frames[pick].rsp);
     Fstor = frames[pick];
     }
     CuFrame& F = Fstor;
@@ -1138,10 +1206,19 @@ static int hjRun(const VgProcess* p, CuModule* mods, int nMods, const char* pref
             && (!dataNeed || rdV(p->dtb, sData, probe, 64))) {
             cave = sCode; caveLen = 0x400; strcpy(caveOwner, "stack(RSP-0x800)");
             if (dataNeed) { dataCave = sData; stackCave = true; }
-            printf("[6] STACK CAVE: kod 0x%llX (RSP 0x%llX - 0x800) — bolum magaralari PTE=0\n",
+            // v2.9.8: stack sayfasi RW (kod calistirilamaz — NX ihlali = thread
+            // coker). PTE'nin NX bitini (63) sondur: resume'da kabuk kodu calisir.
+            if (!awClearNx(p->dtb, cave) || (dataNeed && !awClearNx(p->dtb, dataCave))) {
+                uiLog("[hj6] HATA: stack cave NX kapatilamadi — kod calismaz, iptal");
+                return 1;
+            }
+            stackCave = true;
+            printf("[6] STACK CAVE: kod 0x%llX (RSP 0x%llX - 0x800, NX kapatildi) — bolum magaralari PTE=0\n",
                    (unsigned long long)cave, (unsigned long long)F.rsp);
+            uiLog("[hj6] STACK CAVE: kod 0x%llX veri 0x%llX (RSP-0x800/-0x400, NX kapatildi)",
+                  (unsigned long long)cave, (unsigned long long)(dataNeed ? dataCave : 0));
         } else {
-            printf("[6] HATA: exec bolum sonunda %u+ bayt olum dolgu bulunamadi (stack yedegi de resident degil)\n", caveMin);
+            printf("[6] HATA: exec bolum sonunda %u+ bayt olum dolgu bulunamadi (stack yedegi de resident degil)\n", caveMin); uiLog("[hj6] HATA: exec magara yok + stack yedegi resident degil"); return 1;
             return 1;
         }
     }
@@ -1157,7 +1234,7 @@ static int hjRun(const VgProcess* p, CuModule* mods, int nMods, const char* pref
                 dataCave = sData;
                 printf("[6] VERI CAVE (stack): 0x%llX (RSP-0x400)\n", (unsigned long long)dataCave);
             } else {
-                printf("[6] HATA: RW bolum sonu %u bayt veri magarasi bulunamadi\n", (uint32_t)dataNeed);
+                printf("[6] HATA: RW bolum sonu %u bayt veri magarasi bulunamadi\n", (uint32_t)dataNeed); uiLog("[hj6] HATA: RW veri magarasi yok (stack yedegi de dustu)"); return 1;
                 return 1;
             }
         } else {
@@ -1191,15 +1268,15 @@ static int hjRun(const VgProcess* p, CuModule* mods, int nMods, const char* pref
     for (uint32_t i = 0; i < totalCode; i++) printf("%02X ", sc[i]);
     printf("\n");
     if (H->dry) { printf("[7] --dry: yazma atlaniyor\n"); return 2; }
-    if (!wrV(p->dtb, cave, sc, totalCode)) { printf("[7] HATA: magaraya yazma basarisiz\n"); return 1; }
+    if (!wrV(p->dtb, cave, sc, totalCode)) { printf("[7] HATA: magaraya yazma basarisiz\n"); uiLog("[hj7] HATA: magaraya yazma basarisiz (cave 0x%llX, %u B)", (unsigned long long)cave, totalCode); return 1; }
     if (H->payload && H->payloadLen) {
         if (!wrV(p->dtb, H->payloadVa, H->payload, H->payloadLen)) {
-            printf("[7] HATA: ek payload yazilamadi\n"); return 1;
+            printf("[7] HATA: ek payload yazilamadi\n"); uiLog("[hj7] HATA: ek payload yazilamadi"); return 1;
         }
     }
     uint8_t chk[16] = {0};
     if (!rdV(p->dtb, cave, chk, 8) || memcmp(chk, sc, 8) != 0) {
-        printf("[7] HATA: shellcode geri okunamadi\n"); return 1;
+        printf("[7] HATA: shellcode geri okunamadi\n"); uiLog("[hj7] HATA: shellcode geri okunamadi (cave 0x%llX)", (unsigned long long)cave); return 1;
     }
     printf("[7] yazildi + geri okundu (dogrulandi)\n");
 
@@ -1214,7 +1291,7 @@ static int hjRun(const VgProcess* p, CuModule* mods, int nMods, const char* pref
         uint8_t thunk = 0xC3;
         if (!wrV(p->dtb, thunkVa, &thunk, 1) ||
             !wrV(p->dtb, F.rsp - 8, &thunkVa, 8)) {
-            printf("[8] HATA: thunk yazilamadi\n"); return 1;
+            printf("[8] HATA: thunk yazilamadi\n"); uiLog("[hj8] HATA: thunk yazilamadi"); return 1;
         }
         printf("    [rsp-8] <- thunk 0x%llX (ret duzeltici)\n", (unsigned long long)thunkVa);
     }
@@ -1231,14 +1308,22 @@ static int hjRun(const VgProcess* p, CuModule* mods, int nMods, const char* pref
         if (c != 'y' && c != 'Y') { printf("    iptal edildi\n"); return 1; }
     }
     uint64_t ripNow = 0, rspNow = 0;
-    rdP(F.ripSlotGpa, &ripNow, 8);
-    rdP(F.rspSlotGpa, &rspNow, 8);
+    bool okRip = rdP(F.ripSlotGpa, &ripNow, 8);
+    bool okRsp = rdP(F.rspSlotGpa, &rspNow, 8);
     if (ripNow != F.rip || rspNow != F.rsp) {
-        printf("[9] HATA: slot degerleri degismis — VM gercekten donuk mu?\n"); return 1;
+        printf("[9] HATA: slot degerleri degismis — VM gercekten donuk mu?\n");
+        // v2.9.7 tani: sessiz rc=1 kapandi — hangi slot, ne okundu
+        uiLog("[hj9] HATA: slot degismis — ripSlot 0x%llX: %s (ok=%d, 0x%llX != 0x%llX?) | rspSlot 0x%llX: %s (ok=%d, 0x%llX != 0x%llX?)",
+              (unsigned long long)F.ripSlotGpa, ripNow == F.rip ? "AYNI" : "FARKLI", okRip,
+              (unsigned long long)ripNow, (unsigned long long)F.rip,
+              (unsigned long long)F.rspSlotGpa, rspNow == F.rsp ? "AYNI" : "FARKLI", okRsp,
+              (unsigned long long)rspNow, (unsigned long long)F.rsp);
+        return 1;
     }
     if (!wrP(F.ripSlotGpa, &cave, 8) || !wrP(F.rspSlotGpa, &frameRsp, 8)) {
-        printf("[9] HATA: fiziksel yama yazilamadi\n"); return 1;
+        printf("[9] HATA: fiziksel yama yazilamadi\n"); uiLog("[hj9] HATA: fiziksel yama yazilamadi (wrP slot)"); return 1;
     }
+    g_hjRipSlotGpa = F.ripSlotGpa; g_hjCave = cave;   // v2.9.10: uyandi-denetimi icin
     uint64_t ripChk = 0, rspChk = 0;
     rdP(F.ripSlotGpa, &ripChk, 8);
     rdP(F.rspSlotGpa, &rspChk, 8);
@@ -1247,7 +1332,12 @@ static int hjRun(const VgProcess* p, CuModule* mods, int nMods, const char* pref
            ripChk == cave ? "OK" : "!!BOZUK",
            (unsigned long long)F.rsp, (unsigned long long)rspChk,
            rspChk == frameRsp ? "OK" : "!!BOZUK");
-    if (ripChk != cave || rspChk != frameRsp) return 1;
+    if (ripChk != cave || rspChk != frameRsp) {
+        printf("[9] HATA: yama dogrulamasi degismis\n");
+        uiLog("[hj9] HATA: yama sonrasi dogrulama dustu (ripChk=0x%llX cave=0x%llX rspChk=0x%llX)",
+              (unsigned long long)ripChk, (unsigned long long)cave, (unsigned long long)rspChk);
+        return 1;
+    }
     printf("[i] Yama slotu (dogrulama icin): 0x%llX\n", (unsigned long long)F.ripSlotGpa);
     return 0;
 }
@@ -3444,7 +3534,7 @@ static uint32_t awEmitStub(uint8_t* sc, uint64_t hdrVa, uint64_t ringVa)
 }
 
 // ---- SSN haritasi: ntdll/win32u syscall stublarini RAM'den tara ----
-// desen (Win10 x64): 4C 8B D1 | B8 <imm32=SSN> | 0F 05 | C3
+// desen (Win10 x64): 4C 8B D1 | B8 <imm32=SSN> | [1903+: F6 04 25 .. 75 03 KVAS testi] | 0F 05 C3
 struct AwSsnEntry { uint32_t ssn; uint64_t stubVa; char name[48]; };
 static AwSsnEntry g_awSsn[640]; static int g_awNSsn = 0;
 static uint64_t g_awSsnDtb = 0; static bool g_awSsnSorted = false;
@@ -3484,6 +3574,7 @@ static int awBuildSsnMap(uint64_t dtb, const CuModule* mods, int nMods)
     struct AwTextRange { const CuModule* m; uint64_t start, end; bool ok; };
     AwTextRange rng[2] = {};
     uint64_t sysTried = 0;
+    uint64_t lastCandDtb = 0;          // v2.9.5: son aday dtb (pas sonrasi PTE tani icin)
     // özgün dtb ile tara
     for (int pass = 0; pass < 7 && (pass < 2 || g_awNSsn < 200); pass++) {
         uint64_t useDtb = dtb;
@@ -3506,7 +3597,7 @@ static int awBuildSsnMap(uint64_t dtb, const CuModule* mods, int nMods)
                     // v2.9.2 duzeltme: probe .text BASLANGICINA (zaten PTE=0 olabilir!) degil
                     // KUSER_SHARED_DATA'ya (0x7FFE0000 — her dtb'de daima gecerli) —
                     // adayin dtb'sini dogrula, .text dokunmusluguna bagli kalma
-                    if (rdV(d2, 0x7FFE0000, probe, 16)) { useDtb = d2; via = sysc[c]; found = true; }
+                    if (rdV(d2, 0x7FFE0000, probe, 16)) { useDtb = d2; via = sysc[c]; found = true; lastCandDtb = d2; }
                     break;
                 }
             }
@@ -3560,12 +3651,21 @@ static int awBuildSsnMap(uint64_t dtb, const CuModule* mods, int nMods)
                 // v2.8: 4KB sayfa okumalari (64KB tek okuma motor tarafindan reddedilir)
                 uint32_t pf = rdVPages(useDtb, va, buf, len);
                 if (pf) readFails += pf;   // hatali sayfalar sifir doldu — kalanlar taranir
-                for (uint32_t i = 0; i + 11 <= len; i++) {
+                for (uint32_t i = 0; i + 23 <= len; i++) {
                     if (buf[i] != 0x4C || buf[i+1] != 0x8B || buf[i+2] != 0xD1) continue;      // mov r10,rcx
                     if (buf[i+3] != 0xB8) continue;                                            // mov eax,imm32
-                    if (buf[i+8] != 0x0F || buf[i+9] != 0x05 || buf[i+10] != 0xC3) continue;    // syscall; ret
                     uint32_t ssn; memcpy(&ssn, buf + i + 4, 4);
                     if (ssn > 0x1000) continue;
+                    // v2.9.6 KOK DUZELTMESI (02.12 saha: csrss'de 469 x '4C 8B D1 B8' mevcut ama
+                    // eski desen 0 eslesti): 18363 (1903/1909) stub'unda SSN ile syscall ARASINDA
+                    // KVAS testi var — 'F6 04 25 08 03 FE 7F 01 75 03' (SharedUserData+0x308).
+                    // Gercek yerlesim: 4C 8B D1 | B8 <SSN> | F6 04 25 .. 75 03 | 0F 05 | C3 | CD 2E C3,
+                    // yani syscall SSN'den +18'de. Eski desen (+8) yalniz 1903 ONCESI format.
+                    // Simdi '0F 05 C3' SSN'den sonraki +8..+20 penceresinde aranir.
+                    bool stubOk = false;
+                    for (uint32_t k = 8; k <= 20; k++)
+                        if (buf[i+k] == 0x0F && buf[i+k+1] == 0x05 && buf[i+k+2] == 0xC3) { stubOk = true; break; }
+                    if (!stubOk) continue;
                     rawHits++;   // v2.6: 16B hizalama varsayimi kaldirildi (12:53:02 saha: 0 stub —
                                  // stub blogu 16B hizali olmak ZORUNDA degil; desen yeterli dogrulama)
                     // tekrar (ayni stub iki kez gorulebilir — pencereler ust uste)
@@ -3599,6 +3699,15 @@ static int awBuildSsnMap(uint64_t dtb, const CuModule* mods, int nMods)
         }
     }
     if (g_awNSsn > 1) { qsort(g_awSsn, g_awNSsn, sizeof(AwSsnEntry), awSsnCmp); g_awSsnSorted = true; }
+    // v2.9.5: aday dtb'lerle de stub bulunamadiysa, adayin .text sayfalarinin
+    // PTE'lerini ham olarak dok — pagefile mi, gecis mi, sifir mi, ust seviye mi
+    if (g_awNSsn < 200 && lastCandDtb && rng[0].ok) {
+        uiLog("[x6] tani: aday dtb 0x%llX .text PTE dokumu (hedef 0x%llX ile ayni VA uzayi):",
+              (unsigned long long)lastCandDtb, (unsigned long long)dtb);
+        awPteDiagLog(lastCandDtb, rng[0].start, "aday-text-bas");
+        awPteDiagLog(lastCandDtb, rng[0].start + 0x40000, "aday-text+40K");
+        awPteDiagLog(lastCandDtb, rng[0].start + 0x9F000, "aday-text+9F0K");
+    }
     return g_awNSsn;
 }
 // r10 (stub+10) -> SSN kaydi; komsu fallback (Halo's Gate) + disaridan (direkt
@@ -4290,6 +4399,17 @@ static DWORD WINAPI uiOpThread(LPVOID pv)
                 uiLog("[Yol2] tur 1 tamam — VM devam + konuk VirtualAlloc yurutuyor (10 sn)");
                 awResumeCycle("Yol2", 10000);
                 if (!awSuspendCycle("Yol2")) break;
+                // v2.9.10 uyandi-denetimi: slot cave'de kaldiysa thread hic
+                // uyanmadi (sonsuz park) — VirtualAlloc=0'un sebebi bu olur
+                if (g_hjRipSlotGpa) {
+                    uint64_t slotNow = 0;
+                    rdP(g_hjRipSlotGpa, &slotNow, 8);
+                    uiLog("[Yol2] uyandi-denetimi: ripSlot=0x%llX (yama=0x%llX) — %s",
+                          (unsigned long long)slotNow, (unsigned long long)g_hjCave,
+                          slotNow == g_hjCave ? "HIÇ UYANMADI (slot yamada)"
+                                              : (slotNow ? "uyandi (slot degisti — yeni syscall yazdi)" : "slot sifir (?)"));
+                    g_hjRipSlotGpa = 0; g_hjCave = 0;
+                }
                 uint64_t page = 0;
                 rdV(dtb, dataCave + 0x40, &page, 8);
                 uiLog("[Yol2] VirtualAlloc = 0x%llX", (unsigned long long)page);
@@ -4627,9 +4747,27 @@ static int uiScanFirst(VgProcess* p, ScanType t, const char* val, const char* re
         if (wantHeap && inModule) continue;         // heap modunda yalniz modul-disi
         // bolgeyi 64KB parcalarla oku ve tara
         uint64_t sz = rg[r].vaEnd - rg[r].vaStart;
+        // v2.9.5: 64KB tek rdV cagrisi bir kotu sayfada BUTUN parcayi dusturuyordu
+        // (02.12 19:5x saha: csrss .text canli okunurken AOB taramasi 0 isabet —
+        // ~110/277 sayfa PTE=0/demand-zero oldugundan her 64KB parca >=1 kotu
+        // sayfa iceriyor, hepsi atlaniyordu). Sifir icermeyen AOB desenlerinde
+        // sayfa sayfa oku (kotu sayfa SIFIR dolar — desen eslesmez); deger
+        // taramalari VE tumuyle sifir desenlerde eski davranis (parca atla —
+        // sifir dolgu yanlis isabet uretir).
+        bool canPageFill = false;
+        if (t == SC_AOB) {
+            // desen en az bir SIFIR OLMAYAN bayt iceriyor mu? (evet → sifir dolgu
+            // eslesme uretmez → kotu sayfalari sifirla ve taramaya devam et)
+            for (int k = 0; k < patLen; k++) if (pat[k]) { canPageFill = true; break; }
+        }
         for (uint64_t off = 0; off < sz && g_nHits < 4096; off += 0x10000) {
             uint32_t chunk = (uint32_t)((sz - off) < 0x10000 ? (sz - off) : 0x10000);
-            if (!rdV(p->dtb, rg[r].vaStart + off, buf, chunk)) continue;
+            if (canPageFill) {
+                uint32_t pf = rdVPages(p->dtb, rg[r].vaStart + off, buf, chunk);
+                (void)pf;   // hatali sayfalar sifir doldu — desen sifir eslesmez
+            } else {
+                if (!rdV(p->dtb, rg[r].vaStart + off, buf, chunk)) continue;
+            }
             total += chunk;
             for (uint32_t i = 0; i + (uint32_t)width <= chunk && g_nHits < 4096; i++) {
                 bool match = false; char vout[64] = "";
@@ -4708,7 +4846,7 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
     // ---- bağlantısızlar ----
     if (!strcmp(path, "/api/ping")) {
         apiResp(j, 1); jsNum(j, "port", g_port);
-        jsStr(j, "ver", "v2.9");
+        jsStr(j, "ver", "v2.9.10");
         jsStr(j, "mode", g_fileMode ? "file" : "live");
         jsNum(j, "busy", g_busy); jsNum(j, "scanning", g_scanning);
         apiDone(j); return;
@@ -4752,7 +4890,7 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
     if (!strcmp(path, "/api/events")) {
         uint32_t sinceSeq = (uint32_t)strtoul(qGet(q, "seq") ? qGet(q, "seq") : "0", NULL, 10);
         apiResp(j, 1);
-        jsStr(j, "ver", "v2.9");
+        jsStr(j, "ver", "v2.9.10");
         EnterCriticalSection(&g_evCs);
         uint32_t cur = g_evSeq;
         if (cur > sinceSeq && cur - sinceSeq > 256) sinceSeq = cur - 256;
