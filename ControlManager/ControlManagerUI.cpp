@@ -1123,23 +1123,49 @@ static int hjRun(const VgProcess* p, CuModule* mods, int nMods, const char* pref
 
     // exec mağarası
     uint64_t cave = 0; uint32_t caveLen = 0; char caveOwner[40] = {0};
-    if (!cuFindCave(p->dtb, mods, nMods, preferDll, &cave, &caveLen, caveOwner, caveForce, caveMin)) {
-        printf("[6] HATA: exec bolum sonunda %u+ bayt olum dolgu bulunamadi (ic bolge taramasi da tukendi)\n", caveMin);
-        return 1;
-    }
-    printf("[6] CODE CAVE: 0x%llX (%u bayt, sahibi: %s)\n",
-           (unsigned long long)cave, caveLen, caveOwner);
-
-    // veri mağarası (istendiyse)
     uint64_t dataCave = 0;
-    if (dataNeed) {
-        char dOwner[40] = {0}; uint32_t dLen = 0;
-        if (!cuFindDataCave(p->dtb, mods, nMods, (uint32_t)dataNeed, &dataCave, &dLen, dOwner)) {
-            printf("[6] HATA: RW bolum sonu %u bayt veri magarasi bulunamadi\n", (uint32_t)dataNeed);
+    bool stackCave = false;
+    if (!cuFindCave(p->dtb, mods, nMods, preferDll, &cave, &caveLen, caveOwner, caveForce, caveMin)) {
+        // v2.9.2: bolum sonu magaralari hedef surecte PTE=0 olabilir (demand-zero —
+        // surec o sayfaya hic dokunmamis; 18:11 saha kaniti: PTE=0000000000000000).
+        // Hijack edilen thread'in KENDI stack'i daima private+resident: kodu
+        // RSP-0x800'e, veriyi RSP-0x400'e yaz (aktif kullanimin ve call-itmesinin
+        // (RSP-8..-0x30) altinda; probe ile resident oldugunu dogrula).
+        uint64_t sCode = ((F.rsp - 0x800) & ~15ull);
+        uint64_t sData = ((F.rsp - 0x400) & ~15ull);
+        uint8_t probe[288];
+        if (isUserPtr(F.rsp) && rdV(p->dtb, sCode, probe, 288)
+            && (!dataNeed || rdV(p->dtb, sData, probe, 64))) {
+            cave = sCode; caveLen = 0x400; strcpy(caveOwner, "stack(RSP-0x800)");
+            if (dataNeed) { dataCave = sData; stackCave = true; }
+            printf("[6] STACK CAVE: kod 0x%llX (RSP 0x%llX - 0x800) — bolum magaralari PTE=0\n",
+                   (unsigned long long)cave, (unsigned long long)F.rsp);
+        } else {
+            printf("[6] HATA: exec bolum sonunda %u+ bayt olum dolgu bulunamadi (stack yedegi de resident degil)\n", caveMin);
             return 1;
         }
-        printf("[6] VERI CAVE: 0x%llX (%u bayt, sahibi: %s .data-sonu)\n",
-               (unsigned long long)dataCave, dLen, dOwner);
+    }
+
+    // veri mağarası (istendiyse)
+    if (dataNeed && !stackCave) {
+        char dOwner[40] = {0}; uint32_t dLen = 0;
+        if (!cuFindDataCave(p->dtb, mods, nMods, (uint32_t)dataNeed, &dataCave, &dLen, dOwner)) {
+            // v2.9.2: stack yedegi (kod magarasi stack degilse)
+            uint64_t sData = ((F.rsp - 0x400) & ~15ull);
+            uint8_t probe[64];
+            if (isUserPtr(F.rsp) && rdV(p->dtb, sData, probe, 64)) {
+                dataCave = sData;
+                printf("[6] VERI CAVE (stack): 0x%llX (RSP-0x400)\n", (unsigned long long)dataCave);
+            } else {
+                printf("[6] HATA: RW bolum sonu %u bayt veri magarasi bulunamadi\n", (uint32_t)dataNeed);
+                return 1;
+            }
+        } else {
+            printf("[6] VERI CAVE: 0x%llX (%u bayt, sahibi: %s .data-sonu)\n",
+                   (unsigned long long)dataCave, dLen, dOwner);
+        }
+    }
+    if (dataNeed) {
         if (dataCaveOut) *dataCaveOut = dataCave;
         // v1.6: sonuc yakalama slotlari — emit'ten ONCE cozulur
         // (+0x10: cikis isaretcisi, orn. VirtualProtect &oldProt; +0x40: RAX donusu)
@@ -3429,82 +3455,148 @@ static int awSsnCmp(const void* a, const void* b)
     return x < y ? -1 : x > y ? 1 : 0;
 }
 // modul .text bolumunu tarayip stublari doldur (adi: export geri-cozumlemesi)
+// v2.9.1 tani: 4 seviyenin HAM girisini logla (hangi seviye kiriliyor gorunsun)
+static void awPteDiagLog(uint64_t dtb, uint64_t va, const char* tag)
+{
+    uint64_t pml4i = (va >> 39) & 0x1FF, pdpti = (va >> 30) & 0x1FF,
+             pdi    = (va >> 21) & 0x1FF, pti    = (va >> 12) & 0x1FF;
+    uint64_t a = 0, b = 0, c = 0, d = 0;
+    bool oka = false, okb = false, okc = false, okd = false;
+    {
+        EngLock L;
+        oka = rdP(dtb + pml4i * 8, &a, 8);
+        if (oka && (a & 1)) okb = rdP((a & 0x000FFFFFFFFFF000ull) + pdpti * 8, &b, 8);
+        if (okb && (b & 1)) okc = rdP((b & 0x000FFFFFFFFFF000ull) + pdi * 8, &c, 8);
+        if (okc && (c & 1) && !(c & 0x80)) okd = rdP((c & 0x000FFFFFFFFFF000ull) + pti * 8, &d, 8);
+    }
+    uiLog("[tani %s] va=0x%llX dtb=0x%llX | PML4E=%016llX(%d) PDPT=%016llX(%d) PD=%016llX(%d,PS=%u) PTE=%016llX(%d)",
+          tag, (unsigned long long)va, (unsigned long long)dtb,
+          (unsigned long long)a, oka, (unsigned long long)b, okb,
+          (unsigned long long)c, okc, (unsigned)((c >> 7) & 1),
+          (unsigned long long)d, okd);
+}
 static int awBuildSsnMap(uint64_t dtb, const CuModule* mods, int nMods)
 {
     g_awNSsn = 0; g_awSsnDtb = dtb; g_awSsnSorted = false;
     static const char* want[2] = { "ntdll.dll", "win32u.dll" };
-    for (int w = 0; w < 2; w++) {
-        const CuModule* m = NULL;
-        for (int i = 0; i < nMods; i++) if (!_stricmp(mods[i].name, want[w])) { m = &mods[i]; break; }
-        if (!m || m->size < 0x1000) continue;
-        // bolum tablosu: .text araligi
-        int32_t e = 0;
-        if (!cuReadNtHeaders(dtb, m->base, &e)) continue;
-        uint16_t nSec = 0; uint16_t optSz = 0;
-        if (!rdV(dtb, m->base + e + 6, &nSec, 2) || !rdV(dtb, m->base + e + 0x14, &optSz, 2)) continue;
-        if (!nSec || nSec > 96) continue;
-        uint64_t secTab = m->base + e + 0x18 + optSz;
-        uint64_t textStart = 0, textEnd = 0;
-        for (int s = 0; s < nSec; s++) {
-            char nm[9] = {0};
-            rdV(dtb, secTab + (uint64_t)s * 0x28, nm, 8);
-            uint32_t vsize = 0, vaddr = 0;
-            rdV(dtb, secTab + (uint64_t)s * 0x28 + 8, &vsize, 4);
-            rdV(dtb, secTab + (uint64_t)s * 0x28 + 12, &vaddr, 4);
-            if (!strcmp(nm, ".text")) {
-                textStart = m->base + vaddr;
-                textEnd = textStart + (vsize ? vsize : 0x1000);
-                break;
+    // v2.9.2: .text tarama gövdesi — dtb parametreli (hedef VE sistem süreçleriyle
+    // çağrılır; ntdll/win32u baz adresi boot başına sabittir, VA'lar tüm süreçlerde aynı)
+    struct AwTextRange { const CuModule* m; uint64_t start, end; bool ok; };
+    AwTextRange rng[2] = {};
+    uint64_t sysTried = 0;
+    // özgün dtb ile tara
+    for (int pass = 0; pass < 2 && g_awNSsn < 200; pass++) {
+        uint64_t useDtb = dtb;
+        const char* via = "hedef";
+        if (pass == 1) {
+            // v2.9.2: hedef sürecin .text sayfaları PTE=0 olabilir (demand-zero — süreç
+            // hiç dokunmamış; 18:11 saha: PML4E/PDPT/PD sağlam, PTE=0000000000000000).
+            // Syscall stub sayfaları sistem süreçlerinde daima eşili — csrss/lsass dtb'siyle
+            // AYNI VA aralığını yeniden tara.
+            static const char* sysc[] = { "csrss.exe", "lsass.exe", "services.exe",
+                                          "dwm.exe", "winlogon.exe", "svchost.exe", NULL };
+            bool found = false;
+            for (int c = 0; sysc[c] && !found; c++) {
+                for (int i = 0; i < (int)g_nProcs; i++) {
+                    if (_stricmp(g_procs[i].name, sysc[c]) || g_procs[i].dtb == dtb) continue;
+                    uint64_t d2 = g_procs[i].dtb;
+                    if (sysTried & (1ull << c)) continue;
+                    sysTried |= (1ull << c);
+                    uint8_t probe[16] = {0};
+                    // v2.9.2 duzeltme: probe .text BASLANGICINA (zaten PTE=0 olabilir!) degil
+                    // KUSER_SHARED_DATA'ya (0x7FFE0000 — her dtb'de daima gecerli) —
+                    // adayin dtb'sini dogrula, .text dokunmusluguna bagli kalma
+                    if (rdV(d2, 0x7FFE0000, probe, 16)) { useDtb = d2; via = sysc[c]; found = true; }
+                    break;
+                }
+            }
+            if (!found) break;
+        }
+        for (int w = 0; w < 2; w++) {
+            const CuModule* m = NULL;
+            for (int i = 0; i < nMods; i++) if (!_stricmp(mods[i].name, want[w])) { m = &mods[i]; break; }
+            if (!m || m->size < 0x1000) continue;
+            if (pass == 0) {
+                // bolum tablosu: .text araligi (bir kez, hedef dtb ile coz)
+                int32_t e = 0;
+                if (!cuReadNtHeaders(dtb, m->base, &e)) continue;
+                uint16_t nSec = 0; uint16_t optSz = 0;
+                if (!rdV(dtb, m->base + e + 6, &nSec, 2) || !rdV(dtb, m->base + e + 0x14, &optSz, 2)) continue;
+                if (!nSec || nSec > 96) continue;
+                uint64_t secTab = m->base + e + 0x18 + optSz;
+                rng[w].m = m; rng[w].ok = false;
+                for (int s = 0; s < nSec; s++) {
+                    char nm[9] = {0};
+                    rdV(dtb, secTab + (uint64_t)s * 0x28, nm, 8);
+                    uint32_t vsize = 0, vaddr = 0;
+                    rdV(dtb, secTab + (uint64_t)s * 0x28 + 8, &vsize, 4);
+                    rdV(dtb, secTab + (uint64_t)s * 0x28 + 12, &vaddr, 4);
+                    if (!strcmp(nm, ".text")) {
+                        rng[w].start = m->base + vaddr;
+                        rng[w].end = rng[w].start + (vsize ? vsize : 0x1000);
+                        rng[w].ok = true;
+                        break;
+                    }
+                }
+                if (!rng[w].ok || rng[w].end - rng[w].start < 0x10000) {
+                    uiLog("[x6] %s: .text bolumu bulunamadi — SSN haritasina katki yok", want[w]);
+                    rng[w].ok = false;
+                    continue;
+                }
+                uiLog("[x6] %s: .text 0x%llX-0x%llX (%llu KB) taraniyor...", want[w],
+                      (unsigned long long)rng[w].start, (unsigned long long)rng[w].end,
+                      (unsigned long long)((rng[w].end - rng[w].start) >> 10));
+            }
+            if (!rng[w].ok) continue;
+            if (pass == 1) uiLog("[x6] %s .text yeniden taraniyor: %s dtb 0x%llX (hedef .text PTE=0)", want[w], via, (unsigned long long)useDtb);
+            // 64KB parcalar halinde tara
+            const uint32_t CH = 0x10000;
+            uint8_t* buf = (uint8_t*)HeapAlloc(GetProcessHeap(), 0, CH + 16);
+            if (!buf) continue;
+            int rawHits = 0, readFails = 0;
+            for (uint64_t va = rng[w].start; va < rng[w].end && g_awNSsn < 620; va += CH - 16) {
+                uint64_t chunkEnd = va + CH; if (chunkEnd > rng[w].end) chunkEnd = rng[w].end;
+                uint32_t len = (uint32_t)(chunkEnd - va);
+                // v2.8: 4KB sayfa okumalari (64KB tek okuma motor tarafindan reddedilir)
+                uint32_t pf = rdVPages(useDtb, va, buf, len);
+                if (pf) readFails += pf;   // hatali sayfalar sifir doldu — kalanlar taranir
+                for (uint32_t i = 0; i + 11 <= len; i++) {
+                    if (buf[i] != 0x4C || buf[i+1] != 0x8B || buf[i+2] != 0xD1) continue;      // mov r10,rcx
+                    if (buf[i+3] != 0xB8) continue;                                            // mov eax,imm32
+                    if (buf[i+8] != 0x0F || buf[i+9] != 0x05 || buf[i+10] != 0xC3) continue;    // syscall; ret
+                    uint32_t ssn; memcpy(&ssn, buf + i + 4, 4);
+                    if (ssn > 0x1000) continue;
+                    rawHits++;   // v2.6: 16B hizalama varsayimi kaldirildi (12:53:02 saha: 0 stub —
+                                 // stub blogu 16B hizali olmak ZORUNDA degil; desen yeterli dogrulama)
+                    // tekrar (ayni stub iki kez gorulebilir — pencereler ust uste)
+                    bool dup = false;
+                    for (int k = 0; k < g_awNSsn && !dup; k++)
+                        if (g_awSsn[k].stubVa == va + i || g_awSsn[k].ssn == ssn) dup = true;
+                    if (dup) continue;
+                    AwSsnEntry& E = g_awSsn[g_awNSsn];
+                    E.ssn = ssn; E.stubVa = va + i;
+                    E.name[0] = 0;
+                    cuResolveNtName(useDtb, m->base, va + i, E.name, 47);
+                    if (!E.name[0]) _snprintf(E.name, 47, "SSN_0x%X", ssn);
+                    g_awNSsn++;
+                }
+            }
+            HeapFree(GetProcessHeap(), 0, buf);
+            uiLog("[x6] %s: %u desen eslesmesi, %u benzersiz stub, %u okuma hatasi (dtb: %s)", want[w], rawHits, g_awNSsn, readFails, pass == 0 ? "hedef" : via);
+            if (pass == 0) {
+                // v2.9 tanı: yedek yürüyüş ne kadar devrede + ilk PTE nasıl görünüyordu
+                uiLog("[x6] tani: yedek yuruyus %ld rdV'de devrede | ilk PTE=0x%llX (P=%u T=%u proto=%u)",
+                      InterlockedExchange(&g_awRdFb, g_awRdFb),   // okuma (sifirlamadan once)
+                      (unsigned long long)g_awPteDiag,
+                      (unsigned)(g_awPteDiag & 1), (unsigned)((g_awPteDiag >> 11) & 1),
+                      (unsigned)((g_awPteDiag >> 10) & 1));
+                InterlockedExchange(&g_awRdFb, 0); g_awPteDiag = 0;
+                if (g_awNSsn == 0) {                     // v2.9.1: seviye-seviye ham döküm
+                    awPteDiagLog(dtb, rng[w].start, "text-bas");
+                    awPteDiagLog(dtb, m->base, "baslik-ctrl");
+                }
             }
         }
-        if (!textStart || textEnd - textStart < 0x10000) {
-            uiLog("[x6] %s: .text bolumu bulunamadi (nSec=%u e=0x%X) — SSN haritasi bos kalir", want[w], nSec, e);
-            continue;
-        }
-        uiLog("[x6] %s: .text 0x%llX-0x%llX (%llu KB) taraniyor...", want[w],
-              (unsigned long long)textStart, (unsigned long long)textEnd,
-              (unsigned long long)((textEnd - textStart) >> 10));
-        // 64KB parcalar halinde tara
-        const uint32_t CH = 0x10000;
-        uint8_t* buf = (uint8_t*)HeapAlloc(GetProcessHeap(), 0, CH + 16);
-        if (!buf) continue;
-        int rawHits = 0, readFails = 0;
-        for (uint64_t va = textStart; va < textEnd && g_awNSsn < 620; va += CH - 16) {
-            uint64_t chunkEnd = va + CH; if (chunkEnd > textEnd) chunkEnd = textEnd;
-            uint32_t len = (uint32_t)(chunkEnd - va);
-            // v2.8: 4KB sayfa okumalari (64KB tek okuma motor tarafindan reddedilir)
-            uint32_t pf = rdVPages(dtb, va, buf, len);
-            if (pf) readFails += pf;   // hatali sayfalar sifir doldu — kalanlar taranir
-            for (uint32_t i = 0; i + 11 <= len; i++) {
-                if (buf[i] != 0x4C || buf[i+1] != 0x8B || buf[i+2] != 0xD1) continue;      // mov r10,rcx
-                if (buf[i+3] != 0xB8) continue;                                            // mov eax,imm32
-                if (buf[i+8] != 0x0F || buf[i+9] != 0x05 || buf[i+10] != 0xC3) continue;    // syscall; ret
-                uint32_t ssn; memcpy(&ssn, buf + i + 4, 4);
-                if (ssn > 0x1000) continue;
-                rawHits++;   // v2.6: 16B hizalama varsayimi kaldirildi (12:53:02 saha: 0 stub —
-                             // stub blogu 16B hizali olmak ZORUNDA degil; desen yeterli dogrulama)
-                // tekrar (ayni stub iki kez gorulebilir — pencereler ust uste)
-                bool dup = false;
-                for (int k = 0; k < g_awNSsn && !dup; k++)
-                    if (g_awSsn[k].stubVa == va + i || g_awSsn[k].ssn == ssn) dup = true;
-                if (dup) continue;
-                AwSsnEntry& E = g_awSsn[g_awNSsn];
-                E.ssn = ssn; E.stubVa = va + i;
-                E.name[0] = 0;
-                cuResolveNtName(dtb, m->base, va + i, E.name, 47);
-                if (!E.name[0]) _snprintf(E.name, 47, "SSN_0x%X", ssn);
-                g_awNSsn++;
-            }
-        }
-        HeapFree(GetProcessHeap(), 0, buf);
-        uiLog("[x6] %s: %u desen eslesmesi, %u benzersiz stub, %u okuma hatasi", want[w], rawHits, g_awNSsn, readFails);
-        // v2.9 tanı: yedek yürüyüş ne kadar devrede + ilk PTE nasıl görünüyordu
-        uiLog("[x6] tani: yedek yuruyus %ld rdV'de devrede | ilk PTE=0x%llX (P=%u T=%u proto=%u)",
-              InterlockedExchange(&g_awRdFb, g_awRdFb),   // okuma (sifirlamadan once)
-              (unsigned long long)g_awPteDiag,
-              (unsigned)(g_awPteDiag & 1), (unsigned)((g_awPteDiag >> 11) & 1),
-              (unsigned)((g_awPteDiag >> 10) & 1));
-        InterlockedExchange(&g_awRdFb, 0); g_awPteDiag = 0;
     }
     if (g_awNSsn > 1) { qsort(g_awSsn, g_awNSsn, sizeof(AwSsnEntry), awSsnCmp); g_awSsnSorted = true; }
     return g_awNSsn;
