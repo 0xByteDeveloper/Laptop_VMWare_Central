@@ -3485,10 +3485,10 @@ static int awBuildSsnMap(uint64_t dtb, const CuModule* mods, int nMods)
     AwTextRange rng[2] = {};
     uint64_t sysTried = 0;
     // özgün dtb ile tara
-    for (int pass = 0; pass < 2 && g_awNSsn < 200; pass++) {
+    for (int pass = 0; pass < 7 && (pass < 2 || g_awNSsn < 200); pass++) {
         uint64_t useDtb = dtb;
         const char* via = "hedef";
-        if (pass == 1) {
+        if (pass >= 1) {
             // v2.9.2: hedef sürecin .text sayfaları PTE=0 olabilir (demand-zero — süreç
             // hiç dokunmamış; 18:11 saha: PML4E/PDPT/PD sağlam, PTE=0000000000000000).
             // Syscall stub sayfaları sistem süreçlerinde daima eşili — csrss/lsass dtb'siyle
@@ -3548,7 +3548,7 @@ static int awBuildSsnMap(uint64_t dtb, const CuModule* mods, int nMods)
                       (unsigned long long)((rng[w].end - rng[w].start) >> 10));
             }
             if (!rng[w].ok) continue;
-            if (pass == 1) uiLog("[x6] %s .text yeniden taraniyor: %s dtb 0x%llX (hedef .text PTE=0)", want[w], via, (unsigned long long)useDtb);
+            if (pass >= 1) uiLog("[x6] %s .text yeniden taraniyor: %s dtb 0x%llX (hedef .text PTE=0)", want[w], via, (unsigned long long)useDtb);
             // 64KB parcalar halinde tara
             const uint32_t CH = 0x10000;
             uint8_t* buf = (uint8_t*)HeapAlloc(GetProcessHeap(), 0, CH + 16);
