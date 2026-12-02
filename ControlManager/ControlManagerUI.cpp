@@ -214,8 +214,16 @@ static bool rdP(uint64_t gpa, void* buf, uint32_t len)
 { if (!vgReadPhys) return false; EngLock L; return vgReadPhys(gpa, buf, len) == 0; }
 static bool wrP(uint64_t gpa, const void* buf, uint32_t len)
 { if (!vgWritePhys) return false; EngLock L; return vgWritePhys(gpa, buf, len) == 0; }
+static bool awVa2Gpa(uint64_t dtb, uint64_t va, uint64_t* gpaOut, int depth);   // v2.9.21 ileri bildirim
 static bool v2pOK(uint64_t dtb, uint64_t va)
-{ if (!vgVirt2Phys) return false; EngLock L; uint64_t g; return vgVirt2Phys(dtb, va, &g) == 0; }
+{
+    { EngLock L; uint64_t g; if (vgVirt2Phys && vgVirt2Phys(dtb, va, &g) == 0) return true; }
+    // v2.9.21 (21:52 saha: frame taramasi 0 — hedefin PTE gorunumu kiprilik;
+    // motor yalniz P=1 kabul eder, gecis sayfasini reddeder). Kendi yuruyusumuz
+    // (gecis + prototip + buyuk sayfa) — paylasik ntdll sayfalari geciste durur.
+    uint64_t g2 = 0;
+    return awVa2Gpa(dtb, va, &g2, 0);
+}
 
 // v2.9: dtb ile VA -> GPA. depth=0 normal; proto PTE takibi icin 1.
 static bool awVa2Gpa(uint64_t dtb, uint64_t va, uint64_t* gpaOut, int depth)
@@ -986,7 +994,22 @@ static int cuScanFrames(const VgProcess* p, const CuModule* mods, int nMods,
                 if (!isUserPtr(rip) || !isUserPtr(rsp)) continue;
                 if (efl == 0 || !(efl & 2) || (efl >> 24) != 0) continue;
                 if (!v2pOK(p->dtb, rsp)) continue;   // yığın bu sürece ait mi?
-                if (!v2pOK(p->dtb, rip)) continue;
+                // v2.9.23 (21:56 saha: 2048 MB tarandi ama 0 aday — hedefin PTE
+                // gorunumu PAGEFILE'a kiprilmisti): RIP sayfasi PAYLASIK ntdll/win32u
+                // stub blogu — hedefin gorunumuyle cozunmuyorsa SICAK gorunumlu
+                // sistem sureclerinin dtb'siyle dene (csrss'in calisma kumesinde
+                // P=1 durur; 21:44 saha: MZ csrss/sihost'tan OK, explorer'dan HATA).
+                bool ripOK = v2pOK(p->dtb, rip);
+                if (!ripOK) {
+                    for (uint32_t k = 0; k < (uint32_t)g_nProcs && !ripOK; k++) {
+                        if (g_procs[k].dtb == p->dtb) continue;
+                        if (_stricmp(g_procs[k].name, "csrss.exe") &&
+                            _stricmp(g_procs[k].name, "sihost.exe") &&
+                            _stricmp(g_procs[k].name, "winlogon.exe")) continue;
+                        ripOK = v2pOK(g_procs[k].dtb, rip);
+                    }
+                }
+                if (!ripOK) continue;
                 CuFrame& f = out[n];
                 f.rip = rip; f.rsp = rsp; f.eflags = efl;
                 f.ripSlotGpa = rg.gpaStart + off + i;
@@ -1043,6 +1066,9 @@ struct HjArgs {
                                 // VirtualAlloc=0; koşmadı mı, koştu-da-fail mi ayrımı)
     bool     touchRaxPage;      // v2.9.12: çağrı sonrası [rax]=1 dokunuşu (demand-zero
                                 // sayfayı konukta materialize eder — 20:27 saha: "sayfa yazilamadi")
+    uint32_t touchExtraOff;     // v2.9.17: 0 değilse [rax+touchExtraOff]=1 de dokun —
+                                // AW kurulumunda stub sayfası (+0x1000) demand-zero kalıyordu
+                                // (21:20 saha: hdr=OK stub=HATA; her yazılacak sayfa dokunulmalı)
     bool     dry;
     bool     yes;
 };
@@ -1076,10 +1102,19 @@ static bool hjEmitShellcode(uint8_t* sc, uint32_t* snOut, const HjArgs* H)
             // yok) → dosya modundan yazilamaz ("sayfa yazilamadi", 20:27 saha).
             // Konukta 1 bayt dokunus: sayfa hatasi → bellek yoneticisi cerceveyi
             // gercekten atar → PTE gecerli → wrV calisir.
-            //   test rax,rax; jz +3; mov byte [rax],1
-            sc[sn++] = 0x48; sc[sn++] = 0x85; sc[sn++] = 0xC0;    // test rax,rax
-            sc[sn++] = 0x74; sc[sn++] = 0x03;                     // jz +3
-            sc[sn++] = 0xC6; sc[sn++] = 0x00; sc[sn++] = 0x01;    // mov byte [rax],1
+            // v2.9.17: touchExtraOff doluysa ikinci sayfa da dokunulur (21:20 saha:
+            // hdr=OK stub=HATA — yalniz ilk sayfa dokunulmustu, stub sayfasi
+            // +0x1000 demand-zero kaldi).
+            //   test rax,rax; jz +(3+extra); mov byte [rax],1; [mov byte [rax+off32],1]
+            uint32_t extra = H->touchExtraOff ? 7u : 0u;
+            sc[sn++] = 0x48; sc[sn++] = 0x85; sc[sn++] = 0xC0;              // test rax,rax
+            sc[sn++] = 0x74; sc[sn++] = (uint8_t)(3 + extra);               // jz +(3+extra)
+            sc[sn++] = 0xC6; sc[sn++] = 0x00; sc[sn++] = 0x01;              // mov byte [rax],1
+            if (extra) {
+                sc[sn++] = 0xC6; sc[sn++] = 0x80;                          // mov byte [rax+imm32],1
+                memcpy(sc + sn, &H->touchExtraOff, 4); sn += 4;
+                sc[sn++] = 0x01;
+            }
         }
         sc[sn++] = 0x48; sc[sn++] = 0x83; sc[sn++] = 0xC4; sc[sn++] = 0x28;
         sc[sn++] = 0xC3;
@@ -3628,21 +3663,27 @@ static int awBuildSsnMap(uint64_t dtb, const CuModule* mods, int nMods)
             const CuModule* m = NULL;
             for (int i = 0; i < nMods; i++) if (!_stricmp(mods[i].name, want[w])) { m = &mods[i]; break; }
             if (!m || m->size < 0x1000) continue;
-            if (pass == 0) {
-                // bolum tablosu: .text araligi (bir kez, hedef dtb ile coz)
+            if (pass == 0 || !rng[w].ok) {
+                // v2.9.21 KRITIK DUZELTME (21:42 saha: 3 denemede 0 stub — aday
+                // pas'larda bolum cozumu HIC YAPILMIYORDU (pass==0 kosulu hedef
+                // dtb'yle bir kez dusuyordu; hedefin header/section sayfasi
+                // pagefile'a kiprilmissa TUM kurtarma paslari sessizce bos
+                // donuyordu). Cozum: rng cozulmediyse HER pas'ta, O PASIN dtb'si
+                // (hedef ya da aday) ile yeniden coz — ntdll sayfalari PAYLASIK,
+                // saglikli bir dtb'den daima okunur (21:44 saha: csrss/sihost MZ OK).
                 int32_t e = 0;
-                if (!cuReadNtHeaders(dtb, m->base, &e)) continue;
+                if (!cuReadNtHeaders(useDtb, m->base, &e)) continue;
                 uint16_t nSec = 0; uint16_t optSz = 0;
-                if (!rdV(dtb, m->base + e + 6, &nSec, 2) || !rdV(dtb, m->base + e + 0x14, &optSz, 2)) continue;
+                if (!rdV(useDtb, m->base + e + 6, &nSec, 2) || !rdV(useDtb, m->base + e + 0x14, &optSz, 2)) continue;
                 if (!nSec || nSec > 96) continue;
                 uint64_t secTab = m->base + e + 0x18 + optSz;
                 rng[w].m = m; rng[w].ok = false;
                 for (int s = 0; s < nSec; s++) {
                     char nm[9] = {0};
-                    rdV(dtb, secTab + (uint64_t)s * 0x28, nm, 8);
+                    rdV(useDtb, secTab + (uint64_t)s * 0x28, nm, 8);
                     uint32_t vsize = 0, vaddr = 0;
-                    rdV(dtb, secTab + (uint64_t)s * 0x28 + 8, &vsize, 4);
-                    rdV(dtb, secTab + (uint64_t)s * 0x28 + 12, &vaddr, 4);
+                    rdV(useDtb, secTab + (uint64_t)s * 0x28 + 8, &vsize, 4);
+                    rdV(useDtb, secTab + (uint64_t)s * 0x28 + 12, &vaddr, 4);
                     if (!strcmp(nm, ".text")) {
                         rng[w].start = m->base + vaddr;
                         rng[w].end = rng[w].start + (vsize ? vsize : 0x1000);
