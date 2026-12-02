@@ -3188,10 +3188,593 @@ static void uiEv(const char* fmt, ...)
     uiLog("[OLAY] %s", tmp);           // GENEL LOG'a da düşsün
 }
 
+// ============================================================================
+// x6 API İZLE — Yol 2 (ProcessInstrumentationCallback) + Yol 3 (ETW NT Kernel Logger)
+// v2.5. SIFIR SURUCU / debugStub YOK:
+//   Yol 2: hedef surecin KPROCESS->InstrumentationCallback alanina (+0x2D0, 18363
+//          vergilius dogrulamasi) konuk user-mode RWX sayfamizdaki kucuk bir stub
+//          yazilir. Kernel her syscall BITISINDE (KiSystemServiceExit) RIP'i
+//          stub'a yonlendirir: R10=donus adresi (ntdll stub+10), RAX=NTSTATUS,
+//          RSP=dokunulmamis. Stub [RSP]'den cagirani da okuyup 32B'lik olayi
+//          lock-free halka tampona yazar, jmp r10 ile devam eder. PatchGuard
+//          KPROCESS verisine ve user-mode'a dokunmaz — SSDT yamasi YOK.
+//   Yol 3: konukta hijack ile ntdll!RtlAdjustPrivilege(SeSystemProfile=11) +
+//          ntdll!NtTraceControl(1=Start) cagriliyor (SystemTraceControlGuid,
+//          "NT Kernel Logger", SYSTEMCALL bayragi). Kernel kendi
+//          WMI_LOGGER_CONTEXT/WMI_BUFFER_HEADER tamponlarina SysClEnter/SysClExit/
+//          CSwitch yazar; biz bu tamponlari host'tan RAM'den okuyuz — konukta
+//          TUKEtici yok. TID, CSwitch korelasyonuyla cozulur (klasik ETW yolu).
+// ============================================================================
+#define AW_MAGIC        0x32574D4143ULL       // 'CMAW2'
+#define AW_PAGE_SIZE    0x10000               // valloc: 64 KB RWX
+#define AW_STUB_OFF     0x1000
+#define AW_RING_OFF     0x2000
+#define AW_CBINFO_OFF   0x40
+#define AW_ENTS         1024                  // halka girdisi (32B x 1024 = 32 KB)
+// konuk sayfa duzeni: +0x00 AwHdr(0x40) +0x40 cbInfo(8B) +0x1000 stub +0x2000 ring
+#pragma pack(push,1)
+struct AwHdr {
+    uint64_t magic;          // +0x00
+    uint64_t stubVa;         // +0x08
+    uint64_t ringVa;         // +0x10
+    uint32_t ringEnts;       // +0x18
+    uint32_t entrySize;      // +0x1C
+    uint32_t writeIdx;       // +0x20 (lock xadd dword — konuk sayar)
+    uint32_t pad;            // +0x24
+    uint64_t reserved[3];    // +0x28
+};
+struct AwEvt {               // 32B — stub tarafindan yazilir
+    uint64_t stubRet;        // R10: ntdll stub+10 (SSN turetimi)
+    uint64_t nts;            // RAX: NTSTATUS
+    uint64_t callerRet;      // [RSP]: cagiranin donus adresi
+    uint64_t tid;            // gs:[0x48]
+};
+#pragma pack(pop)
+
+// guest stub — hand-assembled x64 (kaynak: dobutusla dogrulanan kurallar:
+// callback girisinde RAX=STATUS korunmali, R10 hedef, RCX/RDX/R8/R9/R11 serbest)
+static uint32_t awEmitStub(uint8_t* sc, uint64_t hdrVa, uint64_t ringVa)
+{
+    uint32_t n = 0;
+    auto imm64 = [&](uint64_t v){ memcpy(sc + n, &v, 8); n += 8; };
+    sc[n++]=0x48; sc[n++]=0xB9; imm64(hdrVa);              // mov rcx, hdr
+    sc[n++]=0x41; sc[n++]=0xBB; sc[n++]=0x01; sc[n++]=0x00; sc[n++]=0x00; sc[n++]=0x00; // mov r11d,1
+    sc[n++]=0xF0; sc[n++]=0x44; sc[n++]=0x0F; sc[n++]=0xC1; sc[n++]=0x59; sc[n++]=0x20; // lock xadd [rcx+0x20],r11d
+    sc[n++]=0x65; sc[n++]=0x4C; sc[n++]=0x8B; sc[n++]=0x0C; sc[n++]=0x25; sc[n++]=0x48; sc[n++]=0x00; sc[n++]=0x00; sc[n++]=0x00; // mov r9, gs:[0x48]
+    sc[n++]=0x45; sc[n++]=0x89; sc[n++]=0xD8;              // mov r8d, r11d (GNU as ile bayt-bayt dogrulandi)
+    sc[n++]=0x41; sc[n++]=0x81; sc[n++]=0xE0; uint32_t m=AW_ENTS-1; memcpy(sc+n,&m,4); n+=4; // and r8d, ENTS-1
+    sc[n++]=0x4D; sc[n++]=0x6B; sc[n++]=0xC0; sc[n++]=0x20; // imul r8, r8, 32
+    sc[n++]=0x48; sc[n++]=0xBA; imm64(ringVa);             // mov rdx, ring
+    sc[n++]=0x49; sc[n++]=0x01; sc[n++]=0xD0;              // add r8, rdx (49 = W|B)
+    sc[n++]=0x4D; sc[n++]=0x89; sc[n++]=0x10;              // mov [r8], r10 (4D = W|R|B — GNU as ile dogrulandi)
+    sc[n++]=0x49; sc[n++]=0x89; sc[n++]=0x40; sc[n++]=0x08; // mov [r8+8], rax
+    sc[n++]=0x48; sc[n++]=0x8B; sc[n++]=0x14; sc[n++]=0x24; // mov rdx, [rsp]
+    sc[n++]=0x49; sc[n++]=0x89; sc[n++]=0x50; sc[n++]=0x10; // mov [r8+0x10], rdx
+    sc[n++]=0x4D; sc[n++]=0x89; sc[n++]=0x48; sc[n++]=0x18; // mov [r8+0x18], r9
+    sc[n++]=0x41; sc[n++]=0xFF; sc[n++]=0xE2;              // jmp r10
+    return n;   // 80 bayt
+}
+
+// ---- SSN haritasi: ntdll/win32u syscall stublarini RAM'den tara ----
+// desen (Win10 x64): 4C 8B D1 | B8 <imm32=SSN> | 0F 05 | C3
+struct AwSsnEntry { uint32_t ssn; uint64_t stubVa; char name[48]; };
+static AwSsnEntry g_awSsn[640]; static int g_awNSsn = 0;
+static uint64_t g_awSsnDtb = 0; static bool g_awSsnSorted = false;
+
+static int awSsnCmp(const void* a, const void* b)
+{
+    uint64_t x = ((const AwSsnEntry*)a)->stubVa, y = ((const AwSsnEntry*)b)->stubVa;
+    return x < y ? -1 : x > y ? 1 : 0;
+}
+// modul .text bolumunu tarayip stublari doldur (adi: export geri-cozumlemesi)
+static int awBuildSsnMap(uint64_t dtb, const CuModule* mods, int nMods)
+{
+    g_awNSsn = 0; g_awSsnDtb = dtb; g_awSsnSorted = false;
+    static const char* want[2] = { "ntdll.dll", "win32u.dll" };
+    for (int w = 0; w < 2; w++) {
+        const CuModule* m = NULL;
+        for (int i = 0; i < nMods; i++) if (!_stricmp(mods[i].name, want[w])) { m = &mods[i]; break; }
+        if (!m || m->size < 0x1000) continue;
+        // bolum tablosu: .text araligi
+        int32_t e = 0;
+        if (!cuReadNtHeaders(dtb, m->base, &e)) continue;
+        uint16_t nSec = 0; uint16_t optSz = 0;
+        if (!rdV(dtb, m->base + e + 6, &nSec, 2) || !rdV(dtb, m->base + e + 0x14, &optSz, 2)) continue;
+        if (!nSec || nSec > 96) continue;
+        uint64_t secTab = m->base + e + 0x18 + optSz;
+        uint64_t textStart = 0, textEnd = 0;
+        for (int s = 0; s < nSec; s++) {
+            char nm[9] = {0};
+            rdV(dtb, secTab + (uint64_t)s * 0x28, nm, 8);
+            uint32_t vsize = 0, vaddr = 0;
+            rdV(dtb, secTab + (uint64_t)s * 0x28 + 8, &vsize, 4);
+            rdV(dtb, secTab + (uint64_t)s * 0x28 + 12, &vaddr, 4);
+            if (!strcmp(nm, ".text")) {
+                textStart = m->base + vaddr;
+                textEnd = textStart + (vsize ? vsize : 0x1000);
+                break;
+            }
+        }
+        if (!textStart || textEnd - textStart < 0x10000) continue;
+        // 64KB parcalar halinde tara
+        const uint32_t CH = 0x10000;
+        uint8_t* buf = (uint8_t*)HeapAlloc(GetProcessHeap(), 0, CH + 16);
+        if (!buf) continue;
+        for (uint64_t va = textStart; va < textEnd && g_awNSsn < 620; va += CH - 16) {
+            uint64_t chunkEnd = va + CH; if (chunkEnd > textEnd) chunkEnd = textEnd;
+            uint32_t len = (uint32_t)(chunkEnd - va);
+            if (!rdV(dtb, va, buf, len)) continue;
+            for (uint32_t i = 0; i + 11 <= len; i++) {
+                if (buf[i] != 0x4C || buf[i+1] != 0x8B || buf[i+2] != 0xD1) continue;      // mov r10,rcx
+                if (buf[i+3] != 0xB8) continue;                                            // mov eax,imm32
+                if (buf[i+8] != 0x0F || buf[i+9] != 0x05 || buf[i+10] != 0xC3) continue;    // syscall; ret
+                uint32_t ssn; memcpy(&ssn, buf + i + 4, 4);
+                if (ssn > 0x1000) continue;
+                if ((va + i) & 0xF) continue;                     // stublar 16B hizali
+                // tekrar (ayni stub iki kez gorulebilir — pencereler ust uste)
+                bool dup = false;
+                for (int k = 0; k < g_awNSsn && !dup; k++)
+                    if (g_awSsn[k].stubVa == va + i || g_awSsn[k].ssn == ssn) dup = true;
+                if (dup) continue;
+                AwSsnEntry& E = g_awSsn[g_awNSsn];
+                E.ssn = ssn; E.stubVa = va + i;
+                E.name[0] = 0;
+                cuResolveNtName(dtb, m->base, va + i, E.name, 47);
+                if (!E.name[0]) _snprintf(E.name, 47, "SSN_0x%X", ssn);
+                g_awNSsn++;
+            }
+        }
+        HeapFree(GetProcessHeap(), 0, buf);
+    }
+    if (g_awNSsn > 1) { qsort(g_awSsn, g_awNSsn, sizeof(AwSsnEntry), awSsnCmp); g_awSsnSorted = true; }
+    return g_awNSsn;
+}
+// r10 (stub+10) -> SSN kaydi; komsu fallback (Halo's Gate) + disaridan (direkt
+// syscall) tespiti (Nirvana v2 tarzi: donus adresi katalogda degilse DIREKT)
+static const AwSsnEntry* awSsnLookup(uint64_t stubRet, bool* neighbor)
+{
+    if (neighbor) *neighbor = false;
+    if (!g_awNSsn || !g_awSsnSorted) return NULL;
+    uint64_t key = stubRet - 10;   // syscall sonrasi adres = stub + 10
+    int lo = 0, hi = g_awNSsn - 1;
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        if (g_awSsn[mid].stubVa == key) return &g_awSsn[mid];
+        if (g_awSsn[mid].stubVa < key) lo = mid + 1; else hi = mid - 1;
+    }
+    for (int k = 1; k <= 2; k++) {                 // komsu stublar (patch edilmis komsu taramasi)
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            uint64_t cand = key + (uint64_t)(k * sgn) * 0x20;
+            lo = 0; hi = g_awNSsn - 1;
+            while (lo <= hi) {
+                int mid = (lo + hi) / 2;
+                if (g_awSsn[mid].stubVa == cand) { if (neighbor) *neighbor = true; return &g_awSsn[mid]; }
+                if (g_awSsn[mid].stubVa < cand) lo = mid + 1; else hi = mid - 1;
+            }
+        }
+    }
+    return NULL;
+}
+
+// ---- Yol 2 kurulu durum + hedef modul haritasi (cagiran cozumlemesi) ----
+static uint64_t g_awPage = 0, g_awStub = 0, g_awRing = 0, g_awHdr = 0, g_awDtb = 0;
+static uint64_t g_awEprocVa = 0;          // dogrudan KPROCESS yazimi icin (Yol 2)
+static uint32_t g_awPid = 0; static char g_awName[24] = {0};
+static uint32_t g_awReadIdx = 0;
+static uint64_t g_awSeen = 0, g_awLost = 0, g_awShown = 0;
+static volatile LONG g_awInstalled = 0;
+static CuModule g_awMods[96]; static int g_awNMods = 0;
+static bool awCallerMod(uint64_t addr, char* out, int cap)
+{
+    for (int i = 0; i < g_awNMods; i++)
+        if (addr >= g_awMods[i].base && addr < g_awMods[i].base + g_awMods[i].size) {
+            _snprintf(out, cap, "%s+0x%llX", g_awMods[i].name,
+                      (unsigned long long)(addr - g_awMods[i].base));
+            return true;
+        }
+    _snprintf(out, cap, "0x%llX", (unsigned long long)addr);
+    return false;
+}
+
+// ============================================================================
+// x6 motor B: Yol 3 — ETW NT Kernel Logger (WMI_LOGGER_CONTEXT 18363 ofsetleri:
+// vergilius 1909 + InfinityHook 1903/1909 dt ciktisi ile capraz dogrulandi)
+// ============================================================================
+#define WLC_BUFSIZE      0x04
+#define WLC_LOGGERMODE   0x0C
+#define WLC_GETCPUCLOCK  0x28
+#define WLC_QUEUE         0x40
+#define WLC_GLOBALLIST    0x60
+#define WLC_CURRENTBUF    0x90
+#define WLC_LOGGERNAME    0x98
+#define WLC_NUMBUFFERS    0xF8
+#define WLC_EVENTSLOST    0x100
+#define WBH_SAVEDOFF      0x04
+#define WBH_CURRENTOFF    0x08
+#define WBH_TIMESTAMP     0x10
+#define WBH_CLIENTCTX     0x28
+#define WBH_OFFSET        0x30
+#define WBH_GLOBALENTRY   0x38
+#define WBH_SIZE          0x48
+// kompakt PerfInfo kaydi: +0 u16 boy(8 hizali) +2 u8 im(0x11=64bit) +3 u8 0xC0
+//   +4 u16 paket(8) +6 u8 tip +7 u8 grup(0x0F=perfinfo) +8 u64 ts +0x10 payload
+#define ETW_TYPE_SYSCALL_ENTER  51
+#define ETW_TYPE_SYSCALL_EXIT   52
+#define ETW_TYPE_CSWITCH        36
+
+static uint64_t g_etwCtx = 0;              // NT Kernel Logger WMI_LOGGER_CONTEXT VA
+static uint64_t g_etwLoggerArray = 0;     // EtwpLoggerContext[] VA (nt .data)
+static uint64_t g_etwPropsVa = 0, g_etwDtb = 0, g_etwEprocVa = 0;
+static uint32_t g_etwPid = 0; static char g_etwName[24] = {0};
+static volatile LONG g_etwOn = 0;
+static uint32_t g_etwFlags = 0x97;        // SYSTEMCALL|CSWITCH|PROCESS|THREAD|IMAGE
+struct EtwBufTrack { uint64_t va; uint32_t lastOff; };
+static EtwBufTrack g_etwBufs[64]; static int g_nEtwBufs = 0;
+static uint32_t g_cpuTid[64];              // CSwitch korelasyon durumu (per-CPU)
+static uint64_t g_etwSeen = 0, g_etwSwLost = 0, g_etwBufWalks = 0;
+// SSDT hedef haritasi (SysCallAddress -> SSN; NtOpenProcess ile kalibre)
+static uint64_t* g_ssdtTargets = NULL; static uint32_t g_ssdtN = 0; static bool g_ssdtCalibrated = false;
+
+// ntoskrnl .text icinde EtwpLoggerContext[] isaretcisini bul (InfinityHook imzasi)
+static bool etwFindLoggerArray(uint64_t* arrOut)
+{
+    if (!cmInitKernel() || !g_kinfo.ntBase || !g_kinfo.ntEnd) return false;
+    uint64_t sdtb = vgGetSystemDtb ? vgGetSystemDtb() : 0;
+    if (!sdtb) return false;
+    const uint32_t CH = 0x10000;
+    uint8_t* buf = (uint8_t*)HeapAlloc(GetProcessHeap(), 0, CH + 0x60);
+    if (!buf) return false;
+    bool found = false;
+    for (uint64_t va = g_kinfo.ntBase; va < g_kinfo.ntEnd && !found; va += CH - 0x60) {
+        uint64_t ce = va + CH; if (ce > g_kinfo.ntEnd) ce = g_kinfo.ntEnd;
+        uint32_t len = (uint32_t)(ce - va);
+        if (!rdV(sdtb, va, buf, len)) break;
+        for (uint32_t i = 0; i + 0x40 < len && !found; i++) {
+            if (buf[i] != 0x2C || buf[i+1] != 0x08 || buf[i+2] != 0x04 ||
+                buf[i+3] != 0x38 || buf[i+4] != 0x0C) continue;      // 2C 08 04 38 0C
+            // pesinden gelen lea reg,[rip+rel32] = dizinin adresi
+            for (uint32_t j = 5; j < 0x38; j++) {
+                if ((buf[i+j] != 0x48 && buf[i+j] != 0x4C) || buf[i+j+1] != 0x8D) continue;
+                int32_t rel; memcpy(&rel, buf + i + j + 2, 4);
+                uint64_t tgt = va + i + j + 7 + (int64_t)rel;
+                if (tgt < g_kinfo.ntBase || tgt >= g_kinfo.ntEnd) continue;
+                // dogrulama: ilk girisler ya NULL ya kernel isaretcileri
+                uint64_t p0 = 0, p1 = 0;
+                if (!rdV(sdtb, tgt, &p0, 8) || !rdV(sdtb, tgt + 8, &p1, 8)) continue;
+                bool ok0 = p0 == 0 || (p0 >= 0xFFFF800000000000ULL && p0 < 0xFFFFFFFFFFFF0000ULL);
+                bool ok1 = p1 == 0 || (p1 >= 0xFFFF800000000000ULL && p1 < 0xFFFFFFFFFFFF0000ULL);
+                if (ok0 && ok1) { *arrOut = tgt; found = true; break; }
+            }
+        }
+    }
+    HeapFree(GetProcessHeap(), 0, buf);
+    return found;
+}
+// diziyi gez; adi "NT Kernel Logger" olan baglami dondur
+static uint64_t etwFindCtxByName(void)
+{
+    uint64_t sdtb = vgGetSystemDtb ? vgGetSystemDtb() : 0;
+    if (!sdtb) return 0;
+    uint64_t arr = g_etwLoggerArray;
+    if (!arr && !etwFindLoggerArray(&arr)) return 0;
+    g_etwLoggerArray = arr;
+    for (int i = 0; i < 64; i++) {
+        uint64_t ctx = 0;
+        if (!rdV(sdtb, arr + (uint64_t)i * 8, &ctx, 8) || !ctx) continue;
+        if (ctx < 0xFFFF800000000000ULL) continue;
+        uint16_t len = 0; uint64_t nbuf = 0;
+        if (!rdV(sdtb, ctx + WLC_LOGGERNAME, &len, 2)) continue;
+        if (!rdV(sdtb, ctx + WLC_LOGGERNAME + 8, &nbuf, 8) || !nbuf) continue;
+        if (len != 32) continue;                    // L"NT Kernel Logger" = 16 wchar
+        wchar_t nm[20] = {0};
+        if (!rdV(sdtb, nbuf, nm, 32)) continue;
+        if (wcsncmp(nm, L"NT Kernel Logger", 16) == 0) return ctx;
+    }
+    return 0;
+}
+// SysCallAddress (nt!Nt*) -> SSN; bir kez kurulan SSDT hedef haritasiyla
+static bool awSsdtBuildTargets(void)
+{
+    if (!cmInitKernel()) return false;
+    if (!g_kinfo.ssdtArrayVa || !g_kinfo.ssdtLimit) return false;
+    // kalibrasyon: NtOpenProcess indeksiyle formulu dogrula
+    // hedef = <taban> + (SSDT[i] >> 4); taban = KiServiceTable ya da ntBase
+    if (!g_ssdtCalibrated) {
+        uint32_t e = 0;
+        if (!rdV(vgGetSystemDtb(), g_kinfo.ssdtArrayVa + (uint64_t)g_kinfo.openProcessIndex * 4, &e, 4))
+            return false;
+        if (g_kinfo.ssdtArrayVa + (e >> 4) == g_kinfo.ntOpenProcessVa ||
+            g_kinfo.ssdtOpenProcessVa == g_kinfo.ntOpenProcessVa)
+            g_ssdtCalibrated = true;
+        else if (g_kinfo.ntBase + (e >> 4) == g_kinfo.ntOpenProcessVa) {
+            // nt tabanli formül: hedef tabanini degistir
+            g_ssdtCalibrated = true;
+            g_kinfo.ssdtArrayVa = g_kinfo.ntBase;
+        }
+        if (!g_ssdtCalibrated) { uiLog("[x6] SSDT formulu dogrulanamadi (18363 degil mi?)"); return false; }
+    }
+    if (g_ssdtTargets) { HeapFree(GetProcessHeap(), 0, g_ssdtTargets); g_ssdtTargets = NULL; }
+    g_ssdtN = g_kinfo.ssdtLimit > 0x800 ? 0x800 : g_kinfo.ssdtLimit;
+    g_ssdtTargets = (uint64_t*)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, (SIZE_T)g_ssdtN * 8);
+    if (!g_ssdtTargets) { g_ssdtN = 0; return false; }
+    uint32_t ents[512];
+    for (uint32_t base = 0; base < g_ssdtN; base += 512) {
+        uint32_t n = g_ssdtN - base; if (n > 512) n = 512;
+        if (!rdV(vgGetSystemDtb(), g_kinfo.ssdtArrayVa + (uint64_t)(base + 0) * 4, ents, n * 4)) {
+            for (uint32_t i = 0; i < n; i++)
+                rdV(vgGetSystemDtb(), g_kinfo.ssdtArrayVa + (uint64_t)(base + i) * 4, &ents[i], 4);
+        }
+        for (uint32_t i = 0; i < n; i++)
+            g_ssdtTargets[base + i] = g_kinfo.ssdtArrayVa + (ents[i] >> 4);
+    }
+    return g_ssdtN > 0;
+}
+static int awSsdtIndex(uint64_t target)
+{
+    for (uint32_t i = 0; i < g_ssdtN; i++) if (g_ssdtTargets[i] == target) return (int)i;
+    return -1;
+}
+
+// ---- Yol 3: konuk props tamponu kur (WMI_LOGGER_INFORMATION — NtTraceControl ABI) ----
+// duzen: +0x000 props (Wnode.BufferSize=0x400) +0x100 "NT Kernel Logger" +0x180 ""
+//        +0x200 enable-out +0x208 retLen +0x210 NTSTATUS slotu
+struct EtwSsdtEntry { uint64_t addr; uint32_t ssn; };
+static void etwBuildProps(uint8_t* p, uint32_t enableFlags)
+{
+    ZeroMemory(p, 0x400);
+    *(uint32_t*)(p + 0x00) = 0x400;               // Wnode.BufferSize (toplam bolge)
+    *(uint32_t*)(p + 0x28) = 1;                   // Wnode.ClientContext = PERFCOUNTER
+    *(uint32_t*)(p + 0x2C) = 0x00020000;           // TRACE_HEADER_FLAG_TRACED_GUID
+    // Wnode.Guid = SystemTraceControlGuid {9e814aad-3204-11d2-9a82-006008a86939}
+    static const uint8_t guid[16] = { 0xAD,0x14,0x81,0x9E,0x04,0x32,0xD2,0x11,
+                                      0x9A,0x82,0x00,0x60,0x08,0xA8,0x69,0x39 };
+    memcpy(p + 0x10, guid, 16);
+    *(uint32_t*)(p + 0x30) = 0;                   // BufferSize (kernel secer)
+    *(uint32_t*)(p + 0x40) = 0x00000100 | 0x02000000; // LogFileMode: REAL_TIME | SYSTEM_LOGGER
+    *(uint32_t*)(p + 0x48) = enableFlags;         // EnableFlags (SYSTEMCALL|CSWITCH|...)
+    // LoggerName (UNICODE_STRING @+0x90): len=32, max=64, buf=props+0x100
+    *(uint16_t*)(p + 0x90) = 32; *(uint16_t*)(p + 0x92) = 64;
+    *(uint64_t*)(p + 0x98) = 0x100;               // goreli — cagri oncesi sayfa VA'ya cevrilir
+    // LogFileName (UNICODE_STRING @+0x80): bos (yalniz bellek ici oturum)
+    *(uint16_t*)(p + 0x80) = 0; *(uint16_t*)(p + 0x82) = 64;
+    *(uint64_t*)(p + 0x88) = 0x180;
+    wchar_t* w = (wchar_t*)(p + 0x100);
+    const wchar_t* src = L"NT Kernel Logger";
+    for (int i = 0; src[i]; i++) w[i] = src[i];
+    *(wchar_t*)(p + 0x180) = 0;
+}
+
+// ---- genel ikili-cagri shellcode (hijack custom kipi) ----
+// fn1(4 arg) + fn2(4 kayit + 2 yigin arg) + RAX'i resultSlot'a yaz; 0x38 cerceve
+static uint32_t awEmitDualCall(uint8_t* sc, bool callFn1,
+                               uint64_t fn1, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4,
+                               uint64_t fn2, uint64_t b1, uint64_t b2, uint64_t b3, uint64_t b4,
+                               uint64_t b5, uint64_t b6, uint64_t resultSlot)
+{
+    uint32_t n = 0;
+    auto imm64 = [&](uint64_t v){ memcpy(sc + n, &v, 8); n += 8; };
+    sc[n++]=0x48; sc[n++]=0x83; sc[n++]=0xEC; sc[n++]=0x38;      // sub rsp,0x38
+    if (callFn1) {
+        sc[n++]=0x48; sc[n++]=0xB9; imm64(a1);                   // mov rcx,a1
+        sc[n++]=0x48; sc[n++]=0xBA; imm64(a2);                   // mov rdx,a2
+        sc[n++]=0x49; sc[n++]=0xB8; imm64(a3);                   // mov r8,a3
+        sc[n++]=0x49; sc[n++]=0xB9; imm64(a4);                   // mov r9,a4
+        sc[n++]=0x48; sc[n++]=0xB8; imm64(fn1);                  // mov rax,fn1
+        sc[n++]=0xFF; sc[n++]=0xD0;                              // call rax
+    }
+    sc[n++]=0x48; sc[n++]=0xB9; imm64(b1);
+    sc[n++]=0x48; sc[n++]=0xBA; imm64(b2);
+    sc[n++]=0x49; sc[n++]=0xB8; imm64(b3);
+    sc[n++]=0x49; sc[n++]=0xB9; imm64(b4);
+    sc[n++]=0x48; sc[n++]=0xB8; imm64(b5);                       // mov rax,b5
+    sc[n++]=0x48; sc[n++]=0x89; sc[n++]=0x44; sc[n++]=0x24; sc[n++]=0x20; // mov [rsp+0x20],rax
+    sc[n++]=0x48; sc[n++]=0xB8; imm64(b6);
+    sc[n++]=0x48; sc[n++]=0x89; sc[n++]=0x44; sc[n++]=0x24; sc[n++]=0x28; // mov [rsp+0x28],rax
+    sc[n++]=0x48; sc[n++]=0xB8; imm64(fn2);
+    sc[n++]=0xFF; sc[n++]=0xD0;                                   // call rax
+    sc[n++]=0x48; sc[n++]=0xA3; imm64(resultSlot);               // mov [slot],rax
+    sc[n++]=0x48; sc[n++]=0x83; sc[n++]=0xC4; sc[n++]=0x38;      // add rsp,0x38
+    sc[n++]=0xC3;                                                // ret
+    return n;
+}
+
+// ---- cok-turlu op zinciri icin askiya al / devam et yardimcilari ----
+static bool awSuspendCycle(const char* tag)
+{
+    char args[MAX_PATH + 32]; char vmxA[MAX_PATH]; int k = 0;
+    for (; g_curVmx[k] && k < MAX_PATH-1; k++) vmxA[k] = (char)g_curVmx[k];
+    vmxA[k] = 0;
+    _snprintf(args, sizeof(args), "suspend \"%s\"", vmxA);
+    uiLog("[%s] VM askiya aliniyor (sonuc/ikinci tur icin)...", tag);
+    char out[512]; DWORD ec;
+    vmrunExec(args, out, sizeof(out), &ec);
+    Sleep(5000);
+    if (!uiFindVmemFor(g_curVmx) || !uiReinitMode(true)) {
+        uiLog("[%s] HATA: .vmem alinamadi (VMware UI acik mi?)", tag);
+        return false;
+    }
+    return true;
+}
+static void awResumeCycle(const char* tag, uint32_t waitMs)
+{
+    char args[MAX_PATH + 32]; char vmxA[MAX_PATH]; int k = 0;
+    for (; g_curVmx[k] && k < MAX_PATH-1; k++) vmxA[k] = (char)g_curVmx[k];
+    vmxA[k] = 0;
+    _snprintf(args, sizeof(args), "start \"%s\"", vmxA);
+    uiLog("[%s] VM devam ettiriliyor (konuk cagriyi yurutuyor)...", tag);
+    char out[512]; DWORD ec;
+    vmrunExec(args, out, sizeof(out), &ec);
+    Sleep(waitMs);
+}
+
+// ---- x6 ortak satir tamponu (poll doldurur, /api/aw bicimlendirir) ----
+// kind: 0=Yol3 SysClEnter | 1=Yol2 donus | 2=Yol2 DIREKT syscall tespiti
+struct AwRow { uint64_t ts, nts; uint32_t tid, pid, cpu, ssn; uint8_t kind;
+              char api[56], extra[64], proc[24]; };
+static AwRow g_awRows[96]; static int g_awNRows = 0;
+
+// Yol 2 poll: halka tamponun yeni girdilerini oku → satirlar
+// donus: >=0 satir; -1 kurulu degil; -2 sayfa/hedef gitmis (magic bozuk)
+static int awPollYol2(void)
+{
+    g_awNRows = 0;
+    if (!g_awInstalled || !g_awHdr || !g_awDtb) return -1;
+    AwHdr h; ZeroMemory(&h, sizeof(h));
+    if (!rdV(g_awDtb, g_awHdr, &h, sizeof(h)) || h.magic != AW_MAGIC) return -2;
+    uint32_t wIdx = h.writeIdx;
+    uint32_t delta = wIdx - g_awReadIdx;
+    if (!delta) return 0;
+    uint32_t count = delta;
+    if (delta > AW_ENTS) { g_awLost += delta - AW_ENTS; count = AW_ENTS; g_awReadIdx = wIdx - AW_ENTS; }
+    if (count > 96) count = 96;
+    for (uint32_t i = 0; i < count; i++) {
+        AwEvt e; ZeroMemory(&e, sizeof(e));
+        if (!rdV(g_awDtb, g_awRing + (uint64_t)((g_awReadIdx + i) & (AW_ENTS - 1)) * 32, &e, 32))
+            continue;
+        AwRow& R = g_awRows[g_awNRows++]; ZeroMemory(&R, sizeof(R));
+        R.tid = (uint32_t)e.tid; R.pid = g_awPid; R.nts = e.nts; R.ts = 0;
+        bool nb = false;
+        const AwSsnEntry* s = awSsnLookup(e.stubRet, &nb);
+        if (s) { R.ssn = s->ssn; _snprintf(R.api, 55, "%s%s", s->name, nb ? " (komsu)" : ""); R.kind = 1; }
+        else { R.ssn = 0xFFFFFFFF; R.kind = 2; _snprintf(R.api, 55, "DIREKT/SONSUZ 0x%llX", e.stubRet); }
+        awCallerMod(e.callerRet, R.extra, 63);
+        _snprintf(R.proc, 23, "%s", g_awName);
+    }
+    g_awReadIdx += count; g_awSeen += count;
+    return g_awNRows;
+}
+
+// ---- Yol 3 poll: WMI bufferlari gez → ham olaylar → CSwitch korelasyonu ----
+struct EtwRaw { uint64_t ts, sysAddr; uint32_t tid, cpu; uint8_t type; };
+static int etwPollYol3(void)
+{
+    g_awNRows = 0;
+    if (!g_etwOn) return -1;
+    if (!g_etwCtx) { g_etwCtx = etwFindCtxByName(); if (!g_etwCtx) return -3; }
+    uint64_t sdtb = vgGetSystemDtb ? vgGetSystemDtb() : 0;
+    if (!sdtb) return -4;
+    static EtwRaw raws[256]; int nRaws = 0;
+    // baglam listesi yuruyusu: GlobalList (tum tamponlar) + BufferQueue (serbest
+    // kuyrugu) + CurrentBuffer — farkli build'lerde zincir farkli olabilir,
+    // ucu de gezilir, tampon VA'larina gore yinelenmez
+    uint64_t lists[3] = { g_etwCtx + WLC_GLOBALLIST, g_etwCtx + WLC_QUEUE, 0 };
+    uint64_t cb = 0;
+    rdV(sdtb, g_etwCtx + WLC_CURRENTBUF, &cb, 8);
+    if (cb & ~7ULL) { cb &= ~7ULL; if (cb >= 0xFFFF800000000000ULL) lists[2] = cb + WBH_GLOBALENTRY; }
+    for (int li = 0; li < 3 && lists[li]; li++) {
+    uint64_t head = lists[li];
+    uint64_t cur = 0;
+    if (!rdV(sdtb, head, &cur, 8) || !cur) continue;
+    uint32_t walks = 0;
+    while (cur != head && walks < 40) {
+        if (cur < 0xFFFF800000000000ULL) break;             // cop isaretc — dur
+        uint64_t buf = cur - WBH_GLOBALENTRY;
+        bool seen = false;
+        for (int i = 0; i < g_nEtwBufs; i++) if (g_etwBufs[i].va == buf) { seen = true; break; }
+        EtwBufTrack* T = NULL;
+        if (!seen && g_nEtwBufs < 64) { T = &g_etwBufs[g_nEtwBufs++]; T->va = buf; T->lastOff = WBH_SIZE; }
+        else if (seen) { for (int i = 0; i < g_nEtwBufs; i++) if (g_etwBufs[i].va == buf) { T = &g_etwBufs[i]; break; } }
+        uint8_t b[0x40];
+        if (T && rdV(sdtb, buf, b, 0x40)) {
+            uint32_t bufSize, endOff, curOff; uint16_t cpu;
+            memcpy(&bufSize, b, 4);
+            memcpy(&endOff, b + WBH_OFFSET, 4);
+            memcpy(&curOff, b + WBH_CURRENTOFF, 4);
+            memcpy(&cpu, b + WBH_CLIENTCTX, 2); if (cpu >= 64) cpu = 63;
+            if (endOff < WBH_SIZE || endOff > bufSize) {
+                if (curOff >= WBH_SIZE && curOff <= bufSize) endOff = curOff; else endOff = WBH_SIZE;
+            }
+            if (endOff < T->lastOff) T->lastOff = WBH_SIZE;      // sayfa geri verildi
+            uint32_t from = T->lastOff < WBH_SIZE ? WBH_SIZE : T->lastOff;
+            if (endOff > from && endOff - from <= 0x2000) {
+                static uint8_t ev[0x2000];
+                uint32_t span = endOff - from;
+                if (rdV(sdtb, buf + from, ev, span)) {
+                    uint32_t off = 0;
+                    while (off + 0x18 <= span && nRaws < 250) {
+                        uint16_t size; memcpy(&size, ev + off, 2);
+                        if (size < 0x18 || (size & 7) || off + size > span) break;
+                        uint8_t marker = ev[off+2], type = ev[off+6], group = ev[off+7];
+                        uint64_t ts; memcpy(&ts, ev + off + 8, 8);
+                        if (marker == 0x11 && group == 0x0F && (type == 51 || type == 52)) {
+                            uint64_t sa; memcpy(&sa, ev + off + 0x10, 8);
+                            raws[nRaws].ts = ts; raws[nRaws].sysAddr = sa;
+                            raws[nRaws].cpu = cpu; raws[nRaws].type = type;
+                            raws[nRaws].tid = 0; nRaws++;
+                        } else if (marker == 0x11 && group == 0x05 && type == ETW_TYPE_CSWITCH) {
+                            uint32_t nt; memcpy(&nt, ev + off + 0x10, 4);
+                            raws[nRaws].ts = ts; raws[nRaws].tid = nt;
+                            raws[nRaws].cpu = cpu; raws[nRaws].type = 0;
+                            raws[nRaws].sysAddr = 0; nRaws++;
+                        }
+                        off += size;
+                    }
+                    T->lastOff = from + off;
+                }
+            } else if (endOff > from) T->lastOff = endOff;       // cok geride kaldi → atla
+        }
+        uint64_t next = 0;
+        if (!rdV(sdtb, cur, &next, 8) || !next) break;
+        cur = next; walks++;
+    }
+    }   // li: uc baglam listesi de gezildi
+    g_etwBufWalks++;
+    if (!nRaws) return 0;
+    for (int i = 0; i < nRaws; i++) for (int j = i + 1; j < nRaws; j++)
+        if (raws[j].ts < raws[i].ts) { EtwRaw t = raws[i]; raws[i] = raws[j]; raws[j] = t; }
+    if (!g_ssdtTargets && !awSsdtBuildTargets()) { /* isim cozumlemesi fallback ile surer */ }
+    for (int i = 0; i < nRaws && g_awNRows < 96; i++) {
+        EtwRaw& r = raws[i];
+        if (r.type == 0) { g_cpuTid[r.cpu & 63] = r.tid; continue; }
+        if (r.type == 52) { g_etwSwLost++; continue; }   // SysClExit: gosterme, say
+        uint32_t tid = g_cpuTid[r.cpu & 63];
+        AwRow& R = g_awRows[g_awNRows++]; ZeroMemory(&R, sizeof(R));
+        R.tid = tid; R.cpu = r.cpu; R.ts = r.ts; R.kind = 0; R.pid = 0;
+        int idx = g_ssdtTargets ? awSsdtIndex(r.sysAddr) : -1;
+        if (idx >= 0) {
+            R.ssn = (uint32_t)idx;
+            const char* nm = NULL;
+            for (int k = 0; k < g_awNSsn; k++) if (g_awSsn[k].ssn == (uint32_t)idx) { nm = g_awSsn[k].name; break; }
+            if (nm) strncpy(R.api, nm, 55); else _snprintf(R.api, 55, "SSN_%d", idx);
+        } else {
+            R.ssn = 0xFFFFFFFF;
+            if (g_kinfo.ntBase && cuResolveNtName(sdtb, g_kinfo.ntBase, r.sysAddr, R.api, 55)) ;
+            else if (g_kinfo.ntBase) _snprintf(R.api, 55, "nt+0x%llX", (unsigned long long)(r.sysAddr - g_kinfo.ntBase));
+            else _snprintf(R.api, 55, "0x%llX", (unsigned long long)r.sysAddr);
+        }
+        strcpy(R.extra, "SysClEnter");
+        if (tid) {
+            for (uint32_t k = 0; k < g_nThreads; k++)
+                if ((uint32_t)g_threads[k].tid == tid) { R.pid = (uint32_t)g_threads[k].pid; break; }
+            if (R.pid) { const char* pn = cmPidToName(R.pid); if (pn) strncpy(R.proc, pn, 23); }
+            if (!R.proc[0]) _snprintf(R.proc, 23, "tid %u", tid);
+        } else strcpy(R.proc, "?tid");
+    }
+    g_etwSeen += g_awNRows;
+    return g_awNRows;
+}
+
+// ---- Yol 2 kur/kaldir: KPROCESS dogrudan yazim (18363) + hijack yedegi ----
+// KPROCESS+0x2D0 InstrumentationCallback (vergilius 1909/18363 dogrulamasi)
+static bool awKprocWrite(VgProcess* p, uint64_t value)
+{
+    if (!cmInitKernel() || g_kinfo.ntBuild != 18363) return false;
+    uint64_t eprocVa = p->linksVa - 752;             // ActiveProcessLinks (PDB 18363)
+    if (!isKernPtr(eprocVa)) return false;
+    uint64_t sdtb = vgGetSystemDtb ? vgGetSystemDtb() : 0;
+    if (!sdtb) return false;
+    if (!wrV(sdtb, eprocVa + 0x2D0, &value, 8)) return false;
+    uint64_t chk = 0;
+    if (!rdV(sdtb, eprocVa + 0x2D0, &chk, 8) || chk != value) return false;
+    g_awEprocVa = eprocVa;
+    return true;
+}
+
 // ---- uzun op çerçevesi (kill/move/msgbox/windows/bölge) — arka plan ----
 struct UiOp { char name[32]; VgProcess target; int kind; uint64_t arg; char s1[160], s2[96];
               uint64_t addr, size; uint32_t prot; };
-enum { OP_KILL, OP_MOVE, OP_MSGBOX, OP_WINDOWS, OP_MSGBOXW, OP_VPROTECT, OP_VFREE, OP_VALLOC };
+enum { OP_KILL, OP_MOVE, OP_MSGBOX, OP_WINDOWS, OP_MSGBOXW, OP_VPROTECT, OP_VFREE, OP_VALLOC,
+       OP_APIINST, OP_AWREMOVE, OP_ETWSTART, OP_ETWSTOP };   // v2.5 x6 API İZLE
 // v1.6 bölge-opları sonuç yakalama: hjRun veri mağarası slotları (RAX dönüşü)
 static uint64_t g_opResultCave = 0;
 static uint64_t g_opResultDtb = 0;
@@ -3354,10 +3937,250 @@ static DWORD WINAPI uiOpThread(LPVOID pv)
         g_opResultDtb  = op->target.dtb;
         uiLog("yama tamam — resume sonrasi konuk cagriyi kendi yurutur, sonucu yakalayacagiz");
     } else if (op->kind == OP_WINDOWS) {
-        wcscpy(g_vmxPath, g_curVmx);          // cmdWindows kendi resume + yoklamasi yapar
+        wcscpy(g_vmxPath, g_curVmx);          // cmdWindows kendi resume + yoklaması yapar
         cmdWindows(L"", true, false);
         if (uiVmIsRunning(g_curVmx)) uiReinitMode(false);
         wasRunning = false;                    // asagidaki resume adimini atla
+    } else if (op->kind == OP_APIINST || op->kind == OP_AWREMOVE ||
+               op->kind == OP_ETWSTART || op->kind == OP_ETWSTOP) {
+        // ---- v2.5 x6 API İZLE: cok-turlu op'lar (kendi aski/devam donguleri) ----
+        bool okDone = false;
+        do {
+            CuModule mods[96]; int nMods = 0; char from[40] = {0}; uint64_t peb = 0;
+            if (!cuGetModules(g_procs, g_nProcs, &op->target, mods, 96, &nMods, from, &peb)) {
+                uiLog("[x6] HATA: modul listesi yok"); break;
+            }
+            uint64_t ntdll = 0, k32 = 0;
+            for (int i = 0; i < nMods; i++) {
+                if (!_stricmp(mods[i].name, "ntdll.dll")) ntdll = mods[i].base;
+                if (!_stricmp(mods[i].name, "kernel32.dll")) k32 = mods[i].base;
+            }
+            if (!ntdll) { uiLog("[x6] HATA: ntdll yok (x64 surec mi?)"); break; }
+            uint64_t dtb = op->target.dtb;
+            // SSN haritasi (ntdll paylasililir — konuk basina bir kez yeter)
+            if (op->kind == OP_APIINST || op->kind == OP_ETWSTART) {
+                if (!g_awNSsn || g_awSsnDtb != dtb) {
+                    int n = awBuildSsnMap(dtb, mods, nMods);
+                    uiLog("[x6] SSN haritasi: %d syscall stub (ntdll+win32u)", n);
+                    if (n < 200) uiLog("[x6] UYARI: az stub — 18363 x64 ntdll'de ~440 beklenir");
+                }
+                if (g_awNMods != nMods) { memcpy(g_awMods, mods, (size_t)nMods * sizeof(CuModule)); g_awNMods = nMods; }
+            }
+
+            if (op->kind == OP_APIINST) {
+                // ---- YOL 2 KUR: tur1 VirtualAlloc(RWX 64KB) → sayfa kur → etkinlestir ----
+                if (g_awInstalled) { uiLog("[x6] HATA: Yol 2 zaten kurulu — once KALDIR"); break; }
+                if (!k32) { uiLog("[x6] HATA: kernel32 yok"); break; }
+                uint64_t fnVa = 0; uint32_t rr = 0;
+                if (!cuFindExport(dtb, k32, "VirtualAlloc", &fnVa, &rr)) { uiLog("[x6] HATA: kernel32!VirtualAlloc yok"); break; }
+                HjArgs H; ZeroMemory(&H, sizeof(H));
+                H.fnVa = fnVa; H.callFull = true; H.storeRax = true; H.yes = true;
+                H.rcxV = 0; H.rdxV = AW_PAGE_SIZE; H.r8V = 0x3000; H.r9V = 0x40;    // RWX
+                uint64_t dataCave = 0;
+                int rc = hjRun(&op->target, mods, nMods, "kernel32.dll", &H, 64, &dataCave, 0, 0);
+                if (rc != 0) { uiLog("[x6] HATA: VirtualAlloc hijack basarisiz (rc=%d)", rc); break; }
+                uiLog("[Yol2] tur 1 tamam — VM devam + konuk VirtualAlloc yurutuyor (10 sn)");
+                awResumeCycle("Yol2", 10000);
+                if (!awSuspendCycle("Yol2")) break;
+                uint64_t page = 0;
+                rdV(dtb, dataCave + 0x40, &page, 8);
+                uiLog("[Yol2] VirtualAlloc = 0x%llX", (unsigned long long)page);
+                if (!page || !isUserPtr(page)) { uiLog("[x6] HATA: sayfa yok (0 dondu)"); break; }
+                // sayfa: hdr + stub + cbInfo
+                uint64_t hdrVa = page, stubVa = page + AW_STUB_OFF, ringVa = page + AW_RING_OFF;
+                uint8_t pg[AW_STUB_OFF + 0x100];
+                ZeroMemory(pg, sizeof(pg));
+                AwHdr* h = (AwHdr*)pg;
+                h->magic = AW_MAGIC; h->stubVa = stubVa; h->ringVa = ringVa;
+                h->ringEnts = AW_ENTS; h->entrySize = 32; h->writeIdx = 0;
+                uint32_t sn = awEmitStub(pg + AW_STUB_OFF, hdrVa, ringVa);
+                memcpy(pg + AW_CBINFO_OFF, &stubVa, 8);
+                if (!wrV(dtb, hdrVa, pg, AW_STUB_OFF + sn)) { uiLog("[x6] HATA: sayfa yazilamadi"); break; }
+                uint8_t chk[8] = {0};
+                if (!rdV(dtb, stubVa, chk, 8) || memcmp(chk, pg + AW_STUB_OFF, 8) != 0) {
+                    uiLog("[x6] HATA: stub geri okunamadi"); break;
+                }
+                uiLog("[Yol2] sayfa kuruldu: hdr 0x%llX stub 0x%llX (%u B) ring 0x%llX (%u girdi)",
+                      (unsigned long long)hdrVa, (unsigned long long)stubVa, sn,
+                      (unsigned long long)ringVa, AW_ENTS);
+                // etkinlestir: once dogrudan KPROCESS+0x2D0 (18363), degilse hijack yedegi
+                bool act = awKprocWrite(&op->target, stubVa);
+                if (act) uiLog("[Yol2] KPROCESS+0x2D0 = stub (dogrudan yazim, 18363) — OK");
+                else {
+                    uiLog("[Yol2] dogrudan KPROCESS yazimi olmadı — hijack NtSetInformationProcess(0x28) yedegi");
+                    uint64_t fnNsip = 0;
+                    if (!cuFindExport(dtb, ntdll, "NtSetInformationProcess", &fnNsip, &rr)) {
+                        uiLog("[x6] HATA: ntdll!NtSetInformationProcess yok"); break;
+                    }
+                    uint8_t sc[160];
+                    uint32_t scn = awEmitDualCall(sc, false, 0,0,0,0,0,
+                        fnNsip, (uint64_t)(uintptr_t)-1, 0x28, page + AW_CBINFO_OFF, 8, 0, 0,
+                        page + 0x210);
+                    HjArgs H2; ZeroMemory(&H2, sizeof(H2));
+                    H2.custom = sc; H2.customLen = scn; H2.yes = true;
+                    int rc2 = hjRun(&op->target, mods, nMods, "ntdll.dll", &H2, 0, NULL, 0, 0);
+                    if (rc2 != 0) { uiLog("[x6] HATA: NtSetInformationProcess hijack (rc=%d)", rc2); break; }
+                    awResumeCycle("Yol2", 10000);
+                    if (!awSuspendCycle("Yol2")) break;
+                    uint64_t st = 0;
+                    rdV(dtb, page + 0x210, &st, 8);
+                    if (st) { uiLog("[x6] HATA: NtSetInformationProcess NTSTATUS=0x%llX (yeni build CFG hedefi reddediyor olabilir)", (unsigned long long)st); break; }
+                    uiLog("[Yol2] NtSetInformationProcess(0x28) OK — callback kayitli");
+                    act = true;
+                }
+                g_awPage = page; g_awStub = stubVa; g_awRing = ringVa; g_awHdr = hdrVa;
+                g_awDtb = dtb; g_awPid = (uint32_t)op->target.pid;
+                strncpy(g_awName, op->target.name, 23); g_awName[23] = 0;
+                g_awReadIdx = 0; g_awSeen = 0; g_awLost = 0; g_awShown = 0;
+                InterlockedExchange(&g_awInstalled, 1);
+                uiEv("x6 YOL 2 KURULDU: %s (pid %d) — her syscall donusu canlı akacak (x6 panelinden izleyin)",
+                     op->target.name, op->target.pid);
+                okDone = true;
+            } else if (op->kind == OP_AWREMOVE) {
+                // ---- YOL 2 KALDIR: KPROCESS=0 (dogrudan; degilse hijack ile sifirla) ----
+                if (!g_awInstalled) { uiLog("[x6] HATA: Yol 2 kurulu degil"); break; }
+                if ((uint32_t)op->target.pid != g_awPid)
+                    uiLog("[Yol2] UYARI: farkli surec secili — hijack yedegi yalniz orijinal hedefte calisir");
+                bool rm = false;
+                if (g_awEprocVa) {
+                    uint64_t sdtb = vgGetSystemDtb ? vgGetSystemDtb() : 0;
+                    uint64_t zero = 0, chk = 1;
+                    if (sdtb && wrV(sdtb, g_awEprocVa + 0x2D0, &zero, 8))
+                        if (rdV(sdtb, g_awEprocVa + 0x2D0, &chk, 8)) rm = (chk == 0);
+                }
+                if (!rm && g_awPage && (uint32_t)op->target.pid == g_awPid) {
+                    uiLog("[Yol2] dogrudan sifirlama olmadi — hijack yedegi (ayni hedef surecte)");
+                    uint64_t fnNsip = 0; uint32_t rr = 0;
+                    uint64_t zero = 0;
+                    wrV(dtb, g_awPage + AW_CBINFO_OFF, &zero, 8);
+                    if (cuFindExport(dtb, ntdll, "NtSetInformationProcess", &fnNsip, &rr)) {
+                        uint8_t sc[160];
+                        uint32_t scn = awEmitDualCall(sc, false, 0,0,0,0,0,
+                            fnNsip, (uint64_t)(uintptr_t)-1, 0x28, g_awPage + AW_CBINFO_OFF, 8, 0, 0,
+                            g_awPage + 0x210);
+                        HjArgs H2; ZeroMemory(&H2, sizeof(H2));
+                        H2.custom = sc; H2.customLen = scn; H2.yes = true;
+                        int rc2 = hjRun(&op->target, mods, nMods, "ntdll.dll", &H2, 0, NULL, 0, 0);
+                        if (rc2 == 0) {
+                            awResumeCycle("Yol2", 10000);
+                            if (awSuspendCycle("Yol2")) {
+                                uint64_t st = 0;
+                                rdV(dtb, g_awPage + 0x210, &st, 8);
+                                rm = (st == 0);
+                                if (!rm) uiLog("[x6] HATA: kaldirma NTSTATUS=0x%llX", (unsigned long long)st);
+                            }
+                        }
+                    }
+                }
+                if (rm) {
+                    InterlockedExchange(&g_awInstalled, 0);
+                    uiEv("x6 YOL 2 KALDIRILDI — InstrumentationCallback kapatildi");
+                } else uiLog("[x6] HATA: Yol 2 kaldirilamadi");
+                okDone = rm;
+            } else if (op->kind == OP_ETWSTART) {
+                // ---- YOL 3 BAŞLAT: tur1 VirtualAlloc(RWX 8KB) → props → RtlAdjustPrivilege + NtTraceControl(Start) ----
+                if (g_etwOn) { uiLog("[x6] HATA: Yol 3 oturumu zaten acik — once DURDUR"); break; }
+                if (!k32) { uiLog("[x6] HATA: kernel32 yok"); break; }
+                uint64_t fnVa = 0; uint32_t rr = 0;
+                if (!cuFindExport(dtb, k32, "VirtualAlloc", &fnVa, &rr)) { uiLog("[x6] HATA: VirtualAlloc yok"); break; }
+                HjArgs H; ZeroMemory(&H, sizeof(H));
+                H.fnVa = fnVa; H.callFull = true; H.storeRax = true; H.yes = true;
+                H.rcxV = 0; H.rdxV = 0x2000; H.r8V = 0x3000; H.r9V = 0x40;
+                uint64_t dataCave = 0;
+                int rc = hjRun(&op->target, mods, nMods, "kernel32.dll", &H, 64, &dataCave, 0, 0);
+                if (rc != 0) { uiLog("[x6] HATA: VirtualAlloc hijack (rc=%d)", rc); break; }
+                awResumeCycle("Yol3", 10000);
+                if (!awSuspendCycle("Yol3")) break;
+                uint64_t page = 0;
+                rdV(dtb, dataCave + 0x40, &page, 8);
+                if (!page || !isUserPtr(page)) { uiLog("[x6] HATA: sayfa yok"); break; }
+                uiLog("[Yol3] props sayfasi: 0x%llX", (unsigned long long)page);
+                // props: Wnode.Guid=SystemTraceControlGuid, adi "NT Kernel Logger", REAL_TIME|SYSTEM_LOGGER
+                uint8_t props[0x400];
+                uint32_t eflags = op->arg ? (uint32_t)op->arg : 0x97;
+                etwBuildProps(props, eflags);
+                *(uint64_t*)(props + 0x98) = page + 0x100;   // LoggerName.Buffer (mutlak)
+                *(uint64_t*)(props + 0x88) = page + 0x180;   // LogFileName.Buffer
+                if (!wrV(dtb, page, props, 0x400)) { uiLog("[x6] HATA: props yazilamadi"); break; }
+                uint64_t fnRtl = 0, fnNtc = 0;
+                if (!cuFindExport(dtb, ntdll, "RtlAdjustPrivilege", &fnRtl, &rr) ||
+                    !cuFindExport(dtb, ntdll, "NtTraceControl", &fnNtc, &rr)) {
+                    uiLog("[x6] HATA: ntdll!RtlAdjustPrivilege/NtTraceControl yok"); break;
+                }
+                // shellcode: RtlAdjustPrivilege(11=SeSystemProfile,1,0,&en) + NtTraceControl(1=Start, props,0x400, props,0x400, &retLen)
+                uint8_t sc[256];
+                uint32_t scn = awEmitDualCall(sc, true, fnRtl, 11, 1, 0, page + 0x200,
+                    fnNtc, 1, page, 0x400, page, 0x400, page + 0x208, page + 0x210);
+                HjArgs H2; ZeroMemory(&H2, sizeof(H2));
+                H2.custom = sc; H2.customLen = scn; H2.yes = true;
+                int rc2 = hjRun(&op->target, mods, nMods, "ntdll.dll", &H2, 0, NULL, 0, 0);
+                if (rc2 != 0) { uiLog("[x6] HATA: NtTraceControl hijack (rc=%d)", rc2); break; }
+                uiLog("[Yol3] VM devam — RtlAdjustPrivilege + NtTraceControl(Start) yurutuluyor (10 sn)");
+                awResumeCycle("Yol3", 10000);
+                if (!awSuspendCycle("Yol3")) break;
+                uint64_t st = 0, retLen = 0;
+                rdV(dtb, page + 0x210, &st, 8);
+                rdV(dtb, page + 0x208, &retLen, 8);
+                if (st) {
+                    uiLog("[x6] HATA: NtTraceControl NTSTATUS=0x%llX (0xC0000061=PRIVILEGE_NOT_HELD → hedef surec admin mi?)",
+                          (unsigned long long)st);
+                    break;
+                }
+                uiLog("[Yol3] NT Kernel Logger OTURUMU ACILDI (retLen=%llu, flags=0x%X)", (unsigned long long)retLen, eflags);
+                g_etwPropsVa = page; g_etwDtb = dtb; g_etwPid = (uint32_t)op->target.pid;
+                strncpy(g_etwName, op->target.name, 23); g_etwName[23] = 0;
+                g_etwFlags = eflags; g_nEtwBufs = 0; ZeroMemory(g_cpuTid, sizeof(g_cpuTid));
+                g_etwSeen = 0; g_etwSwLost = 0; g_etwBufWalks = 0;
+                g_etwCtx = etwFindCtxByName();
+                if (g_etwCtx) {
+                    uint64_t sdtb = vgGetSystemDtb ? vgGetSystemDtb() : 0;
+                    uint32_t nb = 0;
+                    if (sdtb) rdV(sdtb, g_etwCtx + WLC_NUMBUFFERS, &nb, 4);
+                    uiLog("[Yol3] WMI_LOGGER_CONTEXT: 0x%llX (dizi 0x%llX), tampon sayisi ~%u",
+                          (unsigned long long)g_etwCtx, (unsigned long long)g_etwLoggerArray, nb);
+                } else {
+                    uiLog("[Yol3] UYARI: logger baglami henuz bulunamadi — ilk 'Tarama' ile tekrar denenecek");
+                }
+                InterlockedExchange(&g_etwOn, 1);
+                uiEv("x6 YOL 3 ACILDI: NT Kernel Logger (flags 0x%X) — SysClEnter/CSwitch cekirdekten akacak", eflags);
+                okDone = true;
+            } else { // OP_ETWSTOP
+                // ---- YOL 3 DURDUR: NtTraceControl(2=Stop, props...) ----
+                if (!g_etwPropsVa || !g_etwOn) { uiLog("[x6] HATA: oturum kurulu degil"); break; }
+                if ((uint32_t)op->target.pid != g_etwPid) {
+                    uiLog("[x6] HATA: DURDUR tasiyici surecte calismali (x2'den %s pid %u'yi sec)",
+                          g_etwName, g_etwPid);
+                    break;
+                }
+                uint64_t fnRtl = 0, fnNtc = 0; uint32_t rr = 0;
+                if (!cuFindExport(dtb, ntdll, "RtlAdjustPrivilege", &fnRtl, &rr) ||
+                    !cuFindExport(dtb, ntdll, "NtTraceControl", &fnNtc, &rr)) {
+                    uiLog("[x6] HATA: ntdll exportlari yok"); break;
+                }
+                uint8_t sc[256];
+                uint32_t scn = awEmitDualCall(sc, true, fnRtl, 11, 1, 0, g_etwPropsVa + 0x200,
+                    fnNtc, 2, g_etwPropsVa, 0x400, g_etwPropsVa, 0x400, g_etwPropsVa + 0x208,
+                    g_etwPropsVa + 0x210);
+                HjArgs H2; ZeroMemory(&H2, sizeof(H2));
+                H2.custom = sc; H2.customLen = scn; H2.yes = true;
+                int rc2 = hjRun(&op->target, mods, nMods, "ntdll.dll", &H2, 0, NULL, 0, 0);
+                if (rc2 != 0) { uiLog("[x6] HATA: durdurma hijack (rc=%d)", rc2); break; }
+                awResumeCycle("Yol3", 10000);
+                if (!awSuspendCycle("Yol3")) break;
+                uint64_t st = 0;
+                rdV(dtb, g_etwPropsVa + 0x210, &st, 8);
+                InterlockedExchange(&g_etwOn, 0);
+                g_etwCtx = 0; g_nEtwBufs = 0;
+                if (st) uiLog("[x6] UYARI: durdurma NTSTATUS=0x%llX (oturum duruyor olabilir)", (unsigned long long)st);
+                else uiLog("[Yol3] oturum durduruldu");
+                uiEv("x6 YOL 3 DURDURULDU (NTSTATUS 0x%llX)", (unsigned long long)st);
+                okDone = true;
+            }
+        } while (0);
+        (void)okDone;
+        awResumeCycle("x6", 3000);
+        uiReinitMode(false);
+        wasRunning = false;                    // kendi dongumuzu yonettik
     }
 done:
     // 4) devam ettir + canlı moda dön
@@ -3437,7 +4260,10 @@ static const char* uiOpStart(int kind, uint32_t pid, uint64_t arg, const char* s
     op->addr = addr; op->size = size; op->prot = prot;
     strcpy(op->name, kind == OP_KILL ? "SONLANDIR" : kind == OP_MOVE ? "MOVEPLAYER" :
                  kind == OP_MSGBOX ? "MESAJ KUTUSU" : kind == OP_VPROTECT ? "KORUMA DEGISTIR" :
-                 kind == OP_VFREE ? "BOLGE SIL" : kind == OP_VALLOC ? "BELLEK OLUSTUR" : "PENCERE LISTESI");
+                 kind == OP_VFREE ? "BOLGE SIL" : kind == OP_VALLOC ? "BELLEK OLUSTUR" :
+                 kind == OP_APIINST ? "API IZLE KUR (Yol 2)" : kind == OP_AWREMOVE ? "API IZLE KALDIR (Yol 2)" :
+                 kind == OP_ETWSTART ? "ETW OTURUM BASLAT (Yol 3)" :
+                 kind == OP_ETWSTOP ? "ETW OTURUM DURDUR (Yol 3)" : "PENCERE LISTESI");
     g_opResultCave = 0;
     CreateThread(NULL, 0, uiOpThread, op, 0, NULL);
     return NULL;
@@ -3569,7 +4395,7 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
     // ---- bağlantısızlar ----
     if (!strcmp(path, "/api/ping")) {
         apiResp(j, 1); jsNum(j, "port", g_port);
-        jsStr(j, "ver", "v2.4");
+        jsStr(j, "ver", "v2.5");
         jsStr(j, "mode", g_fileMode ? "file" : "live");
         jsNum(j, "busy", g_busy); jsNum(j, "scanning", g_scanning);
         apiDone(j); return;
@@ -3613,7 +4439,7 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
     if (!strcmp(path, "/api/events")) {
         uint32_t sinceSeq = (uint32_t)strtoul(qGet(q, "seq") ? qGet(q, "seq") : "0", NULL, 10);
         apiResp(j, 1);
-        jsStr(j, "ver", "v2.4");
+        jsStr(j, "ver", "v2.5");
         EnterCriticalSection(&g_evCs);
         uint32_t cur = g_evSeq;
         if (cur > sinceSeq && cur - sinceSeq > 256) sinceSeq = cur - 256;
@@ -4130,8 +4956,13 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
         else if (!strcmp(kind, "vprotect")) k = OP_VPROTECT;   // v1.6: bölge işlemleri
         else if (!strcmp(kind, "vfree"))    k = OP_VFREE;      // (x3 koruma/sil/oluştur)
         else if (!strcmp(kind, "valloc"))   k = OP_VALLOC;
+        else if (!strcmp(kind, "apiinst"))  k = OP_APIINST;    // v2.5 x6: Yol 2 kur
+        else if (!strcmp(kind, "awremove")) k = OP_AWREMOVE;   // x6: Yol 2 kaldır
+        else if (!strcmp(kind, "etwstart")) k = OP_ETWSTART;   // x6: Yol 3 başlat
+        else if (!strcmp(kind, "etwstop"))  k = OP_ETWSTOP;    // x6: Yol 3 durdur
         if (k < 0) { apiResp(j, 0); jsStr(j, "error", "bilinmeyen kind"); apiDone(j); LeaveCriticalSection(&g_apiLock); return; }
-        uint64_t arg = _strtoui64(qGet(q, "dir") ? qGet(q, "dir") : "1", NULL, 10);
+        // v2.5: dir taban-0 (0x97 ETW bayrakları); move yönleri 1-4 etkilenmez
+        uint64_t arg = _strtoui64(qGet(q, "dir") ? qGet(q, "dir") : "1", NULL, 0);
         // v1.6 bölge-op parametreleri (addr hex, size/prot ondalık)
         uint64_t addr = _strtoui64(qGet(q, "addr") ? qGet(q, "addr") : "0", NULL, 16);
         uint64_t size = _strtoui64(qGet(q, "size") ? qGet(q, "size") : "0", NULL, 0);
@@ -4142,6 +4973,92 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
         jsStr(j, "op", kind);
         jsStr(j, "note", "arka planda basladi — ilerlemeyi LOG panelinden izle");
         apiDone(j);
+        LeaveCriticalSection(&g_apiLock);
+        return;
+    }
+
+    // ---- x6 API İZLE (v2.5): Yol 2 (instrumentation callback) + Yol 3 (ETW) ----
+    if (!strcmp(path, "/api/aw")) {
+        const char* aop = qGet(q, "op");
+        if (!aop) aop = "status";
+        if (!strcmp(aop, "status")) {
+            apiResp(j, 1);
+            jsNum(j, "y2", g_awInstalled ? 1 : 0);
+            if (g_awInstalled) {
+                jsHex(j, "page", g_awPage);
+                jsHex(j, "stub", g_awStub);
+                jsHex(j, "ring", g_awRing);
+                jsNum(j, "pid", g_awPid);
+                jsStr(j, "name", g_awName);
+                jsNum(j, "ssnMap", g_awNSsn);
+                jsNum(j, "seen", (long long)g_awSeen);
+                jsNum(j, "lost", (long long)g_awLost);
+            }
+            jsSep(j);
+            jsNum(j, "y3", g_etwOn ? 1 : 0);
+            if (g_etwOn) {
+                jsHex(j, "ctx", g_etwCtx);
+                jsNum(j, "bufs", g_nEtwBufs);
+                jsNum(j, "seen3", (long long)g_etwSeen);
+                jsNum(j, "exit3", (long long)g_etwSwLost);
+                jsNum(j, "flags", g_etwFlags);
+                jsNum(j, "pid3", g_etwPid);
+            }
+            apiDone(j);
+        } else if (!strcmp(aop, "poll") || !strcmp(aop, "etwpoll")) {
+            bool y2 = !strcmp(aop, "poll");
+            int n = y2 ? awPollYol2() : etwPollYol3();
+            if (n < 0) {
+                apiResp(j, 0);
+                jsStr(j, "error", n == -1 ? "kurulu degil" :
+                                  n == -2 ? "hedef sayfa gitti (surec kapandi mi?)" :
+                                  n == -3 ? "logger baglami yok — oturum baslatildi mi? (x6 'Tarama' ile yeniden dene)" :
+                                            "okuma hatasi");
+                apiDone(j);
+            } else {
+                apiResp(j, 1);
+                jsNum(j, "n", n);
+                jsSep(j);
+                jsPut(j, "\"rows\":[");
+                for (int i = 0; i < n; i++) {
+                    AwRow& R = g_awRows[i];
+                    if (i) jsPut(j, ",");
+                    jsPut(j, "{");
+                    jsNum(j, "kind", R.kind);
+                    jsNum(j, "tid", R.tid);
+                    jsNum(j, "pid", R.pid);
+                    jsNum(j, "cpu", R.cpu);
+                    if (R.ssn != 0xFFFFFFFF) jsNum(j, "ssn", R.ssn);
+                    jsStr(j, "api", R.api);
+                    if (R.nts) jsHex(j, "nts", R.nts); else jsNum(j, "nts", 0);
+                    jsStr(j, "extra", R.extra);
+                    jsStr(j, "proc", R.proc);
+                    if (R.ts) jsNum(j, "ts", (long long)R.ts);
+                    jsPut(j, "}");
+                }
+                jsPut(j, "]");
+                if (y2) { jsNum(j, "seen", (long long)g_awSeen); jsNum(j, "lost", (long long)g_awLost); }
+                else    { jsNum(j, "seen", (long long)g_etwSeen); jsNum(j, "exit", (long long)g_etwSwLost); }
+                apiDone(j);
+            }
+        } else if (!strcmp(aop, "etwscan")) {
+            g_etwLoggerArray = 0; g_etwCtx = 0;
+            uint64_t c = etwFindCtxByName();
+            if (c) {
+                g_etwCtx = c;
+                apiResp(j, 1);
+                jsHex(j, "ctx", c);
+                jsHex(j, "arr", g_etwLoggerArray);
+            } else {
+                apiResp(j, 0);
+                jsStr(j, "error", "EtwpLoggerContext/NT Kernel Logger bulunamadi (oturum acik mi? nt 18363 mi?)");
+            }
+            apiDone(j);
+        } else {
+            apiResp(j, 0);
+            jsStr(j, "error", "bilinmeyen op (status|poll|etwpoll|etwscan)");
+            apiDone(j);
+        }
         LeaveCriticalSection(&g_apiLock);
         return;
     }

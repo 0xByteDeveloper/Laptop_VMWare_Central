@@ -85,7 +85,7 @@
 </head>
 <body>
 <div class="hdr">
-  <h1>CONTROL MANAGER <span style="color:var(--dim)">v2.4</span> — VM MERKEZ ÜNİTESİ</h1>
+  <h1>CONTROL MANAGER <span style="color:var(--dim)">v2.5</span> — VM MERKEZ ÜNİTESİ</h1>
   <span class="badge on" id="bVer">exe: <b>?</b></span>
   <span class="badge" id="bMode">mod: <b>?</b></span>
   <span class="badge" id="bVmx">vmware-vmx: <b>?</b></span>
@@ -235,6 +235,61 @@
           Yazma doğrudan hedef DTB'siyle fiziksel sayfa yürüyüşüyle yapılır.</div>
       </div>
     </div>
+  </div>
+</div>
+
+<div class="row">
+  <!-- ==================== x6: API İZLE (v2.5) ==================== -->
+  <div class="panel" id="x6" style="width:100%; min-height:300px">
+    <h2>x6 — API İZLE <small>(usermode → kernel geçişleri, canlı — sürücüsüz, debugStub yok)</small></h2>
+    <div class="toolbar">
+      <b style="font-size:11.5px;color:var(--warn)">YÖNTEM:</b>
+      <select id="awMode" style="width:430px"
+        title="Yol 2: seçili sürecin her syscall DÖNÜŞÜ (SSN + NTSTATUS + çağıran modül). Yol 3: çekirdeğin kendi ETW oturumu — tüm süreçlerin SysClEnter'ları (TID+CPU, CSwitch korelasyonlu)">
+        <option value="y2">Yol 2 — Instrumentation Callback (seçili süreç; dönüş: SSN+NTSTATUS+çağıran)</option>
+        <option value="y3">Yol 3 — ETW NT Kernel Logger (çekirdek içi; tüm süreçler, TID+CPU)</option>
+      </select>
+      <button class="go" onclick="awAction('go')">KUR / BAŞLAT</button>
+      <button class="stop" onclick="awAction('rm')">KALDIR / DURDUR</button>
+      <button onclick="awStatus()">DURUM</button>
+      <button class="warn" title="Yol 3: WMI_LOGGER_CONTEXT'i RAM'den yeniden bulur (oturum açık ama bağlam görünmüyorsa)" onclick="awScan()">Tarama (Yol 3)</button>
+      <label class="r"><input type="checkbox" id="awLive" checked> canlı akış</label>
+      <select id="awIv" title="yoklama aralığı (RAM okuma sıklığı)">
+        <option value="500">500 ms</option>
+        <option value="1000" selected>1 sn</option>
+        <option value="2000">2 sn</option>
+        <option value="5000">5 sn</option>
+      </select>
+      <button onclick="awClear()">Temizle</button>
+      <span class="reshead" id="awInfo">kapalı</span>
+    </div>
+    <div class="tblwrap" style="max-height:220px"><table>
+      <thead><tr>
+        <th style="width:80px">SAAT</th><th style="width:66px">YÖNTEM</th><th style="width:70px">TID</th>
+        <th style="width:46px">CPU</th><th style="width:170px">SÜREÇ</th><th>API (SSN)</th>
+        <th style="width:110px">NTSTATUS</th><th>ÇAĞIRAN / NOT</th>
+      </tr></thead>
+      <tbody id="awBody"><tr><td colspan="8" style="color:var(--dim)">— kurulum bekleniyor — (YÖNTEM seç, x2'den süreç seç, KUR / BAŞLAT)</td></tr></tbody>
+    </table></div>
+    <div class="note"><b>Yol 2 (v2.5):</b> hedef sürecin
+      <b>KPROCESS→InstrumentationCallback</b> mekanizması (Microsoft'un kendi kanalı, kayıt
+      NtSetInformationProcess'in kullandığı alanın doğrudan yazımıyla — 18363 ofseti 0x2D0, doğrulanamazsa
+      hijack ile NtSetInformationProcess(0x28) yedeği var). Kernel her syscall <u>dönüşünde</u> konuğun
+      80 baytlık stub'ımıza atlar: R10=ntdll stub+10, RAX=NTSTATUS, RSP dokunulmaz; stub olayı 32B×1024
+      halka tampona yazar, <b>jmp r10</b> ile kaldığı yerden devam eder. Host bu tamponu vmware-vmx
+      RAM'inden okur. <b>SSDT yaması yok → PatchGuard riski yok.</b> Kurulum zinciri (~2-3 dk):
+      askı → VirtualAlloc(RWX 64KB) → stub+ring yazımı → alan kaydı.
+      <b>Yol 3 (v2.5):</b> hijack ile konukta ntdll!RtlAdjustPrivilege(SeSystemProfile=11) +
+      ntdll!NtTraceControl(1=Start) çağrılır (SystemTraceControlGuid, "NT Kernel Logger",
+      SYSTEMCALL+CSWITCH+PROCESS+THREAD+IMAGE bayrakları) → kernel <b>kendi</b>
+      WMI_LOGGER_CONTEXT/WMI_BUFFER_HEADER tamponlarına yazar; host tamponları RAM'den okur
+      (konukta tüketici yok, EtwpLoggerContext dizisi imza taramasıyla bulunur). TID'ler CSwitch
+      korelasyonuyla çözülür — TID→PID için x4 <b>Taze Tara</b> canlı tutar.
+      <b>Dürüst sınırlar:</b> Yol 2 yalnız seçili süreci izler ve <u>dönüş</u> tarafını verir
+      (giriş argümanları v2.6 planı; ntdll'e hiç dokunulmaz); "⚠DIREKT" satırları stub dışı dönüş =
+      doğrudan syscall kullanımı sinyalidir. Yol 3 giriş anını gösterir ama argüman vermez; oturum
+      başlatma taşıyıcısı admin değilse STATUS_PRIVILEGE_NOT_HELD ile reddedilir; oturum kapatana
+      kadar çalışır (DURDUR hedef süreç hayattayken kullanılmalı).</div>
   </div>
 </div>
 
@@ -822,6 +877,83 @@ function evToggle(){
   $('evState').textContent = EVON ? '(izleme açık)' : '(durduruldu)';
 }
 function evClear(){ EVROWS = []; $('evBody').innerHTML = '<tr><td colspan="2" style="color:var(--dim)">— temizlendi —</td></tr>'; }
+
+/* ---------- x6: API İZLE (v2.5) — Yol 2 + Yol 3 ---------- */
+let AWROWS = [], AWLAST = 0;
+function awEsc(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function awTime(){ return new Date().toLocaleTimeString('tr-TR'); }
+async function awStatus(){
+  const s = await api('/api/aw?op=status');
+  if(!s.ok){ $('awInfo').textContent = 'HATA: '+(s.error||'?'); return; }
+  const t = [];
+  t.push(s.y2 ? ('Yol2 KURULU: '+s.name+' pid '+s.pid+' · SSN haritası '+s.ssnMap+' · okunan '+s.seen+(s.lost?(' · kayıp '+s.lost):'')) : 'Yol2 kapalı');
+  t.push(s.y3 ? ('Yol3 AÇIK: ctx '+(s.ctx||'?')+' · '+s.bufs+' tampon · okunan '+s.seen3) : 'Yol3 kapalı');
+  $('awInfo').textContent = t.join(' | ');
+}
+async function awAction(act){
+  const mode = $('awMode').value;
+  if(mode === 'y2'){
+    if(!SEL){ alert('Yol 2 için önce x2\'den hedef süreci seç (x64 süreç olmalı — WoW64 değil)'); return; }
+    if(act === 'go'){
+      if(!confirm(SELNAME+' (pid '+SEL+') içinde syscall dönüş izleyicisi kurulsun mu?\n\nZincir (~2-3 dk): askı → VirtualAlloc(RWX 64KB) → 80B stub + 32B×1024 halka tampon → KPROCESS->InstrumentationCallback kaydı.\nSSDT yaması YOK, PatchGuard riski YOK, debugStub YOK.\nİş bitince KALDIR ile temizlenir.')) return;
+      const s = await api('/api/op?kind=apiinst&pid='+SEL);
+      alert(s.ok ? 'KUR op\'u başladı — LOG\'u izle; "=== OP BITTI" sonrası canlı akış başlar (konuk syscalls yaparsa satırlar düşer)' : 'HATA: '+s.error);
+    } else {
+      if(!confirm('İzleyici kaldırılsın mı? (KPROCESS->InstrumentationCallback = NULL)')) return;
+      const s = await api('/api/op?kind=awremove&pid='+SEL);
+      alert(s.ok ? 'KALDIR op\'u başladı — LOG\'u izle' : 'HATA: '+s.error);
+    }
+  } else {
+    if(act === 'go'){
+      if(!SEL){ alert('Yol 3 için taşıyıcı süreç seç (x2) — admin haklı bir süreç olmalı (oyun/Explorer değil de kendi admin sürecin)'); return; }
+      if(!confirm('NT Kernel Logger oturumu başlatılsın mı? (taşıyıcı: '+SELNAME+' pid '+SEL+')\n\nZincir: askı → VirtualAlloc(RWX 8KB props) → RtlAdjustPrivilege(SeSystemProfile) + NtTraceControl(Start, flags 0x97=SYSCALL|CSWITCH|PROCESS|THREAD|IMAGE) → kernel kendi WMI tamponlarına SysClEnter/CSwitch yazar → host RAM\'den okur.\nKonukta tüketicimiz yok. Oturum DURDUR\'ana kadar çalışır.')) return;
+      const s = await api('/api/op?kind=etwstart&pid='+SEL+'&dir=0x97');
+      alert(s.ok ? 'BAŞLAT op\'u başladı — LOG\'u izle (PRIVILEGE hatası = taşıyıcı süreç admin değil)' : 'HATA: '+s.error);
+    } else {
+      if(!confirm('NT Kernel Logger oturumu durdurulsun mu? (NtTraceControl Stop — taşıyıcı süreç hayattayken)')) return;
+      const s = await api('/api/op?kind=etwstop&pid='+(SEL||0));
+      alert(s.ok ? 'DURDUR op\'u başladı — LOG\'u izle' : 'HATA: '+s.error);
+    }
+  }
+  setTimeout(awStatus, 4000); setTimeout(awStatus, 20000);
+}
+async function awScan(){
+  const s = await api('/api/aw?op=etwscan');
+  $('awInfo').textContent = s.ok ? ('Yol3 bağlam bulundu: '+s.ctx) : ('tarama HATA: '+(s.error||'?'));
+}
+function awClear(){ AWROWS = []; $('awBody').innerHTML = '<tr><td colspan="8" style="color:var(--dim)">— temizlendi —</td></tr>'; }
+async function awPoll(){
+  if(!$('awLive').checked || BUSY) return;
+  const iv = parseInt($('awIv').value, 10) || 1000;
+  const now = Date.now();
+  if(now - AWLAST < iv) return;
+  AWLAST = now;
+  const mode = $('awMode').value;
+  const s = await api('/api/aw?op='+(mode === 'y2' ? 'poll' : 'etwpoll'), 8000);
+  if(!s.ok){
+    if(s.error && s.error.indexOf('kurulu') < 0) $('awInfo').textContent = 'HATA: '+s.error;
+    return;
+  }
+  for(const r of (s.rows || []))
+    AWROWS.push({t: awTime(), m: mode === 'y2' ? 'Y2' : 'Y3', tid: r.tid, pid: r.pid, cpu: r.cpu,
+                 ssn: r.ssn, api: r.api, nts: r.nts, extra: r.extra, proc: r.proc, kind: r.kind});
+  if(AWROWS.length > 400) AWROWS = AWROWS.slice(-400);
+  let info = 'okunan '+s.seen;
+  if(s.lost !== undefined) info += ' · kayıp '+s.lost;
+  if(s.exit !== undefined) info += ' · exit(gizli) '+s.exit;
+  $('awInfo').textContent = info;
+  $('awBody').innerHTML = AWROWS.length ? AWROWS.slice().reverse().map(r =>
+    '<tr><td style="color:var(--dim)">'+r.t+'</td>'+
+    '<td style="color:'+(r.m === 'Y3' ? 'var(--acc)' : 'var(--ok)')+'">'+r.m+(r.kind === 2 ? ' ⚠DIREKT' : '')+'</td>'+
+    '<td>'+(r.tid || '—')+'</td><td>'+(r.m === 'Y3' ? (r.cpu !== undefined ? r.cpu : '—') : '—')+'</td>'+
+    '<td>'+awEsc(r.proc || '')+'</td>'+
+    '<td>'+awEsc(r.api || '')+(r.ssn !== undefined && r.ssn !== 0xFFFFFFFF ? ' <span style="color:var(--dim)">(0x'+r.ssn.toString(16)+')</span>' : '')+'</td>'+
+    '<td>'+(r.nts ? '<span style="color:var(--err)">'+r.nts+'</span>' : '<span style="color:var(--ok)">OK</span>')+'</td>'+
+    '<td style="color:var(--dim)">'+awEsc(r.extra || '')+'</td></tr>').join('')
+    : '<tr><td colspan="8" style="color:var(--dim)">— olay bekleniyor — ('+($('awMode').value === 'y2' ? 'Yol 2: hedef süreç syscall yapıyor mu? LOG\'da OP BITTI göründü mü?' : 'Yol 3: oturum açık mı? hedef konukta işlem var mı?')+' TID→PID için x4 Taze Tara)</td></tr>';
+}
+setInterval(awPoll, 300);
+awStatus();
 
 /* ---------- MISC ---------- */
 async function guardDo(op, mode){
