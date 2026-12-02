@@ -167,6 +167,28 @@ static bool wrP(uint64_t gpa, const void* buf, uint32_t len)
 static bool v2pOK(uint64_t dtb, uint64_t va)
 { if (!vgVirt2Phys) return false; EngLock L; uint64_t g; return vgVirt2Phys(dtb, va, &g) == 0; }
 
+// v2.8 (02.12 16:52 saha dersi): motor vgReadVirt buyuk bloklari tek cagrada
+// okumuyor (kanit: SSN taramasi 64KB x 17 parca = 17 okuma hatasi = 0 stub;
+// ayni oturumda <=4KB okumalar + 1MB FIZIKSEL okumalar sorunsuz). Export
+// dizileri (~10KB) de dustu -> isimler cozulemedi -> tier-0 (kendinden uyanan)
+// thread secimi dustu -> yanlis frame -> VirtualAlloc=0x0. Cozum: okumalari
+// TEK SAYFAYI ASMAYAN parcalara bol (sayfa siniri + 4096 ikisi de garanti);
+// hatali parca SIFIR doldurulur (aranan desen sifirdan olusamaz) ve donus
+// degeri basarisiz PARCA sayisidir.
+static uint32_t rdVPages(uint64_t dtb, uint64_t va, void* buf, uint32_t len)
+{
+    uint8_t* p = (uint8_t*)buf;
+    uint32_t done = 0, fails = 0;
+    while (done < len) {
+        uint32_t page = 0x1000 - (uint32_t)((va + done) & 0xFFF);   // sayfada kalan
+        if (!page) page = 0x1000;
+        uint32_t n = (len - done < page) ? (len - done) : page;
+        if (!rdV(dtb, va + done, p + done, n)) { fails++; memset(p + done, 0, n); }
+        done += n;
+    }
+    return fails;
+}
+
 static bool isUserPtr(uint64_t v)
 { return v >= 0x10000 && v < 0x00007FFFFFFFFFFFull; }
 static bool isKernPtr(uint64_t v)
@@ -528,10 +550,12 @@ static bool cuResolveNtName(uint64_t dtb, uint64_t ntdllBase, uint64_t rip,
     uint32_t* names = (uint32_t*)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)nNames * 4 + 16);
     uint16_t* ords  = (uint16_t*)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)nNames * 2 + 16);
     bool ok = false;
+    // v2.8: export dizileri ~10KB olabilir — 4KB sayfalarla oku (tek rdV cagrinda
+    // 4096 bayt siniri; 16:52 sahasinda nFuncs*4 tek okuma hep dustu)
     if (funcs && names && ords
-        && rdV(dtb, ntdllBase + aFuncs, funcs, nFuncs * 4)
-        && rdV(dtb, ntdllBase + aNames, names, nNames * 4)
-        && rdV(dtb, ntdllBase + aOrds, ords, nNames * 2)) {
+        && rdVPages(dtb, ntdllBase + aFuncs, funcs, nFuncs * 4) == 0
+        && rdVPages(dtb, ntdllBase + aNames, names, nNames * 4) == 0
+        && rdVPages(dtb, ntdllBase + aOrds, ords, nNames * 2) == 0) {
         uint32_t ripRva = (uint32_t)(rip - ntdllBase);
         int best = -1;
         for (uint32_t i = 0; i < nFuncs; i++) {
@@ -696,7 +720,9 @@ static bool cuFindCave(uint64_t dtb, const CuModule* mods, int nMods, const char
                 uint32_t span = vsize < 0x40000 ? vsize : 0x40000;
                 uint8_t* buf = (uint8_t*)HeapAlloc(GetProcessHeap(), 0, span);
                 if (!buf) continue;
-                bool got = rdV(dtb, mod.base + vaddr, buf, span);
+                // v2.8: 4KB sayfalarla oku; hatali sayfa = sifir doldugunda yanlis
+                // 'olumlu dolgu' magarasi uretmemesi icin hata varsa bu bolum atlanir
+                bool got = rdVPages(dtb, mod.base + vaddr, buf, span) == 0;
                 if (got) {
                     uint32_t need = minCave + 0x10;
                     // (a) kendi kalıntımız: hizalı ofisteki 52 baytlık imza — yeniden kullan
@@ -3350,7 +3376,9 @@ static int awBuildSsnMap(uint64_t dtb, const CuModule* mods, int nMods)
         for (uint64_t va = textStart; va < textEnd && g_awNSsn < 620; va += CH - 16) {
             uint64_t chunkEnd = va + CH; if (chunkEnd > textEnd) chunkEnd = textEnd;
             uint32_t len = (uint32_t)(chunkEnd - va);
-            if (!rdV(dtb, va, buf, len)) { readFails++; continue; }
+            // v2.8: 4KB sayfa okumalari (64KB tek okuma motor tarafindan reddedilir)
+            uint32_t pf = rdVPages(dtb, va, buf, len);
+            if (pf) readFails += pf;   // hatali sayfalar sifir doldu — kalanlar taranir
             for (uint32_t i = 0; i + 11 <= len; i++) {
                 if (buf[i] != 0x4C || buf[i+1] != 0x8B || buf[i+2] != 0xD1) continue;      // mov r10,rcx
                 if (buf[i+3] != 0xB8) continue;                                            // mov eax,imm32
@@ -4485,7 +4513,7 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
     // ---- bağlantısızlar ----
     if (!strcmp(path, "/api/ping")) {
         apiResp(j, 1); jsNum(j, "port", g_port);
-        jsStr(j, "ver", "v2.7");
+        jsStr(j, "ver", "v2.8");
         jsStr(j, "mode", g_fileMode ? "file" : "live");
         jsNum(j, "busy", g_busy); jsNum(j, "scanning", g_scanning);
         apiDone(j); return;
@@ -4529,7 +4557,7 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
     if (!strcmp(path, "/api/events")) {
         uint32_t sinceSeq = (uint32_t)strtoul(qGet(q, "seq") ? qGet(q, "seq") : "0", NULL, 10);
         apiResp(j, 1);
-        jsStr(j, "ver", "v2.7");
+        jsStr(j, "ver", "v2.8");
         EnterCriticalSection(&g_evCs);
         uint32_t cur = g_evSeq;
         if (cur > sinceSeq && cur - sinceSeq > 256) sinceSeq = cur - 256;
@@ -5624,7 +5652,7 @@ int wmain(int argc, wchar_t** argv)
     gfLoaded = stateLoad(&gf);
 
     uiCaptureStdout();
-    uiLog("ControlManagerUI v2.7 basladi (vmxgate v6 uzerinde)");   // v2.2: hangi exe calisiyor log'dan gorunsun
+    uiLog("ControlManagerUI v2.8 basladi (vmxgate v6 uzerinde)");   // v2.2: hangi exe calisiyor log'dan gorunsun
     uiLog("kalici log: %ls — cokus olsa bile GENEL LOG buraya yansir, son satirlar dosyada kalir", g_logPath);
     uiLog("baglanti: %s", rcInit == 0 ? (g_fileMode ? "dosya modu (.vmem)" : "canli (vmware-vmx)") : "YOK — VM baslatinca tekrar dene (/api/mode?m=live)");
 
