@@ -2525,8 +2525,30 @@ static const char* qGet(struct Q* q, const char* key)
 }
 
 // ---- vmrun yardımcıları ----
+// v2.7 (02.12 ikinci saha çöküşü kökü): motor DOSYA modundayken .vmem dosyasını
+// RW eşleme ile AÇIK tutuyor; bu sırada vmrun start/stop/suspend gelirse VMware
+// paging file'ı oluşturamıyor: "[msg.mainMemWin32.createFileNamed] Could not create
+// paging file (...) being used by another process" → 'UNNAMED' anonim bellek →
+// motor canlı modda .vmem bölgesi BULAMIYOR ("süreç bile çekmiyor" belirtisi).
+// vmrun güç fiillerinden ÖNCE motor .vmem tutamacını bırak.
+static void uiEngineDetach(void)
+{
+    if (!g_fileMode) return;          // canlı modda tutamaç zaten yok
+    uiLog("[motor] .vmem tutamagi birakiliyor (vmrun guc islemi oncesi — v2.7)");
+    EngLock EL;
+    if (vgShutdown) vgShutdown();
+    g_nProcs = 0; g_nKMods = 0; g_kinfoInit = false;
+    g_fileMode = false;
+}
+
 static bool vmrunExec(const char* args, char* out, int outCap, DWORD* exitCode)
 {
+    // v2.7: güç fiilleri (suspend/start/stop/reset/pause) — motor dosya modundaysa
+    // ÖNCE .vmem'i bırak (saha kanıtı: 14:17:21 DOSYA OK → 14:17:25 start →
+    // VMware paging file paylaşım ihlali → UNNAMED bellek)
+    if (strstr(args, "suspend") || strstr(args, "start") || strstr(args, "stop") ||
+        strstr(args, "reset") || strstr(args, "pause"))
+        uiEngineDetach();
     static wchar_t vmrun[MAX_PATH] = L"";
     if (!vmrun[0]) {
         const wchar_t* cands[] = {
@@ -4463,7 +4485,7 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
     // ---- bağlantısızlar ----
     if (!strcmp(path, "/api/ping")) {
         apiResp(j, 1); jsNum(j, "port", g_port);
-        jsStr(j, "ver", "v2.6");
+        jsStr(j, "ver", "v2.7");
         jsStr(j, "mode", g_fileMode ? "file" : "live");
         jsNum(j, "busy", g_busy); jsNum(j, "scanning", g_scanning);
         apiDone(j); return;
@@ -4507,7 +4529,7 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
     if (!strcmp(path, "/api/events")) {
         uint32_t sinceSeq = (uint32_t)strtoul(qGet(q, "seq") ? qGet(q, "seq") : "0", NULL, 10);
         apiResp(j, 1);
-        jsStr(j, "ver", "v2.6");
+        jsStr(j, "ver", "v2.7");
         EnterCriticalSection(&g_evCs);
         uint32_t cur = g_evSeq;
         if (cur > sinceSeq && cur - sinceSeq > 256) sinceSeq = cur - 256;
@@ -5602,7 +5624,7 @@ int wmain(int argc, wchar_t** argv)
     gfLoaded = stateLoad(&gf);
 
     uiCaptureStdout();
-    uiLog("ControlManagerUI v2.4 basladi (vmxgate v6 uzerinde)");   // v2.2: hangi exe calisiyor log'dan gorunsun
+    uiLog("ControlManagerUI v2.7 basladi (vmxgate v6 uzerinde)");   // v2.2: hangi exe calisiyor log'dan gorunsun
     uiLog("kalici log: %ls — cokus olsa bile GENEL LOG buraya yansir, son satirlar dosyada kalir", g_logPath);
     uiLog("baglanti: %s", rcInit == 0 ? (g_fileMode ? "dosya modu (.vmem)" : "canli (vmware-vmx)") : "YOK — VM baslatinca tekrar dene (/api/mode?m=live)");
 
