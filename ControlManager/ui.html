@@ -85,7 +85,7 @@
 </head>
 <body>
 <div class="hdr">
-  <h1>CONTROL MANAGER <span style="color:var(--dim)">v2.5</span> — VM MERKEZ ÜNİTESİ</h1>
+  <h1>CONTROL MANAGER <span style="color:var(--dim)">v2.6</span> — VM MERKEZ ÜNİTESİ</h1>
   <span class="badge on" id="bVer">exe: <b>?</b></span>
   <span class="badge" id="bMode">mod: <b>?</b></span>
   <span class="badge" id="bVmx">vmware-vmx: <b>?</b></span>
@@ -895,7 +895,7 @@ async function awAction(act){
   if(mode === 'y2'){
     if(!SEL){ alert('Yol 2 için önce x2\'den hedef süreci seç (x64 süreç olmalı — WoW64 değil)'); return; }
     if(act === 'go'){
-      if(!confirm(SELNAME+' (pid '+SEL+') içinde syscall dönüş izleyicisi kurulsun mu?\n\nZincir (~2-3 dk): askı → VirtualAlloc(RWX 64KB) → 80B stub + 32B×1024 halka tampon → KPROCESS->InstrumentationCallback kaydı.\nSSDT yaması YOK, PatchGuard riski YOK, debugStub YOK.\nİş bitince KALDIR ile temizlenir.')) return;
+      if(!confirm(SELNAME+' (pid '+SEL+') içinde syscall dönüş izleyicisi kurulsun mu?\n\nZincir (2-4 DK, sırasında sessizdir — LOG\'u izle, KURTARMA düğmesine BASMA):\naskı → VirtualAlloc(RWX 64KB) → devam(10 sn) → tekrar askı → stub+ring yazımı → KPROCESS kaydı.\nSSDT yaması YOK, PatchGuard riski YOK, debugStub YOK.\n02.12 çöküş dersi: op sürerken KURTARMA + ikinci op = motor yarışı = vmx 0xc0000005.')) return;
       const s = await api('/api/op?kind=apiinst&pid='+SEL);
       alert(s.ok ? 'KUR op\'u başladı — LOG\'u izle; "=== OP BITTI" sonrası canlı akış başlar (konuk syscalls yaparsa satırlar düşer)' : 'HATA: '+s.error);
     } else {
@@ -906,7 +906,7 @@ async function awAction(act){
   } else {
     if(act === 'go'){
       if(!SEL){ alert('Yol 3 için taşıyıcı süreç seç (x2) — admin haklı bir süreç olmalı (oyun/Explorer değil de kendi admin sürecin)'); return; }
-      if(!confirm('NT Kernel Logger oturumu başlatılsın mı? (taşıyıcı: '+SELNAME+' pid '+SEL+')\n\nZincir: askı → VirtualAlloc(RWX 8KB props) → RtlAdjustPrivilege(SeSystemProfile) + NtTraceControl(Start, flags 0x97=SYSCALL|CSWITCH|PROCESS|THREAD|IMAGE) → kernel kendi WMI tamponlarına SysClEnter/CSwitch yazar → host RAM\'den okur.\nKonukta tüketicimiz yok. Oturum DURDUR\'ana kadar çalışır.')) return;
+      if(!confirm('NT Kernel Logger oturumu başlatılsın mı? (taşıyıcı: '+SELNAME+' pid '+SEL+')\n\nZincir (2-4 DK, sırasında sessizdir — LOG\'u izle, KURTARMA\'ya BASMA):\naskı → VirtualAlloc(RWX 8KB props) → devam → tekrar askı → RtlAdjustPrivilege(SeSystemProfile) + NtTraceControl(Start, flags 0x97) → devam → tekrar askı → sonuç.\nKernel kendi WMI tamponlarına SysClEnter/CSwitch yazar → host RAM\'den okur.\n02.12 çöküş dersi: op sürerken KURTARMA + ikinci op = motor yarışı = vmx 0xc0000005.')) return;
       const s = await api('/api/op?kind=etwstart&pid='+SEL+'&dir=0x97');
       alert(s.ok ? 'BAŞLAT op\'u başladı — LOG\'u izle (PRIVILEGE hatası = taşıyıcı süreç admin değil)' : 'HATA: '+s.error);
     } else {
@@ -994,9 +994,12 @@ async function kinfoDo(){
 async function opReset(){
   // v1.7: asılı kalan bir op g_busy'yi sonsuza dek kilitli tutuyordu
   // (01.12 dersi: [9] konsol onayı getchar'da asılı) — elle kilit açma
-  if(!confirm('Asılı kalan op\'un kilidi açılsın mı? (LOG\'da "=== OP BITTI" gelmiyorsa kullan)')) return;
+  // v2.6 (02.12 saha dersi): canlı op'a basılırsa İKİNCİ op paralel koşar →
+  // motor yarışı → .vmem bozulması → vmware-vmx 0xc0000005 çöküşü. Sunucu artık
+  // 4 dk'dan genç canlı op'ta kurtarmayı REDDERİYOR; bu düğme yalnız gerçek asılma için.
+  if(!confirm('Asılı kalan op\'un kilidi açılsın mı?\n\nDİKKAT (02.12 çöküş dersı): x6 op\'ları 2-4 dk sürer ve sırasında sessiz kalır — kurtarma düğmesine basıp yeni op başlatmak İKİ MOTORU yarıştırır ve VMware\'i çökertir (saha kanıtlı). Yalnız LOG\'da 4+ dakikadır hiç satır gelmiyorsa kullan.')) return;
   const s = await api('/api/op?reset=1');
-  alert(s.ok ? 'Kilit açıldı — artık yeni op başlayabilir' : 'HATA: '+(s.error||'?'));
+  alert(s.ok ? 'Kilit açıldı — artık yeni op başlayabilir' : 'RED: '+(s.error||'?')+'\n\n'+(s.note||''));
 }
 </script>
 </body>

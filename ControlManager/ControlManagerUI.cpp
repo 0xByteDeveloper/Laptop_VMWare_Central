@@ -148,17 +148,24 @@ static PFN_vgGuardSetPrefix2 vgGuardSetPrefix2;
 
 // ============================================================================
 // 2. küçük sarmalayıcılar
-// ============================================================================
+// v2.6 MOTOR KİLİDİ (02.12 saha çöküşünün dersi): iki op thread'i aynı anda
+// motora girerse (KURTARMA düğmesi ile çift op → 12:53:29/12:54:40) bir
+// thread'in vgInit/vgShutdown mod geçişi diğerinin rdV/wrV'siyle yarışır →
+// bozuk .vmem yazısı → vmware-vmx 0xc0000005 (12:54:49 vmware-0.log kanıtı).
+// Artık TÜM motor erişimi bu kilitten geçer (CRITICAL_SECTION aynı thread
+// içinde yeniden girilebilir — op thread'i içindeki hjRun rdV'leri serbest).
+static CRITICAL_SECTION g_engineCs;
+struct EngLock { EngLock(){ EnterCriticalSection(&g_engineCs); } ~EngLock(){ LeaveCriticalSection(&g_engineCs); } };
 static bool rdV(uint64_t dtb, uint64_t va, void* buf, uint32_t len)
-{ return vgReadVirt  && vgReadVirt(dtb, va, buf, len) == 0; }
+{ if (!vgReadVirt) return false; EngLock L; return vgReadVirt(dtb, va, buf, len) == 0; }
 static bool wrV(uint64_t dtb, uint64_t va, const void* buf, uint32_t len)
-{ return vgWriteVirt && vgWriteVirt(dtb, va, buf, len) == 0; }
+{ if (!vgWriteVirt) return false; EngLock L; return vgWriteVirt(dtb, va, buf, len) == 0; }
 static bool rdP(uint64_t gpa, void* buf, uint32_t len)
-{ return vgReadPhys  && vgReadPhys(gpa, buf, len) == 0; }
+{ if (!vgReadPhys) return false; EngLock L; return vgReadPhys(gpa, buf, len) == 0; }
 static bool wrP(uint64_t gpa, const void* buf, uint32_t len)
-{ return vgWritePhys && vgWritePhys(gpa, buf, len) == 0; }
+{ if (!vgWritePhys) return false; EngLock L; return vgWritePhys(gpa, buf, len) == 0; }
 static bool v2pOK(uint64_t dtb, uint64_t va)
-{ uint64_t g; return vgVirt2Phys && vgVirt2Phys(dtb, va, &g) == 0; }
+{ if (!vgVirt2Phys) return false; EngLock L; uint64_t g; return vgVirt2Phys(dtb, va, &g) == 0; }
 
 static bool isUserPtr(uint64_t v)
 { return v >= 0x10000 && v < 0x00007FFFFFFFFFFFull; }
@@ -1838,6 +1845,7 @@ static bool cmInitKernel(void)
 {
     if (g_kinfoInit) return true;
     ensureDtb();
+    EngLock EL;   // v2.6: vgInitKernel uzun motor taramasi — op/API yarisi yok
     if (vgInitKernel && vgInitKernel(&g_kinfo) == 0) { g_kinfoInit = true; return true; }
     printf("[HATA] kernel kesfi basarisiz (vgInitKernel)\n");
     return false;
@@ -2317,6 +2325,8 @@ static bool     g_vmRunning = false;         // vmware-vmx süreci canlı mı
 static uint64_t g_psTime = 0;                // son süreç taraması (GetTickCount64)
 static volatile LONG g_scanning = 0;         // arka plan süreç taraması
 static volatile LONG g_busy = 0;             // hijack-op sürüyor
+static HANDLE g_opThread = NULL;             // v2.6: canlı op thread takibi (KURTARMA reddi için)
+static uint64_t g_opStartTick = 0;           // v2.6: op başlangıcı (4 dk altında kurtarma reddi)
 static bool     g_fileMode = false;
 static wchar_t  g_html[512] = L"ui.html";
 
@@ -2726,7 +2736,9 @@ static void uiVmRefresh(void)
 // ---- mod geçişi: canlı (vmware-vmx) <-> dosya (askıdaki .vmem) ----
 static bool uiReinitMode(bool fileMode)
 {
-    EnterCriticalSection(&g_logCs); LeaveCriticalSection(&g_logCs);
+    // v2.6: mod geçişi (vgShutdown/vgInit) motor kilidi ALTINDA — başka thread'in
+    // rdV/wrV'si ortada mod değiştirirken yarışamaz (02.12 çöküş kökü)
+    EngLock EL;
     if (vgShutdown) vgShutdown();
     g_nProcs = 0; g_nKMods = 0; g_kinfoInit = false;
     VGConfig cfg; ZeroMemory(&cfg, sizeof(cfg));
@@ -2782,7 +2794,9 @@ static DWORD WINAPI uiScanPsThread(LPVOID)
     uint64_t t0 = GetTickCount64();
     VgProcess tmp[CM_MAX_PROCS]; uint32_t n = 0;
     EnterCriticalSection(&g_apiLock);          // DLL tek baglanti — serilestir
-    int rc = vgScanProcs ? vgScanProcs(tmp, CM_MAX_PROCS, &n) : -1;
+    int rc;                                    // v2.6
+    { EngLock EL;                              // op thread'iyle motor yarisi olmasin
+      rc = vgScanProcs ? vgScanProcs(tmp, CM_MAX_PROCS, &n) : -1; }
     LeaveCriticalSection(&g_apiLock);
     if (rc == 0 && n) {
         memcpy(g_procs, tmp, (size_t)n * sizeof(VgProcess));
@@ -2852,6 +2866,7 @@ static DWORD WINAPI uiScanThreadsThread(LPVOID)
     // eslemesi uretir ("thread'ler ona ait degildi" sikayetinin nedeni)
     if (InterlockedExchange(&g_threadFresh, 0)) {
         VgProcess tmpP[CM_MAX_PROCS]; uint32_t nP = 0;
+        EngLock EL0;                              // v2.6: motor serilestirme
         if (vgScanProcs && vgScanProcs(tmpP, CM_MAX_PROCS, &nP) == 0 && nP) {
             memcpy(g_procs, tmpP, (size_t)nP * sizeof(VgProcess));
             g_nProcs = nP; g_psTime = GetTickCount64();
@@ -2862,10 +2877,12 @@ static DWORD WINAPI uiScanThreadsThread(LPVOID)
     // (eski yol = motorun IC taramasi: yuruyus haritasi yetersiz kaldiginda
     //  pid eslemesi hic tutmuyor, 751 thread'in hepsi pid=0 donuyordu)
     int rc;
-    if (vgScanThreads2 && g_nProcs > 0)
-        rc = vgScanThreads2(g_procs, g_nProcs, tmp, 2048, &n);
-    else
-        rc = vgScanThreads ? vgScanThreads(tmp, 2048, &n) : -1;
+    { EngLock EL;   // v2.6: motor serilestirme (op thread'i ayni anda motoru kullanabilir)
+      if (vgScanThreads2 && g_nProcs > 0)
+          rc = vgScanThreads2(g_procs, g_nProcs, tmp, 2048, &n);
+      else
+          rc = vgScanThreads ? vgScanThreads(tmp, 2048, &n) : -1;
+    }
     // kopya da KILIT icinde: disarida yapilirsa /api/g/threads ayni anda
     // yarim yazilmis g_threads dizisini okuyabilirdi (yirik veri)
     if (rc == 0) { memcpy(g_threads, tmp, (size_t)n * sizeof(VgThreadInfoUI)); g_nThreads = n; g_threadsTime = GetTickCount64(); }
@@ -3031,7 +3048,8 @@ static int uiScanRegions(VgProcess* p, const char* filter, ScanRegion* out, int 
     if (wantAll || wantHeap) {
         VgRegionInfoUI* rg = (VgRegionInfoUI*)HeapAlloc(GetProcessHeap(), 0, 8192 * sizeof(VgRegionInfoUI));
         uint32_t nr = 0;
-        int rcR = vgEnumRegions ? vgEnumRegions(p->dtb, rg, 8192, &nr) : -99;
+        int rcR;
+        { EngLock EL; rcR = vgEnumRegions ? vgEnumRegions(p->dtb, rg, 8192, &nr) : -99; }   // v2.6
         if (rg && rcR == 0) {
             for (uint32_t i = 0; i < nr && n < maxOut; i++) {
                 if (rg[i].kind == VG_REGION_FREE) continue;
@@ -3295,22 +3313,30 @@ static int awBuildSsnMap(uint64_t dtb, const CuModule* mods, int nMods)
                 break;
             }
         }
-        if (!textStart || textEnd - textStart < 0x10000) continue;
+        if (!textStart || textEnd - textStart < 0x10000) {
+            uiLog("[x6] %s: .text bolumu bulunamadi (nSec=%u e=0x%X) — SSN haritasi bos kalir", want[w], nSec, e);
+            continue;
+        }
+        uiLog("[x6] %s: .text 0x%llX-0x%llX (%llu KB) taraniyor...", want[w],
+              (unsigned long long)textStart, (unsigned long long)textEnd,
+              (unsigned long long)((textEnd - textStart) >> 10));
         // 64KB parcalar halinde tara
         const uint32_t CH = 0x10000;
         uint8_t* buf = (uint8_t*)HeapAlloc(GetProcessHeap(), 0, CH + 16);
         if (!buf) continue;
+        int rawHits = 0, readFails = 0;
         for (uint64_t va = textStart; va < textEnd && g_awNSsn < 620; va += CH - 16) {
             uint64_t chunkEnd = va + CH; if (chunkEnd > textEnd) chunkEnd = textEnd;
             uint32_t len = (uint32_t)(chunkEnd - va);
-            if (!rdV(dtb, va, buf, len)) continue;
+            if (!rdV(dtb, va, buf, len)) { readFails++; continue; }
             for (uint32_t i = 0; i + 11 <= len; i++) {
                 if (buf[i] != 0x4C || buf[i+1] != 0x8B || buf[i+2] != 0xD1) continue;      // mov r10,rcx
                 if (buf[i+3] != 0xB8) continue;                                            // mov eax,imm32
                 if (buf[i+8] != 0x0F || buf[i+9] != 0x05 || buf[i+10] != 0xC3) continue;    // syscall; ret
                 uint32_t ssn; memcpy(&ssn, buf + i + 4, 4);
                 if (ssn > 0x1000) continue;
-                if ((va + i) & 0xF) continue;                     // stublar 16B hizali
+                rawHits++;   // v2.6: 16B hizalama varsayimi kaldirildi (12:53:02 saha: 0 stub —
+                             // stub blogu 16B hizali olmak ZORUNDA degil; desen yeterli dogrulama)
                 // tekrar (ayni stub iki kez gorulebilir — pencereler ust uste)
                 bool dup = false;
                 for (int k = 0; k < g_awNSsn && !dup; k++)
@@ -3325,6 +3351,7 @@ static int awBuildSsnMap(uint64_t dtb, const CuModule* mods, int nMods)
             }
         }
         HeapFree(GetProcessHeap(), 0, buf);
+        uiLog("[x6] %s: %u desen eslesmesi, %u benzersiz stub, %u okuma hatasi", want[w], rawHits, g_awNSsn, readFails);
     }
     if (g_awNSsn > 1) { qsort(g_awSsn, g_awNSsn, sizeof(AwSsnEntry), awSsnCmp); g_awSsnSorted = true; }
     return g_awNSsn;
@@ -3579,6 +3606,17 @@ static uint32_t awEmitDualCall(uint8_t* sc, bool callFn1,
 }
 
 // ---- cok-turlu op zinciri icin askiya al / devam et yardimcilari ----
+// v2.6: bekleme sirasinda ilerleme logu (kullanici "asti" saniyor ve KURTARMA'ya
+// basiyor — bu cift op yaristirip vmx'i olduruyor; gorunur ilerleme onemli)
+static void awWait(const char* tag, uint32_t ms)
+{
+    uint32_t done = 0;
+    while (done < ms) {
+        uint32_t step = (ms - done > 4000) ? 4000 : (ms - done);
+        Sleep(step); done += step;
+        if (done < ms) uiLog("[%s] konuk calisiyor... %u/%u ms (bekleme normal — KURTARMA'ya basmayin)", tag, done, ms);
+    }
+}
 static bool awSuspendCycle(const char* tag)
 {
     char args[MAX_PATH + 32]; char vmxA[MAX_PATH]; int k = 0;
@@ -3587,8 +3625,17 @@ static bool awSuspendCycle(const char* tag)
     _snprintf(args, sizeof(args), "suspend \"%s\"", vmxA);
     uiLog("[%s] VM askiya aliniyor (sonuc/ikinci tur icin)...", tag);
     char out[512]; DWORD ec;
+    ZeroMemory(out, sizeof(out));
     vmrunExec(args, out, sizeof(out), &ec);
     Sleep(5000);
+    // v2.6: suspend basarisizsa (checkpoint hatasi/çakışma) IKINCI TUR YOK —
+    // calisan VM'e .vmem uzerinden yazmak vmx'i oldurur (02.12 saha kaniti)
+    if (ec != 0 || strstr(out, "Error") || strstr(out, "error")) {
+        out[511] = 0;
+        uiLog("[%s] HATA: suspend BASARISIZ (rc=%u): %.150s", tag, ec, out);
+        uiLog("[%s] ikinci tur IPTAL — VM calisiyor durumda, dokunulmadi", tag);
+        return false;
+    }
     if (!uiFindVmemFor(g_curVmx) || !uiReinitMode(true)) {
         uiLog("[%s] HATA: .vmem alinamadi (VMware UI acik mi?)", tag);
         return false;
@@ -3603,8 +3650,13 @@ static void awResumeCycle(const char* tag, uint32_t waitMs)
     _snprintf(args, sizeof(args), "start \"%s\"", vmxA);
     uiLog("[%s] VM devam ettiriliyor (konuk cagriyi yurutuyor)...", tag);
     char out[512]; DWORD ec;
+    ZeroMemory(out, sizeof(out));
     vmrunExec(args, out, sizeof(out), &ec);
-    Sleep(waitMs);
+    if (ec != 0 && strstr(out, "already")) {
+        out[511] = 0;
+        uiLog("[%s] not: VM zaten calisiyormus (vmrun start atlandi): %.80s", tag, out);
+    }
+    awWait(tag, waitMs);
 }
 
 // ---- x6 ortak satir tamponu (poll doldurur, /api/aw bicimlendirir) ----
@@ -3793,6 +3845,16 @@ static DWORD WINAPI uiOpThread(LPVOID pv)
         char out[512]; DWORD ec;
         vmrunExec(args, out, sizeof(out), &ec);
         Sleep(6000);
+        // v2.6 (02.12 saha dersi): suspend BAŞARISIZSA .vmem'e ASLA dokunma —
+        // "Internal checkpoint error" ile VM ÇALIŞIR durumda kalır; dosya modundan
+        // çalışan VM'e yazmak vmx'i öldürür (0xc0000005). Op güvenli durur.
+        if (ec != 0 || strstr(out, "Error") || strstr(out, "error")) {
+            out[511] = 0;
+            uiLog("HATA: vmrun suspend BASARISIZ (rc=%u): %.150s", ec, out);
+            uiLog("op durduruldu — askıya alınmayan VM'e dosya modundan yazmak vmx çöküşüne yol açar; LOG'daki hatayı oku (Internal checkpoint error = VMware kendi checkpoint'iyle çakıştı; tekrar dene)");
+            wasRunning = false;      // VM zaten çalışıyor — kuyruktaki devam adımı yok
+            goto done;
+        }
     }
     // 2) dosya moduna geç
     if (wasRunning && g_curVmx[0]) {
@@ -3808,9 +3870,10 @@ static DWORD WINAPI uiOpThread(LPVOID pv)
       for (int attempt = 0; attempt < 2 && !p; attempt++) {
           uint32_t n = 0;
           VgProcess tmp[CM_MAX_PROCS];
-          if (vgScanProcs(tmp, CM_MAX_PROCS, &n) == 0 && n) {
-              memcpy(g_procs, tmp, (size_t)n * sizeof(VgProcess)); g_nProcs = n;
-          }
+          { EngLock EL;                              // v2.6: motor serilestirme
+            if (vgScanProcs(tmp, CM_MAX_PROCS, &n) == 0 && n) {
+                memcpy(g_procs, tmp, (size_t)n * sizeof(VgProcess)); g_nProcs = n;
+            } }
           p = uiProc((uint32_t)op->target.pid);
           if (!p && attempt == 0) Sleep(500);
       }
@@ -4265,7 +4328,11 @@ static const char* uiOpStart(int kind, uint32_t pid, uint64_t arg, const char* s
                  kind == OP_ETWSTART ? "ETW OTURUM BASLAT (Yol 3)" :
                  kind == OP_ETWSTOP ? "ETW OTURUM DURDUR (Yol 3)" : "PENCERE LISTESI");
     g_opResultCave = 0;
-    CreateThread(NULL, 0, uiOpThread, op, 0, NULL);
+    // v2.6: op thread'ini TAKIP ET — KURTARMA düğmesi canlı op'u ikiye bölemesin
+    // (02.12 saha: 12:53:25 kurtarma + 12:53:29 ikinci op = yarış = vmx çöküşü)
+    if (g_opThread) CloseHandle(g_opThread);
+    g_opThread = CreateThread(NULL, 0, uiOpThread, op, 0, NULL);
+    g_opStartTick = GetTickCount64();
     return NULL;
 }
 
@@ -4291,7 +4358,8 @@ static int uiScanFirst(VgProcess* p, ScanType t, const char* val, const char* re
     if (!rg) return -3;
     uint32_t nr = 0;
     EnterCriticalSection(&g_apiLock);
-    int rcR = vgEnumRegions ? vgEnumRegions(p->dtb, rg, 8192, &nr) : -99;
+    int rcR;
+    { EngLock EL; rcR = vgEnumRegions ? vgEnumRegions(p->dtb, rg, 8192, &nr) : -99; }   // v2.6
     LeaveCriticalSection(&g_apiLock);
     if (rcR != 0) { HeapFree(GetProcessHeap(), 0, rg); return -4; }
     // 3) bolgeleri secilen araliklarla kesistir (mod: secili modul; heap: modul disi)
@@ -4395,7 +4463,7 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
     // ---- bağlantısızlar ----
     if (!strcmp(path, "/api/ping")) {
         apiResp(j, 1); jsNum(j, "port", g_port);
-        jsStr(j, "ver", "v2.5");
+        jsStr(j, "ver", "v2.6");
         jsStr(j, "mode", g_fileMode ? "file" : "live");
         jsNum(j, "busy", g_busy); jsNum(j, "scanning", g_scanning);
         apiDone(j); return;
@@ -4439,7 +4507,7 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
     if (!strcmp(path, "/api/events")) {
         uint32_t sinceSeq = (uint32_t)strtoul(qGet(q, "seq") ? qGet(q, "seq") : "0", NULL, 10);
         apiResp(j, 1);
-        jsStr(j, "ver", "v2.5");
+        jsStr(j, "ver", "v2.6");
         EnterCriticalSection(&g_evCs);
         uint32_t cur = g_evSeq;
         if (cur > sinceSeq && cur - sinceSeq > 256) sinceSeq = cur - 256;
@@ -4656,7 +4724,8 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
         apiResp(j, 1);
         jsSep(j); jsPut(j, "\"regions\":[");
         VgRegionInfoUI rg[1024]; uint32_t nr = 0;
-        int rcR = vgEnumRegions ? vgEnumRegions(p->dtb, rg, 1024, &nr) : -99;
+        int rcR;
+        { EngLock EL; rcR = vgEnumRegions ? vgEnumRegions(p->dtb, rg, 1024, &nr) : -99; }   // v2.6
         if (rcR == 0) {
             for (uint32_t i = 0; i < nr; i++) {
                 if (i) jsPut(j, ",");
@@ -4748,8 +4817,13 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
         // v1.6: ilk deneme basarisizsa KISA bir bekleme + tekrar deneme
         // (canli VM'de handle tablosu sayfasi gecici olarak cevrilemeyebilir;
         // motor v1.6 kalibre ofsetle ikinci denemede cok daha hizli yakalar)
-        int rcH = vgDumpHandles2 ? vgDumpHandles2(p, ha, 512, &nh, 0) : -1;
-        if (rcH != 0) { Sleep(700); rcH = vgDumpHandles2 ? vgDumpHandles2(p, ha, 512, &nh, 0) : -1; }
+        int rcH;
+        { EngLock EL;   // v2.6: motor serilestirme
+          rcH = vgDumpHandles2 ? vgDumpHandles2(p, ha, 512, &nh, 0) : -1;
+          if (rcH != 0) { LeaveCriticalSection(&g_engineCs); Sleep(700);
+                         EnterCriticalSection(&g_engineCs);
+                         rcH = vgDumpHandles2 ? vgDumpHandles2(p, ha, 512, &nh, 0) : -1; }
+        }
         if (rcH == 0) {
             for (uint32_t i = 0; i < nh; i++) {
                 if (i) jsPut(j, ",");
@@ -4936,10 +5010,29 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
         // sonsuza kadar kilitli tutuyordu — elle kilit acma anahtari.
         // Asili thread hicbir kilit tutmuyorsa (konsol beklemede) guvenlidir.
         if (qGet(q, "reset")) {
+            // v2.6 (02.12 saha dersi — KRİTİK): eski kod canlı op thread'ini
+            // uyurken yarıda bırakıp yeni op'a izin veriyordu. 12:53:25'te
+            // kullanıcı bunu yaptı → 12:53:29'da ikinci op paralel koştu →
+            // iki motor yarışı → .vmem sharing violation + vmx 0xc0000005
+            // (12:54:49 vmware-0.log). Artık canlı+genç op VARSA KURTARMA RED.
+            if (g_opThread && WaitForSingleObject(g_opThread, 0) == WAIT_TIMEOUT) {
+                uint64_t age = GetTickCount64() - g_opStartTick;
+                if (age < 240000ULL) {
+                    apiResp(j, 0);
+                    jsStr(j, "error", "OP THREAD HALA CALISIYOR — KURTARMA REDDEDILDI");
+                    jsStr(j, "note", "x6 op'lari 2-4 dk surer (birden fazla askiya al/devam dongusu; LOG'da ilerlemeyi izle). Cift op = motor yarisi = .vmem bozulmasi = VM cokusu (02.12 saha kaniti: Internal checkpoint error + vmx 0xc0000005). Bekle; gercekten 4 dk'dan uzun surduyse tekrar dene.");
+                    apiDone(j);
+                    uiLog("OP KURTARMA REDDEDILDI: op thread'i hala calisiyor (%.0f sn) — cok fazla op yarisi VM'i bozar",
+                          (double)age / 1000.0);
+                    LeaveCriticalSection(&g_apiLock);
+                    return;
+                }
+                uiLog("OP KURTARMA: op 4+ dk'dir calisiyor — gercekten asilmis olabilir, kilit aciliyor (riskli)");
+            }
             InterlockedExchange(&g_busy, 0);
             apiResp(j, 1);
             jsStr(j, "reset", "ok");
-            jsStr(j, "note", "g_busy kilidi acildi — artik yeni op baslayabilir (asili op thread'i varsa o hala bellekte uykuda kalir, zararsiz)");
+            jsStr(j, "note", "g_busy kilidi acildi — artik yeni op baslayabilir (eski op thread'i bitmis olmali)");
             apiDone(j);
             uiLog("OP KURTARMA: busy kilidi elle acildi (MISC panel)");
             LeaveCriticalSection(&g_apiLock);
@@ -5087,7 +5180,8 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
             if (mode && !strcmp(mode, "all")) gc.blockAll = 1;
             else strncpy(gc.namePrefix, "chea", 7);
             VgGuardState st; ZeroMemory(&st, sizeof(st));
-            int rc = vgGuardInstall(&gc, &st);
+            int rc;
+            { EngLock EL; rc = vgGuardInstall(&gc, &st); }   // v2.6: motor serilestirme
             if (rc == 0) {
                 gf.stubVa=st.stubVa; gf.dataVa=st.dataVa; gf.ssdtEntryVa=st.ssdtEntryVa;
                 gf.originalEntry=st.originalEntry; gf.index=st.index; gf.entrySize=st.entrySize;
@@ -5105,7 +5199,8 @@ static void uiHandleApi(const char* path, struct Q* q, struct JS* j)
             }
         } else if (op && !strcmp(op, "remove")) {
             uint64_t blocked = 0;
-            int rc = vgGuardRemove(&blocked);
+            int rc;
+            { EngLock EL; rc = vgGuardRemove(&blocked); }   // v2.6
             ZeroMemory(&gf, sizeof(gf)); stateSave(&gf); gfLoaded = false;
             apiResp(j, rc == 0 ? 1 : 0);
             jsNum(j, "blocked", (long long)blocked);
@@ -5400,10 +5495,27 @@ int wmain(int argc, wchar_t** argv)
         else break;
     }
 
+    // v2.6 TEK ÖRNEK KİLİDİ (02.12 saha dersi): iki ControlManagerUI aynı anda
+    // açılırsa iki ayrı motor aynı .vmem'e yazar → sharing violation (gle=32) +
+    // "Internal checkpoint error" → vmx 0xc0000005. İkinci örnek AÇILAMAZ.
+    {
+        HANDLE single = CreateMutexW(NULL, TRUE, L"Local\\ControlManagerUI_SingleInstance");
+        if (single && GetLastError() == ERROR_ALREADY_EXISTS) {
+            MessageBoxW(NULL,
+                L"ControlManagerUI ZATEN ÇALIŞIYOR!\n\n"
+                L"İki örnek aynı anda = iki motor aynı .vmem'e yazar = vmx çöker\n"
+                L"(02.12 saha kanıtı: Internal checkpoint error + 0xc0000005).\n\n"
+                L"Önce çalışan örneği kapatın.",
+                L"ControlManager — tek örnek", MB_ICONERROR | MB_OK);
+            return 1;
+        }
+    }
+
     InitializeCriticalSection(&g_logCs);
     InitializeCriticalSection(&g_apiLock);
     InitializeCriticalSection(&g_vmCs);
     InitializeCriticalSection(&g_evCs);      // v1.7: olay halkasi (OLAY PANELI)
+    InitializeCriticalSection(&g_engineCs);   // v2.6: motor (vmxgate3.dll) serileştirme
 
     // kalici log dosyasi (exe'nin yaninda): her satir aninda flush — cokus olsa bile
     // "neden coktu" sorusunun cevabi dosyada kalir (GENEL LOG paneli = bunun aynasi)
