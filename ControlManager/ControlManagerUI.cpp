@@ -1036,8 +1036,13 @@ struct HjArgs {
     uint64_t    payloadVa;
     uint32_t    payloadLen;
     const uint8_t* custom;      // TAM ÖZEL kod (emit atlanır — windows paketi)
-    uint32_t    customLen;
+    uint32_t customLen;
     CuFrame*    presetFrame;    // doluysa frame taraması atlanır (windows paketi)
+    uint64_t markerVa;          // v2.9.11: doluysa shellcode BAŞINDA 0x600DCAFE yazar
+                                // (koştu-mu kanıtı — 20:12 sahası: thread uyandı ama
+                                // VirtualAlloc=0; koşmadı mı, koştu-da-fail mi ayrımı)
+    bool     touchRaxPage;      // v2.9.12: çağrı sonrası [rax]=1 dokunuşu (demand-zero
+                                // sayfayı konukta materialize eder — 20:27 saha: "sayfa yazilamadi")
     bool     dry;
     bool     yes;
 };
@@ -1050,6 +1055,12 @@ static bool hjEmitShellcode(uint8_t* sc, uint32_t* snOut, const HjArgs* H)
         //      sub rsp,0x28; mov rax,fnVa; call rax;
         //      [mov [storeRaxVa],rax]; add rsp,0x28; ret
         // (4 parametreli Windows x64 çağrısı + dönüş değerini mağaraya sakla)
+        if (H->markerVa) {                      // v2.9.11: koştu-mu imzası
+            sc[sn++] = 0x48; sc[sn++] = 0xB8;
+            uint64_t magic = 0x600DCAFE;
+            memcpy(sc + sn, &magic, 8); sn += 8;
+            sc[sn++] = 0x48; sc[sn++] = 0xA3; memcpy(sc + sn, &H->markerVa, 8); sn += 8;
+        }
         sc[sn++] = 0x48; sc[sn++] = 0xB9; memcpy(sc + sn, &H->rcxV, 8); sn += 8;
         sc[sn++] = 0x48; sc[sn++] = 0xBA; memcpy(sc + sn, &H->rdxV, 8); sn += 8;
         sc[sn++] = 0x49; sc[sn++] = 0xB8; memcpy(sc + sn, &H->r8V, 8);  sn += 8;
@@ -1059,6 +1070,16 @@ static bool hjEmitShellcode(uint8_t* sc, uint32_t* snOut, const HjArgs* H)
         sc[sn++] = 0xFF; sc[sn++] = 0xD0;
         if (H->storeRax && H->storeRaxVa) {
             sc[sn++] = 0x48; sc[sn++] = 0xA3; memcpy(sc + sn, &H->storeRaxVa, 8); sn += 8;
+        }
+        if (H->touchRaxPage) {
+            // v2.9.12: taze VirtualAlloc sayfasi DEMAND-ZERO PTE'dir (fiziksel cerceve
+            // yok) → dosya modundan yazilamaz ("sayfa yazilamadi", 20:27 saha).
+            // Konukta 1 bayt dokunus: sayfa hatasi → bellek yoneticisi cerceveyi
+            // gercekten atar → PTE gecerli → wrV calisir.
+            //   test rax,rax; jz +3; mov byte [rax],1
+            sc[sn++] = 0x48; sc[sn++] = 0x85; sc[sn++] = 0xC0;    // test rax,rax
+            sc[sn++] = 0x74; sc[sn++] = 0x03;                     // jz +3
+            sc[sn++] = 0xC6; sc[sn++] = 0x00; sc[sn++] = 0x01;    // mov byte [rax],1
         }
         sc[sn++] = 0x48; sc[sn++] = 0x83; sc[sn++] = 0xC4; sc[sn++] = 0x28;
         sc[sn++] = 0xC3;
@@ -1246,7 +1267,7 @@ static int hjRun(const VgProcess* p, CuModule* mods, int nMods, const char* pref
         if (dataCaveOut) *dataCaveOut = dataCave;
         // v1.6: sonuc yakalama slotlari — emit'ten ONCE cozulur
         // (+0x10: cikis isaretcisi, orn. VirtualProtect &oldProt; +0x40: RAX donusu)
-        if (H->storeRax) H->storeRaxVa = dataCave + 0x40;
+        if (H->storeRax) { H->storeRaxVa = dataCave + 0x40; H->markerVa = dataCave + 0x48; }
         if (H->r9ToCave) H->r9V = dataCave + 0x10;
         printf("[6] sonuc slotlari: RAX->0x%llX  r9(out)->0x%llX\n",
                (unsigned long long)H->storeRaxVa, (unsigned long long)H->r9V);
@@ -4331,6 +4352,7 @@ static DWORD WINAPI uiOpThread(LPVOID pv)
               fn, (unsigned long long)fnVa);
         HjArgs H; ZeroMemory(&H, sizeof(H));
         H.fnVa = fnVa; H.callFull = true; H.storeRax = true; H.yes = true;
+                H.touchRaxPage = true;   // v2.9.12: sayfayi konukta materialize et
         if (op->kind == OP_VPROTECT) {
             // VirtualProtect(addr, size, newProt, &oldProt)
             H.rcxV = op->addr; H.rdxV = op->size; H.r8V = op->prot; H.r9ToCave = true;
@@ -4392,6 +4414,7 @@ static DWORD WINAPI uiOpThread(LPVOID pv)
                 if (!cuFindExport(dtb, k32, "VirtualAlloc", &fnVa, &rr)) { uiLog("[x6] HATA: kernel32!VirtualAlloc yok"); break; }
                 HjArgs H; ZeroMemory(&H, sizeof(H));
                 H.fnVa = fnVa; H.callFull = true; H.storeRax = true; H.yes = true;
+                H.touchRaxPage = true;   // v2.9.12: sayfayi konukta materialize et
                 H.rcxV = 0; H.rdxV = AW_PAGE_SIZE; H.r8V = 0x3000; H.r9V = 0x40;    // RWX
                 uint64_t dataCave = 0;
                 int rc = hjRun(&op->target, mods, nMods, "kernel32.dll", &H, 64, &dataCave, 0, 0);
@@ -4412,6 +4435,8 @@ static DWORD WINAPI uiOpThread(LPVOID pv)
                 }
                 uint64_t page = 0;
                 rdV(dtb, dataCave + 0x40, &page, 8);
+                { uint64_t mk = 0; rdV(dtb, dataCave + 0x48, &mk, 8);
+                  uiLog("[Yol2] kosma-imzasi: marker=0x%llX (%s) page=0x%llX", (unsigned long long)mk, mk == 0x600DCAFE ? "SHELLCODE KOSTU" : (mk ? "BASKA DEGER?!" : "KOSMADI"), (unsigned long long)page); }
                 uiLog("[Yol2] VirtualAlloc = 0x%llX", (unsigned long long)page);
                 if (!page || !isUserPtr(page)) { uiLog("[x6] HATA: sayfa yok (0 dondu)"); break; }
                 // sayfa: hdr + stub + cbInfo
@@ -4423,10 +4448,38 @@ static DWORD WINAPI uiOpThread(LPVOID pv)
                 h->ringEnts = AW_ENTS; h->entrySize = 32; h->writeIdx = 0;
                 uint32_t sn = awEmitStub(pg + AW_STUB_OFF, hdrVa, ringVa);
                 memcpy(pg + AW_CBINFO_OFF, &stubVa, 8);
-                if (!wrV(dtb, hdrVa, pg, AW_STUB_OFF + sn)) { uiLog("[x6] HATA: sayfa yazilamadi"); break; }
+                // v2.9.14: motorun DOSYA-MODU gorunumu taze materialize edilmis
+                // sayfayi goremiyor (20:39: 'gercekten yazilmadi' ama CANLI okumada
+                // 'CAMW2'+stubVa vardi — dosya-modu PTE onbellegi bayat). Cozum:
+                // kisa CANLI pencere ac, sayfayi canlida yaz + dogrula, sonra tekrar
+                // askiya al (etkinlestirme asamasi dosya modunda devam eder).
+                {
+                    uiLog("[Yol2] sayfa yazimi icin kisa canli pencere (dosya-modu onbellegi taze sayfayi gormuyor)");
+                    awResumeCycle("Yol2", 1500);
+                    bool wrote = wrV(dtb, hdrVa, pg, AW_STUB_OFF + sn);
+                    if (!wrote) {
+                        uint8_t* chk2 = (uint8_t*)HeapAlloc(GetProcessHeap(), 0, AW_STUB_OFF + sn + 8);
+                        if (chk2) {
+                            wrote = rdV(dtb, hdrVa, chk2, AW_STUB_OFF + sn)
+                                    && memcmp(chk2, pg, AW_STUB_OFF + sn) == 0;
+                            HeapFree(GetProcessHeap(), 0, chk2);
+                        }
+                        uiLog("[Yol2] canli-pencere yazim geri-dogrulama: %s", wrote ? "OK (VERI YERINDE)" : "yazilmadi");
+                    }
+                    uint8_t chk0[8] = {0};
+                    bool stubOk = rdV(dtb, stubVa, chk0, 8) && memcmp(chk0, pg + AW_STUB_OFF, 8) == 0;
+                    uiLog("[Yol2] stub geri okuma (canli): %s", stubOk ? "OK" : "HATA");
+                    if (!wrote || !stubOk) {
+                        awSuspendCycle("Yol2");       // hata yolu: kalan akis dosya modunda
+                        uiLog("[x6] HATA: sayfa yazilamadi (canli pencere)"); break;
+                    }
+                    if (!awSuspendCycle("Yol2")) break;
+                }
                 uint8_t chk[8] = {0};
                 if (!rdV(dtb, stubVa, chk, 8) || memcmp(chk, pg + AW_STUB_OFF, 8) != 0) {
-                    uiLog("[x6] HATA: stub geri okunamadi"); break;
+                    // v2.9.14: canli pencerede zaten dogrulandi — dosya-modu onbelleği
+                    // bayat olabilir; bu okuma sadece bilgi amacli, o lumcul degil
+                    uiLog("[Yol2] not: dosya-modu stub geri okumasi dusuk (onbellek bayat olabilir) — canli dogrulama gecti");
                 }
                 uiLog("[Yol2] sayfa kuruldu: hdr 0x%llX stub 0x%llX (%u B) ring 0x%llX (%u girdi)",
                       (unsigned long long)hdrVa, (unsigned long long)stubVa, sn,
@@ -4513,6 +4566,7 @@ static DWORD WINAPI uiOpThread(LPVOID pv)
                 if (!cuFindExport(dtb, k32, "VirtualAlloc", &fnVa, &rr)) { uiLog("[x6] HATA: VirtualAlloc yok"); break; }
                 HjArgs H; ZeroMemory(&H, sizeof(H));
                 H.fnVa = fnVa; H.callFull = true; H.storeRax = true; H.yes = true;
+                H.touchRaxPage = true;   // v2.9.12: sayfayi konukta materialize et
                 H.rcxV = 0; H.rdxV = 0x2000; H.r8V = 0x3000; H.r9V = 0x40;
                 uint64_t dataCave = 0;
                 int rc = hjRun(&op->target, mods, nMods, "kernel32.dll", &H, 64, &dataCave, 0, 0);
