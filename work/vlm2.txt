@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "# Ekran Görüntüsü Analizi\n\n## 1) VMware Workstation Penceresi\n- **Başlık:** \"Clone of Admib - VMware Workstation\"\n- **Konum:** Sol üst köşe yaklaşık **(495, 5)** — sol tarafın ortasında değil; ekranın üst-orta kısmında yer alıyor\n- **Boyut:** Yaklaşık **1425 × 775 piksel** (sağ kenar ~1920'ye kadar, alt kenar ~780'de bitiyor)\n- Tarayıcı penceresinin (Chat.z.ai, solda ~0–495 piksel arası) sağında yer kaplıyor\n\n## 2) Konuk Windows Masaüstündeki Açık Pencereler\n\n**Cheat Engine penceresi: EVET, var.**\n- **Başlık:** \"Cheat Engine 7.3\"\n- **Konum:** ~**(1095, 195)** (File menüsü ~1100, 240 civarında)\n- **Boyut:** ~**150 × 470 piksel** görünüyor — ama büyük kısmı **Task Manager penceresinin altında gizli**; sadece sol kenar şeridi görünüyor (File, Edit, Table, D3D... menüsü, \"Found: 0\", \"Address / Value\" alanları ve altta \"Memory View\" düğmesi, \"Active Description\" kısmen görünüyor)\n- Ekran görüntüsünde masaüstünde ayrıca kısayol ikonu \"Cheat Engine 7.3\" var (masaüstü ikonu, pencere değil)\n\n## 3) Cheat Engine Düğmeleri\n- Menü: **File, Edit, Table, D3D...** (üst şerit, ~1100, 240)\n- \"Found: 0\" metni (~1105, 296)\n- Address / Value tablo başlığı (~1108, 315)\n- Alt kısımda: **\"Memory View\" düğmesi** ~**(1168, 666)**\n- \"Active / Description\" sütun başlığı ~**(1130, 698)**\n- **\"Open Process\" düğmesi (bilgisayar+yeşil ok ikonu)** görünür durumda: Cheat Engine şeridinde, soldan ikinci buton olarak ~**(1146, 267)** civarında — kısmen görünüyor\n- Not: Pencerenin çoğu Task Manager tarafından örtüldüğü için bazı düğmeler tam görünmüyor\n\n## 4) Diğer Açık Pencereler (Konuk İçinde)\n1. **File Explorer (Cheat Engine 7.3 klasörü):** ~**(925, 110)** köşeli, boyut ~**490 × 600**; Quick access, Desktop, Downloads vb. kenar çubuğu; \"77 items, 1 item selected\"\n2. **Task Manager:** ~**(1245, 115)** köşeli, boyut ~**660 × 585**; Processes sekmesinde cheataengine-x86.exe (PID 4780) ve cheataengine-x86_64.exe (PID 9936, Admib, Running) seçili; sağ üstte \"End task\" düğmesi (~1862, 677)\n3. **VM Library paneli** (VMware içinde, sol): \"My Computer / Admib / Clone of Admib / Shared VMs\" — ~**(495, 70)–(690, 750)**\n4. **Konuk görev çubuğu** altta (~720–1160, 710–750): Başlat, Explorer, Mail, Antigravity, Chrome, Cheat Engine ikonları vb. Saat: 11:03 AM, 11/30/2026, ENG\n\nNot: Notepad penceresi görünmüyor; ayrıca masaüstünde OOSU10.cfg, winutil.ps1, disable defender vb. kısayol ikonları var.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796025820,
+  "id": "20261130160318e7fc589158ca4e52",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "20261130160318e7fc589158ca4e52",
+  "usage": {
+    "completion_tokens": 906,
+    "completion_tokens_details": {
+      "reasoning_tokens": 905
+    },
+    "prompt_tokens": 2839,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 3745
+  }
+}

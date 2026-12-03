@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Görüntü detaylı tarifi:\n\n## 1) Açık pencereler\n\nMasaüstünde **tek bir pencere** açık: **Cheat Engine 7.3**. Pencere ekranın sağ yarısında konumlanmış (yaklaşık x=570'ten başlayıp sağa uzanıyor, üstten alta doğru neredeyse tüm yüksekliği kaplıyor). Sol taraf tamamen siyah/boş — görünür bir masaüstü arka planı, simge veya başka pencere yok.\n\nPencere başlığı: **\"Cheat Engine 7.3\"**, sağ üstte standart Windows düğmeleri (simge durumuna küçült, ekranı kapla, kapat). Menü çubuğu: **File, Edit, Table, D3D, Help**.\n\n## 2) Cheat Engine penceresi\n\n- **Var:** Evet, tek açık pencere bu.\n- **Konum:** Ekranın sağ yarısı; sol kenarı ekranın ortasına yakın (~%47), üst kenarı çok yukarda (~%70 yükseklik noktasından itibaren aşağıya uzanıyor).\n- **Başlık:** \"Cheat Engine 7.3\".\n- İçeriğinde dikkat çekenler: Üstte bir **\"Error\"** etiketli/boş durum çubuğu, \"Found: 0\" yazısı, sağ tarafta **First Scan / Next Scan / Undo Scan** düğmeleri (gri/pasif), Value kutusu boş, Scan Type \"Exact Value\", Value Type \"4 Bytes\", Memory Scan Options bölümü (Start: 0000000000000000, Stop: 00007fffffffffff, Writable ve Fast Scan=4 işaretli), altta **Memory View** ve **Add Address Manually** düğmeleri. Sağ üstte Cheat Engine'in mavi \"E\" logosu ve \"Settings\" yazısı var. Ayrıca listenin sağında kırmızı bir ok işareti (dışarıdan eklenmiş vurgu olabilir) ve engellenmiş/giriş yok simgesi görünüyor.\n\n## 3) Process List penceresi\n\n**Hayır**, ayrı bir Process List penceresi görünmüyor. Cheat Engine henüz bir sürece bağlanmamış gibi (Found: 0, düğmeler pasif), ama process seçme diyalogu ekranda açık değil.\n\n## 4) Görev çubuğu\n\n**Görünmüyor.** Ekranın altında Windows görev çubuğu (Başlat düğmesi, sistem tepsisi, saat vb.) yok — ya gizlenmiş ya da görüntü kırpılmış. Bu yüzden görev çubuğu simgeleri tarif edilemiyor.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796042982,
+  "id": "20261130204929d09ae95750a94f82",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "20261130204929d09ae95750a94f82",
+  "usage": {
+    "completion_tokens": 626,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1163,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1789
+  }
+}

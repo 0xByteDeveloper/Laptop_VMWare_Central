@@ -1,0 +1,790 @@
+Evet, bu konuda önemli bir düzeltme yapalım: **Host bilgisayar, VMware içindeki Windows'un belleğine sanal makine çalışırken erişebilir.** Bunun için guest'e mutlaka bir C++ Agent kurmak zorunda değiliz.
+
+Senin düşündüğün yaklaşım teknik olarak mümkün: VMware'in çalışan sanal makineyi yöneten `vmware-vmx.exe` sürecini ve bu sürecin adres alanına eşlediği guest RAM'i inceleyebiliriz. Ancak burada kritik ayrım şu:
+
+- **Canlı bellek erişimi:** Host, çalışan VM'nin guest fiziksel belleğindeki baytları okuyabilir.
+- **Canlı sistem gözlemi:** Host, bu baytları Windows'un `EPROCESS`, `ETHREAD`, `PEB`, `TEB`, handle tablosu gibi yapılar şeklinde çözümleyebilir ve değişimleri takip edebilir.
+- **Fonksiyon çağrısı gözlemi:** Host, guest'teki `OpenProcess` veya `NtOpenProcess` gibi fonksiyonların çalıştırıldığı anı ayrıca izlemelidir. RAM'i okuyabiliyor olmak tek başına her fonksiyon çağrısını göstermez.
+
+Bu üç katmanı birlikte kurarsak, **Guest Agent olmadan çalışan bir Virtual Machine Introspection (VMI) sistemi** elde edebiliriz.
+
+## **1. Canlı RAM erişimi: Nereden başlayacağız?**
+
+VMware Workstation'da çalışan sanal makinenin belleğini destekleyen `.vmem` dosyası bulunur. VMware dokümantasyonu bunu guest ana belleğini host dosya sisteminde yedekleyen bellek dosyası olarak tanımlar.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://mpdf.robertomurillo.net\&sz=32)
+
+mpdf.robertomurillo.net+1
+
+
+
+Daha önemlisi, VMware Workstation 17.0.0 üzerinde yapılan teknik araştırmada guest fiziksel belleğinin `vmware-vmx` sürecinin adres alanına doğrusal bir eşleme olarak yerleştirildiği gösterilmiştir. Araştırmadaki örnekte guest fiziksel adresi `GPA 0x1000`, host tarafındaki eşleme tabanına `0x1000` eklenerek elde edilen adresle ilişkilendirilmiştir. Bu, host tarafından canlı bellek okuma fikrinin gerçek bir teknik dayanağı olduğunu gösterir.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://conference.hitb.org\&sz=32)
+
+conference.hitb.org
+
+
+
+**Önemli sonuç**
+
+Host tarafındaki araştırma hedefimiz yalnızca `.vmem` dosyasını açmak değil; doğru VM'ye ait `vmware-vmx.exe` sürecini, o sürecin bellek eşlemelerini ve guest fiziksel adres alanını bulmaktır.
+
+### **1.1 Host tarafındaki C++ okuyucu nasıl çalışacak?**
+
+İlk geliştireceğimiz bileşen `VmxMemoryReader` olacak.
+
+**Host: VMware bellek okuma zinciri**
+
+**VMware Workstation**
+
+Seçilen sanal makinenin .vmx dosyası
+
+**vmware-vmx.exe**
+
+Sanal makineyi çalıştıran host süreci
+
+**.vmem memory mapping**
+
+Guest fiziksel belleğinin host adres alanındaki eşlemesi
+
+**ReadProcessMemory**
+
+Host belleğinden salt okunur veri edinimi
+
+**Guest Physical Memory Reader**
+
+GPA adreslerini okuyabilen C++ modülü
+
+Bunu şu Windows API'leriyle geliştiririz:
+
+| API / araç                 | Görevi                                                     |
+| -------------------------- | ---------------------------------------------------------- |
+| `CreateToolhelp32Snapshot` | Host proseslerini bulmak                                   |
+| `OpenProcess`              | `vmware-vmx.exe` sürecine salt okunur erişim               |
+| `VirtualQueryEx`           | Sürecin bellek bölgelerini listelemek                      |
+| `GetMappedFileNameW`       | Bellek eşlemesinin hangi dosyaya bağlı olduğunu belirlemek |
+| `ReadProcessMemory`        | Bulduğumuz host adresinden veri okumak                     |
+| `IsWow64Process2`          | Sürecin mimarisini doğrulamak                              |
+
+Algoritma:
+
+1. Host üzerindeki `vmware-vmx.exe` süreçlerini bul.
+2. Seçtiğimiz VM'nin hangi VMX sürecine ait olduğunu belirle.
+3. 64-bit C++ Monitor ile sürece `PROCESS_QUERY_INFORMATION` ve `PROCESS_VM_READ` yetkileriyle bağlan.
+4. `VirtualQueryEx` ile bellek bölgelerini tara.
+5. `GetMappedFileNameW` ile `.vmem` dosyasına bağlı bölgeleri tespit et.
+6. Bellek eşlemesinin taban adresini ve boyutunu belirle.
+7. Eşlemenin başlangıcının guest fiziksel adres sıfırına karşılık geldiğini doğrula.
+8. GPA adresini host adresine dönüştür ve `ReadProcessMemory` ile oku.
+
+Örneğin doğrulanmış, sıfırdan başlayan doğrusal bir eşleme için:
+
+\\[ HVA = MappingBase + GPA \\]
+
+Burada:
+
+- `HVA`: Host Virtual Address
+- `GPA`: Guest Physical Address
+- `MappingBase`: Host tarafında bulunan bellek eşlemesinin başlangıcı
+
+**0x7FFF0000 adresini sabit olarak kullanmayacağız.** Bu adres araştırmadaki belirli VMware yapılandırmasına ait bir örnek. Kendi sistemimizde eşleme tabanını dinamik bulacağız. Birden fazla eşleme veya bellek aralığı varsa her birinin dosya ofsetini ve guest fiziksel aralığını ayrıca doğrulayacağız.
+
+Bir diğer önemli nokta: `VirtualQueryEx` tek başına bütün eşleme ofsetlerini açıklamaz. Dolayısıyla yalnızca bir bellek bölgesi bulmak yeterli değildir. Bunu aynı VMware sürümünde alınan doğrulanmış bir bellek dump'ıyla karşılaştırmamız gerekir.
+
+### **1.2 Canlı bellek okurken tutarlılık nasıl sağlanır?**
+
+Burada önemli bir problem var.
+
+Diyelim ki host `EPROCESS` yapısını okuyor. Tam o sırada guest Windows aynı yapıyı değiştiriyor.
+
+Host şöyle bir sonuç elde edebilir:
+
+- İlk 40 byte eski durumdan,
+- sonraki 40 byte yeni durumdan.
+
+Bu, tutarsız bir bellek okumasıdır.
+
+Bunun için iki çalışma modu tasarlayacağız.
+
+**Mod A — Tutarlı bellek edinimi**
+
+1. VM'yi VMware kontrol mekanizmasıyla geçici olarak duraklat.
+2. Gereken fiziksel sayfaları host tarafına kopyala.
+3. VM'yi yeniden çalıştır.
+4. Kopyalanan bellek üzerinde analiz yap.
+
+**Mod B — Canlı, düşük gecikmeli gözlem**
+
+VM çalışırken yalnızca izlediğimiz sayfaları okuyacağız. Okuma sırasında değişiklik olup olmadığını kontrol edecek, tutarsız sonuçları tekrar deneyecek ve kesin doğrulama yapılamayan verileri güvenilir olarak işaretlemeyeceğiz.
+
+Canlı okumanın atomik bir bellek snapshot'ı olduğunu varsaymayacağız.
+
+Ek olarak, VM askıya alındığında veya belleği içeren snapshot alındığında `.vmss` / `.vmsn` ve `.vmem` dosyalarını `vmss2core` ile dönüştürerek kendi okuyucumuzu test edebiliriz. Bu araç çevrimiçi canlı izleme aracı değildir; doğrulama için kullanılır.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://knowledge.broadcom.com\&sz=32)
+
+Support Portal+1
+
+
+
+## **2. Host RAM'i okuduktan sonra Windows'un içini nasıl çözeceğiz?**
+
+Burada gerçek VMI algoritmasına geçiyoruz.
+
+Host'tan guest fiziksel belleğini okuyabilmek yeterli değil. Windows'un bu bellekte hangi adreslere hangi yapıları yerleştirdiğini çözmemiz gerekiyor.
+
+Bunu üç aşamada yapacağız:
+
+1. Fiziksel adresleri okuyacağız.
+2. Guest sanal adreslerini fiziksel adreslere çevireceğiz.
+3. Windows kernel veri yapılarını çözeceğiz.
+
+### **2.1 Önce Windows kernel sembollerini bulacağız**
+
+Guest Windows'un kernel dosyası:
+
+`ntoskrnl.exe`
+
+Bununla eşleşen Microsoft PDB sembol dosyasını kullanacağız.
+
+Önemli kural:
+
+**Her Windows 10 sürümünde EPROCESS offsetleri aynı kabul edilmeyecek.**
+
+Örneğin:
+
+```
+EPROCESS
+    UniqueProcessId
+    ActiveProcessLinks
+    CreateTime
+    DirectoryTableBase
+    ObjectTable
+    VadRoot
+    Peb
+```
+
+Bunların offsetlerini ezbere yazmayacağız.
+
+Guest'in kernel sürümünü, kernel imajını ve PDB GUID/Age bilgisini belirleyip doğru sembolleri kullanacağız.
+
+Bu, güncelleme sonrasında yanlış alan okumamızı önleyen temel kuralımız.
+
+### **2.2 Process listesi nereden okunacak?**
+
+İlk hedefimiz:
+
+`PsInitialSystemProcess`
+
+Bu kernel sembolü üzerinden System prosesinin EPROCESS yapısını bulacağız.
+
+Ardından:
+
+`EPROCESS.ActiveProcessLinks`
+
+bağlı listesini takip edeceğiz.
+
+**Guest Windows kernel**
+
+`PsInitialSystemProcess`
+
+**System EPROCESS**
+
+PID 4
+
+`ActiveProcessLinks`
+
+**Process A**
+
+EPROCESS
+
+**Process B**
+
+EPROCESS
+
+**Process C**
+
+EPROCESS
+
+Şematik gösterim: EPROCESS nesneleri çift yönlü bağlı liste üzerinden ilerletilir.
+
+Her EPROCESS'ten şunları elde edeceğiz:
+
+- PID
+- Process adı
+- Parent PID ilişkisi
+- Oluşturulma zamanı
+- DirectoryTableBase
+- PEB adresi
+- Handle table adresi
+- VAD kökü
+- Thread listesi
+
+Yalnızca bu listeye güvenmeyeceğiz. Bellek havuzunda EPROCESS yapılarını arayan ikinci bir tarama da uygulayacağız. Böylece listeden çıkarılmış prosesleri de tespit etmeye çalışacağız.
+
+Bu yaklaşım `pslist` ve `psscan` yöntemlerinin VMI karşılığıdır.
+
+### **2.3 PEB, TEB, DLL ve bellek bölgeleri**
+
+Burada kullanacağımız ilişki:
+
+```
+EPROCESS
+    |
+    +-- DirectoryTableBase
+    |
+    +-- Peb
+    |    |
+    |    +-- Ldr
+    |         |
+    |         +-- InLoadOrderModuleList
+    |         +-- InMemoryOrderModuleList
+    |
+    +-- VadRoot
+    |
+    +-- ObjectTable
+    |
+    +-- ThreadListHead
+```
+
+Buna göre:
+
+| İnceleme             | Takip edeceğimiz yapı                    |
+| -------------------- | ---------------------------------------- |
+| Process listesi      | `PsInitialSystemProcess`, `EPROCESS`     |
+| Process memory       | `DirectoryTableBase` ve sayfa tabloları  |
+| PEB                  | `EPROCESS.Peb`                           |
+| DLL listesi          | `PEB.Ldr`                                |
+| Thread listesi       | `EPROCESS.ThreadListHead`, `ETHREAD`     |
+| TEB                  | İlgili thread yapısındaki TEB bağlantısı |
+| VAD / memory regions | `EPROCESS.VadRoot`                       |
+| Handle listesi       | `EPROCESS.ObjectTable`                   |
+
+**Çok önemli:** Guest Virtual Address doğrudan host Virtual Address değildir.
+
+Bir prosesin sanal belleğini okuyabilmek için önce o prosesin DirectoryTableBase değerini bulacağız ve x64 sayfa tablolarını yürüteceğiz.
+
+Bu algoritma:
+
+```
+Guest Virtual Address
+        |
+        v
+Process DirectoryTableBase
+        |
+        v
+PML4
+        |
+        v
+PDPT
+        |
+        v
+Page Directory
+        |
+        v
+Page Table
+        |
+        v
+Guest Physical Address
+        |
+        v
+Host Memory Mapping
+        |
+        v
+ReadProcessMemory
+```
+
+Büyük sayfalar, geçersiz PTE'ler, fiziksel adres boşlukları ve varsa beş seviyeli sayfalama gibi durumları da ele almamız gerekecek.
+
+Bu aşamada artık guest'te çalışan prosesin bellek alanlarını host üzerinden inceleyebiliriz.
+
+## **3. API ve system call takibi: Breakpoint'leri nereye koyacağız?**
+
+Şimdi senin özellikle istediğin bölüme gelelim.
+
+Bir uygulamanın `OpenProcess` çağırmasını, başka prosesin belleğini okumasını, handle oluşturmasını veya thread açmasını takip etmek için farklı katmanlarda gözlem yapacağız.
+
+Bunların hepsini aynı yere breakpoint koyarak yakalayamayız.
+
+### **3.1 İzleme noktalarının haritası**
+
+**Guest Windows'un yürütme zinciri**
+
+**Uygulama**
+
+Cheat Engine, Notepad veya test uygulaması
+
+BP-1: User mode
+
+**KERNELBASE.dll**
+
+OpenProcess, ReadProcessMemory
+
+BP-2: Win32 API
+
+**ntdll.dll**
+
+NtOpenProcess, NtReadVirtualMemory
+
+BP-3: Native API
+
+**Windows Kernel**
+
+nt!NtOpenProcess, Object Manager
+
+BP-4: Kernel breakpoint
+
+**Object Manager**
+
+Process object / Handle operations
+
+BP-5: Object callbacks
+
+Bu katmanların RAM karşılıklarını ise host tarafındaki VMI motorumuz okuyacak.
+
+Burada birden fazla teknik kullanacağız.
+
+### **3.2 İlk breakpoint: OpenProcess**
+
+İlk olarak gerçek bir kernel debugging bağlantısı kuracağız.
+
+Güzel tarafı şu: WinDbg'yi fiziksel Windows 10 host'a kurabilir ve VMware içindeki Windows 10'u debugger'ın hedef sistemi yapabiliriz.
+
+Guest'e sürekli çalışan bir C++ Agent kurmamız gerekmiyor.
+
+**VMware yapılandırması:**
+
+VM kapalıyken:
+
+1. VM Settings bölümüne gir.
+2. Add Hardware üzerinden Serial Port ekle.
+3. Output to Named Pipe seç.
+4. Pipe adını `\\.\pipe\vmkd` olarak belirle.
+5. This end is the server seç.
+6. Diğer ucu Application olarak ayarla.
+7. Connect at power on seçeneğini etkinleştir.
+
+Bu, VMware'in sanal COM portunu host üzerindeki debugger'a bağlar.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://sw5-prod-media-files.s3.eu-central-1.amazonaws.com\&sz=32)
+
+VMware Workstation Pro 15.0+1
+
+
+
+**Guest Windows içerisinde yönetici CMD aç:**
+
+```
+bcdedit /debug on
+
+bcdedit /dbgsettings serial debugport:1 baudrate:115200
+```
+
+VM'yi yeniden başlat.
+
+**Fiziksel host üzerinde WinDbg'yi yönetici olarak çalıştır:**
+
+```
+windbg -b -k com:pipe,port=\\.\pipe\vmkd
+```
+
+Bu bağlantı Microsoft'un sanal makine kernel debugging yöntemidir.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://learn.microsoft.com\&sz=32)
+
+Microsoft Learn+1
+
+
+
+WinDbg açıldığında sembolleri yükle:
+
+```
+.symfix
+.reload /f
+```
+
+Şimdi şu kernel fonksiyonlarını takip edebiliriz:
+
+```
+bu nt!NtOpenProcess
+bu nt!NtReadVirtualMemory
+bu nt!NtWriteVirtualMemory
+bu nt!NtDuplicateObject
+```
+
+Bunların görevleri:
+
+| Breakpoint                | Gözlem                         |
+| ------------------------- | ------------------------------ |
+| `nt!NtOpenProcess`        | Proses handle açma             |
+| `nt!NtReadVirtualMemory`  | Başka prosesin belleğini okuma |
+| `nt!NtWriteVirtualMemory` | Başka prosesin belleğine yazma |
+| `nt!NtDuplicateObject`    | Handle kopyalama               |
+
+Böylece Cheat Engine gibi bir uygulamanın yaptığı işlemlerin kernel tarafına nasıl ulaştığını inceleyebiliriz.
+
+### **3.3 Breakpoint'e geldiğimizde hangi parametreleri okuyacağız?**
+
+Örneğin:
+
+`NtOpenProcess`
+
+fonksiyonunun parametreleri şu şekildedir:
+
+```
+NTSTATUS NtOpenProcess(
+    PHANDLE ProcessHandle,
+    ACCESS_MASK DesiredAccess,
+    POBJECT_ATTRIBUTES ObjectAttributes,
+    PCLIENT_ID ClientId
+);
+```
+
+[image](https://www.google.com/s2/favicons?domain=https://learn.microsoft.com\&sz=32)
+
+Microsoft Learn
+
+x64 Windows çağrı kuralına göre fonksiyon girişinde ilk dört parametre sırasıyla RCX, RDX, R8 ve R9 kayıtlarındadır.
+
+WinDbg'de breakpoint'e gelince:
+
+```
+r rcx rdx r8 r9
+```
+
+Hedef prosesin Client ID yapısını incelemek için:
+
+```
+dt nt!_CLIENT_ID @r9
+```
+
+Bununla şu bilgileri ilişkilendirebiliriz:
+
+- Çağrıyı yapan thread ve proses.
+- Açılmak istenen hedef PID.
+- İstenen erişim maskesi.
+- Handle oluşturma isteğinin bağlamı.
+
+Buradaki önemli nokta şudur: `nt!NtOpenProcess` breakpoint'i, `KERNELBASE!OpenProcess` çağrısıyla sınırlı değildir. Kernel sistem servisine ulaşan doğrudan native çağrıları da incelememize imkân verir.
+
+### **3.4 User-mode breakpoint'ler**
+
+Tam olarak Win32 API seviyesini de incelemek istersek, guest içerisindeki uygulamaya user-mode debugger bağlayıp şunları izleriz:
+
+```
+bu KERNELBASE!OpenProcess
+bu ntdll!NtOpenProcess
+bu KERNELBASE!ReadProcessMemory
+bu KERNELBASE!WriteProcessMemory
+```
+
+Aralarındaki fark:
+
+- `KERNELBASE!OpenProcess`: Win32 API seviyesindeki çağrı.
+- `ntdll!NtOpenProcess`: Native API seviyesindeki çağrı.
+- `nt!NtOpenProcess`: Kernel sistem servisi seviyesindeki çağrı.
+
+Bir program `OpenProcess` fonksiyonunu hiç kullanmadan native sistem çağrısı yapabilir. Bu nedenle yalnızca ilk breakpoint'e güvenmeyeceğiz.
+
+Bir diğer ayrıntı: User-mode breakpoint belirli uygulamaya bağlanabilir. Kernel breakpoint ise sistem genelindeki ilgili servis girişlerini gözlemleyebilir.
+
+Microsoft'un `bp`, `bu` ve `bm` komutları sembol tabanlı breakpoint oluşturmayı destekler.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://learn.microsoft.com\&sz=32)
+
+Microsoft Learn
+
+
+
+## **4. Breakpoint dışında kullanacağımız izleme teknikleri**
+
+Her olayı debugger ile durdurarak takip etmek doğru değil. Çünkü her breakpoint hit olduğunda VM'nin yürütülmesi durabilir.
+
+Bu nedenle beş ayrı yöntemi değerlendireceğiz.
+
+| Teknik              | Nerede çalışır?     | Ne yakalar?                                   |
+| ------------------- | ------------------- | --------------------------------------------- |
+| VMI                 | Host                | RAM ve Windows kernel yapı değişimleri        |
+| WinDbg              | Host → Guest        | Fonksiyon girişleri ve kernel breakpoint'leri |
+| ETW                 | Guest Windows       | Sistem ve syscall olayları                    |
+| Sysmon              | Guest Windows       | Proses erişim olayları                        |
+| ObRegisterCallbacks | Guest kernel driver | Handle oluşturma ve kopyalama                 |
+
+### **4.1 ETW — System Call takibi**
+
+ETW, Windows kernel tarafından oluşturulan olayları toplayabilir.
+
+Özellikle:
+
+`EVENT_TRACE_FLAG_SYSTEMCALL`
+
+ile `SysCallEnter` ve `SysCallExit` olaylarını etkinleştirebiliriz.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://learn.microsoft.com\&sz=32)
+
+Microsoft Learn+1
+
+
+
+Ayrıca Process Provider ile:
+
+- Process başlangıcı ve sonlanması.
+- Thread olayları.
+- DLL ve executable yüklenmesi.
+
+takip edilebilir.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+
+GitHub+2
+
+
+
+Burada önemli ayrıntı:
+
+ETW her Win32 API çağrısını isim isim kaydetmez. Sistem çağrısı seviyesindeki olayları alırız; servis numarası ve ilgili Windows build'ine ait semboller üzerinden çözümleme yaparız.
+
+ETW'yi guest içinde toplayıp host'a aktarmak gerekir. Host, guest'in ETW olaylarına sırf `.vmem` eşlemesi bulunduğu için otomatik olarak abone olamaz.
+
+### **4.2 Sysmon — Process Access**
+
+Sysmon Event ID 10 kullanabiliriz.
+
+Bu olay, bir prosesin diğer proses üzerinde process handle açmasını kaydeder.
+
+Örneğin:
+
+```
+Source Image: CheatEngine.exe
+Source PID:   2400
+
+Target Image: notepad.exe
+Target PID:   3500
+
+GrantedAccess: ...
+CallTrace: ...
+Event ID: 10
+```
+
+Bu örnek temsili bir kayıttır.
+
+Buradan erişim isteyen proses, hedef proses, erişim maskesi ve olayın çağrı izi gibi bilgileri inceleyebiliriz. Ancak Sysmon Event ID 10 doğrudan `OpenProcess` fonksiyonunun ismini doğrulamaz.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://learn.microsoft.com\&sz=32)
+
+Microsoft Learn+2
+
+
+
+### **4.3 ObRegisterCallbacks — Handle takibi**
+
+Bu, ayrıca değerlendirmemiz gereken güçlü bir kernel tekniği.
+
+Windows Driver Kit içerisinde:
+
+`ObRegisterCallbacks`
+
+fonksiyonu bulunur.
+
+Bu mekanizma ile şu nesne türlerine yönelik işlemleri takip edebiliriz:
+
+```
+PsProcessType
+PsThreadType
+```
+
+İşlem türleri:
+
+```
+OB_OPERATION_HANDLE_CREATE
+OB_OPERATION_HANDLE_DUPLICATE
+```
+
+Böylece:
+
+- Yeni process handle açılması.
+- Var olan process handle'ın kopyalanması.
+- Thread handle oluşturulması.
+- Thread handle kopyalanması.
+
+gibi olayları yakalayabiliriz.
+
+Microsoft bu mekanizmayı resmi olarak belgeliyor.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://learn.microsoft.com\&sz=32)
+
+Microsoft Learn+1
+
+
+
+Burada bir fark var: Bu yöntem için guest kernel içerisinde imzalı bir sürücü gerekir. Dolayısıyla tamamen sıfır bileşenli host-only yaklaşım değil, ama sürekli WinDbg breakpoint kullanmaktan daha uygun bir olay toplama yöntemidir.
+
+## **5. VMware'in kendi introspection ve debugging özellikleri**
+
+Burada önceki mesajdaki bir noktayı düzelteyim.
+
+### **VProbes**
+
+VProbes, VMware'in sanal makineler çalışırken guest işletim sistemini, proseslerini ve VMware yazılım yığınını instrument etmek için geliştirdiği bir teknolojidir.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+
+GitHub+1
+
+
+
+Ancak senin kullandığın yapılandırma açısından önemli bir kısıtlama var:
+
+Broadcom VMware çalışanının açıklamasına göre VMware Workstation 12'den itibaren Windows host üzerinde VProbes desteği kaldırılmıştır. Linux host, Fusion ve ESX tarafında desteklenmiştir.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://community.broadcom.com\&sz=32)
+
+VProbes
+
+
+
+Dolayısıyla Windows host üzerinde çalışan VMware Workstation projemizin temelini VProbes üzerine kurmayacağız.
+
+### **VMware Debug Stub**
+
+VMware'in guest debugging desteği ile Windows kernel'i sanal COM portu üzerinden WinDbg ile incelemek mümkün.
+
+Bu noktada VMX host sürecini debug etmekle guest kernel'i debug etmek birbirinden farklıdır.
+
+Bizim API breakpoint'lerimiz guest kernel üzerinde çalışacak; host debugger bunları sanal seri port üzerinden kontrol edecek.
+
+### **LibVMI**
+
+LibVMI de bir seçenek gibi görünse de burada dikkatli olmalıyız.
+
+Resmi dokümantasyonunda canlı VM erişimi Xen ve KVM için açıklanıyor. VMware snapshot'larından kaydedilmiş fiziksel bellek imajlarını okuyabiliyor; fakat Windows host üzerindeki Workstation için hazır bir canlı bellek introspection arayüzü sunmuyor.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://libvmi.com\&sz=32)
+
+libvmi.com+1
+
+
+
+Bu yüzden mevcut sistemimizde özel bir C++ bellek okuyucu ve Windows VMI parser geliştirmek daha doğru.
+
+## **6. Hatasız çalışması için uygulayacağımız algoritma**
+
+Burada özellikle üzerinde durmak istediğim konu şu:
+
+**Hatasızlık, yalnızca doğru adresi okumak değildir. Doğru adresi doğru zamanda, doğru Windows sürümüne ait veri yapısıyla yorumlamaktır.**
+
+Ben algoritmayı şu şekilde tasarlardım.
+
+**VMI doğruluk ve doğrulama algoritması**
+
+1. **VM identification**
+
+   Seçilen `.vmx` dosyasını doğru `vmware-vmx.exe` süreciyle eşleştir.
+2. **Memory mapping discovery**
+
+   `.vmem` eşlemesini bul. Host adres tabanını sabit kabul etme.
+3. **Memory consistency**
+
+   Gerektiğinde VM'yi duraklatıp tutarlı bellek kopyası oluştur.
+4. **Mapping verification**
+
+   GPA ve HVA dönüşümünü doğrulanmış snapshot dump'ıyla karşılaştır.
+5. **Symbol resolution**
+
+   Doğru kernel build'ine ait PDB GUID/Age değerini doğrula.
+6. **Address translation**
+
+   DTB kullanarak guest sanal adreslerini fiziksel adreslere çevir.
+7. **Kernel structure parsing**
+
+   EPROCESS, ETHREAD, PEB, TEB, VAD ve handle tablolarını çözümle.
+8. **Cross-validation**
+
+   EPROCESS listesi, bellek taraması ve debugger olaylarını karşılaştır.
+9. **Event correlation**
+
+   PID, process oluşturulma zamanı, thread ve zaman damgası üzerinden olayları birleştir.
+10. **Integrity verification**
+
+    Eksik okuma, kayıp ETW olayı, geçersiz pointer veya tutarsız yapı varsa sonucu doğrulanmamış olarak işaretle.
+
+Ayrıca şu kuralları kesinlikle uygulayacağız:
+
+- PID tek başına proses kimliği olmayacak. PID yeniden kullanılabildiği için EPROCESS adresi ve CreateTime ile eşleştirme yapacağız.
+- EPROCESS offsetleri sabit yazılmayacak.
+- Sayfa tablolarında large page ve geçersiz page entry kontrolleri yapılacak.
+- Her bağlı listede `Flink` ve `Blink` ilişkileri doğrulanacak.
+- Handle tablosu Windows build'ine uygun şekilde çözümlenecek.
+- Canlı okuma sırasında başarısız veya kısmi okuma sessizce geçilmeyecek.
+- Host tarafındaki VMI motoru belleğe yazmayacak, yalnızca okuyacak.
+- Debugger durdurmaları ve ETW buffer kayıpları ayrıca raporlanacak.
+
+Bunlarla çok daha güvenilir bir sistem oluştururuz. Ancak VMware'in bellek eşlemesi için desteklenen, sürümden bağımsız bir dış VMI API'si bulunmadığından her Workstation build'i için doğrulama zorunludur. Mutlak sıfır hata garantisi vermek doğru olmaz.
+
+## **7. Nihai C++ proje mimarimiz**
+
+Ben artık projeyi aşağıdaki şekilde tasarlardım.
+
+# **HOST — Monitor.exe**
+
+C++ x64
+
+**VMI Engine**
+
+**VMX Reader**
+
+Process ve memory mapping keşfi
+
+**GPA Reader**
+
+Canlı guest RAM okuma
+
+**PDB Resolver**
+
+Kernel sembolleri ve yapı offsetleri
+
+**Windows Parser**
+
+EPROCESS, PEB, VAD, HANDLE
+
+**Event Collector**
+
+Debugger ve olay korelasyonu
+
+**Timeline Engine**
+
+Olay geçmişi ve JSON kayıtları
+
+**VMware sanal seri portu / Debugging bağlantısı**
+
+# **GUEST — Windows 10**
+
+Windows Kernel / User Mode
+
+WinDbg Kernel Debugging
+
+İsteğe bağlı Sysmon / ETW / Kernel Driver
+
+## **8. Hangi sırayla geliştirmeliyiz?**
+
+Benim teknik önceliğim şu:
+
+| Sıra | Geliştirme                | Başarı kriteri                             |
+| ---- | ------------------------- | ------------------------------------------ |
+| 1    | VMX süreç tespiti         | Doğru VMX sürecini bulmak                  |
+| 2    | `.vmem` mapping discovery | Host adres eşlemesini belirlemek           |
+| 3    | Canlı GPA okuma           | Bilinen guest fiziksel verisini doğrulamak |
+| 4    | x64 page walker           | Guest virtual address okumak               |
+| 5    | EPROCESS parser           | Proses listesini çıkarmak                  |
+| 6    | PEB/TEB/VAD parser        | Proses içeriğini çözümlemek                |
+| 7    | Handle parser             | Açık handle'ları listelemek                |
+| 8    | WinDbg entegrasyonu       | `NtOpenProcess` breakpoint'ini görmek      |
+| 9    | ETW / Sysmon korelasyonu  | Sürekli olay kaydı                         |
+| 10   | Timeline arayüzü          | Tüm gözlemleri tek yerde göstermek         |
+
+**Benim kesin teknik tercihim:** İlk sürümde GuestAgent olmadan, Host C++ Monitor + VMX bellek eşlemesi + Windows kernel debugging üçlüsüyle başlayalım.
+
+Böylece hem RAM'e host tarafından canlı erişim konusunu kanıtlayacağız hem de `OpenProcess` gibi fonksiyonları bağımsız olarak doğrulayacağız.
+
+Bir sonraki uygulama adımında özellikle `VmxMemoryReader` modülünü geliştirmemiz gerekiyor. Bunun için kullandığın VMware Workstation'ın tam sürüm ve build numarasını esas almalıyız; çünkü bellek eşleme tabanını ve bölgelerini o sürümde doğrulayacağız.

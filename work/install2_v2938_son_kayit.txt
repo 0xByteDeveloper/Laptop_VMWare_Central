@@ -1,0 +1,18 @@
+[pro2] kurulucu: pid 1972 (hedef thread GEREKMEZ)
+08:56:37.164 INF [DLL     ] vmxgate.dll yuklendi (surum: vmxgate 1.6)
+[pro] VM secildi: C:\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib.vmx
+[pro] .vmem (dosya modu icin): C:\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib-d195f1ed.vmem
+08:56:39.379 WRN [PHYS    ] GPA 0x7D3846383030 eslemiyor (delik/bos bolge?) — okuma yarida kesildi
+08:56:39.383 WRN [PHYS    ] GPA 0xC868FF2AF0028 eslemiyor (delik/bos bolge?) — okuma yarida kesildi
+[pro2] hedef: mspaint.exe pid=1972 dtb=0x17E1F000 eproc=0x2A02D0C0
+[pro2] yardimci: sihost.exe pid=3048 dtb=0x2C9B1000
+[pro2] SSN haritasi: 463 stub
+[HATA] exportlar cozulemedi
+[08:56:38] CANLI (vmware-vmx) moduna gecildi OK
+[08:56:40] [x6] ntdll.dll: .text 0x7FFA6B961000-0x7FFA6BA76446 (1109 KB) taraniyor...
+[08:56:40] [x6] ntdll.dll: 463 desen eslesmesi, 463 benzersiz stub, 106 okuma hatasi (dtb: hedef)
+[08:56:40] [x6] tani: yedek yuruyus 569 rdV'de devrede | ilk PTE=0x8A071945AA700400 (P=0 T=0 proto=1)
+[08:56:40] [x6] win32u.dll: .text bolumu bulunamadi — SSN haritasina katki yok
+[08:56:40] [x6] ntdll.dll .text yeniden taraniyor: csrss.exe dtb 0xA0FB000 (hedef .text PTE=0)
+[08:56:40] [x6] ntdll.dll: 463 desen eslesmesi, 463 benzersiz stub, 114 okuma hatasi (dtb: csrss.exe)
+[08:56:40] [x6] win32u.dll: .text bolumu bulunamadi — SSN haritasina katki yok

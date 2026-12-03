@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "1) Evet, açık. Cheat Engine ana penceresi içinde, yaklaşık (744–971, 255–640) bölgesinde; merkez ~ (857, 447).\n\n2) Evet, \"Error\" başlıklı diyalog hâlâ arka planda görünüyor (ana pencerenin üst kısmında, ~y=103).\n\n3) İlk 3 satır (Processes sekmesi, merkez y koordinatları):\n- 00000004-System → ~y=335\n- 00000060-Registry → ~y=353\n- 00000138-smss.exe → ~y=370",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796042449,
+  "id": "202611302040448e63f64553794c73",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "202611302040448e63f64553794c73",
+  "usage": {
+    "completion_tokens": 147,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1163,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1310
+  }
+}
