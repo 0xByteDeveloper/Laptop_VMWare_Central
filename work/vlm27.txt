@@ -1,0 +1,31 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Bu görüntüde aslında okunabilir bir hata diyaloğu metni **yok**. Gördüğüm şey:\n\n- **Başlık:** Okunabilir bir başlık metni yok\n- **Mesaj:** Okunabilir bir mesaj metni yok\n- **Butonlar:** Görünür bir buton yok\n\nGörüntü büyük ölçüde boş — sol tarafta siyah bir bölge, sağda beyaz bir alan ve sağ kenarda ince bir dikey çizgi (muhtemelen bir pencere kenarlığı) var. Herhangi bir metin, ikon veya buton içermiyor.\n\n**Koordinat sorusu hakkında:** Görüntüde buton bulunmadığı için buton koordinatı veremem. Sadece tespit edebileceğim öğeler:\n- Sol siyah bölge: yaklaşık (0, 0) – (185, 183)\n- Beyaz alan: yaklaşık (185, 0) – (430, 183)\n- Sağ kenardaki dikey çizgi: yaklaşık x ≈ 423–430\n\nEğer gerçek ekran görüntüsünü veya daha net/kırpılmamış bir versiyonu paylaşırsanız, metni ve buton koordinatlarını size tam olarak çıkarabilirim.",
+        "reasoning_content": "Image is mostly blank white/black—no visible text. Must say I can't read any text.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796042369,
+  "id": "2026113020392232f2d7af2b9a4e8f",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "2026113020392232f2d7af2b9a4e8f",
+  "usage": {
+    "completion_tokens": 327,
+    "completion_tokens_details": {
+      "reasoning_tokens": 20
+    },
+    "prompt_tokens": 169,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 496
+  }
+}

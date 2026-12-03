@@ -1,0 +1,5 @@
+/home/z/my-project/scripts/pc_chat.py:27: DeprecationWarning: Callback API version 1 is deprecated, update to latest version
+  c = mqtt.Client(client_id=client_id, clean_session=True)
+[*] chat/in dinleniyor (18 sn)...
+[OK ] 38645969 | user | TEST-2-yonlu-kanit
+[*] bitti

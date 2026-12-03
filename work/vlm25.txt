@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Kısa cevap:\n\n1) **Hayır** – başlıkta sadece \"Cheat Engine 7.3\" yazıyor, süreç adı (ör. \"00000274-winlogon.exe\") yok. Bu, genellikle bir süreç seçilmediğini veya açılamadığını gösterir.\n\n2) **Evet** – üst kısımda \"Error\" yazısı görünüyor; süreç açılamamış (\"Error while opening this process\" durumu).\n\n3) **Hayır** – Process List penceresi ekranda açık değil. Sağ üstteki bilgisayar simgesine tıklayıp süreç listesini açmanız gerekir.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796042274,
+  "id": "20261130203749bfc7a80b4ef64187",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "20261130203749bfc7a80b4ef64187",
+  "usage": {
+    "completion_tokens": 153,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1147,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1300
+  }
+}

@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "1) **Evet**, Process List penceresi açık.\n\n2) Pencerenin sol üst köşesi: yaklaşık **(744, 252)** (başlık çubuğu \"Process List\" ile birlikte sol kenar x≈744, üst y≈252).\n\nİlk 5 satır (konsol/ekran koordinatları, satır merkez y değerleri):\n| Satır | Süreç adı | Merkez y |\n|---|---|---|\n| 1 | 00000004-System (seçili) | ~335 |\n| 2 | 00000060-Registry | ~353 |\n| 3 | 00000138-smss.exe | ~371 |\n| 4 | 000001B4-csrss.exe | ~389 |\n| 5 | 00000208-wininit.exe | ~407 |\n\n3) **Hayır** — Cheat Engine ana penceresinin başlığında (window caption) sadece \"Cheat Engine 7.3\" yazıyor, süreç adı görünmüyor. (Yani henüz bir süreç \"Open\" ile bağlanmamış; Error yazısı alan başlığına ait.)",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796043021,
+  "id": "20261130205015b80cfc5855a54351",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "20261130205015b80cfc5855a54351",
+  "usage": {
+    "completion_tokens": 263,
+    "completion_tokens_details": {
+      "reasoning_tokens": 262
+    },
+    "prompt_tokens": 1155,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1418
+  }
+}
