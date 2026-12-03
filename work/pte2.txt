@@ -1,0 +1,1 @@
+HATA: zbx_config.json bulunamadi (--config <yol>)

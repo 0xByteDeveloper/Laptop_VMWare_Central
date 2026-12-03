@@ -1,0 +1,177 @@
+# x6 "SÜREÇ BİLE ÇEKMİYOR" → "0 STUB" Uzaktan Adli Raporu (02.12, v2.7 → v2.9.3)
+
+## Bugün uzaktan (zbx4 MQTT köprüsüyle) çözülen 3 katman
+
+### Katman 1 — "süreç bile çekmiyor" (v2.7 ile ÇÖZÜLDÜ ✓)
+- **Kök:** Dünkü vmx çöküşü yetim .vmem'ler bıraktı (`Clone of Admib-d195f1ed.vmem` + uuid.bios adlı
+  `564d3ff8-....vmem`). Kontrolcünün VM durunca otomatik DOSYA modu o .vmem'i RW eşleme ile açık
+  tuttu → VM açılışında VMware paging file'ı oluşturamadı: vmware-0.log kanıtı
+  `[msg.mainMemWin32.createFileNamed] Could not create paging file (...) being used by another process`
+  → `MainMem: Opened paging file, 'UNNAMED'` → anonim bellek → motor .vmem bölgesi bulamadı.
+- **Onarım (uzaktan yapıldı):** UI kapat → yetim .vmem'ler sil (Snapshot1 HARİÇ) → VM temiz çevir →
+  yeni .vmem oluştu → `baglanti: canli` + 59 süreç 0.3 sn.
+- **Kod:** v2.7 `uiEngineDetach()` — vmrun güç fiilinden önce .vmem tutamacı bırakılır.
+
+### Katman 2 — SSN taraması 0 stub, 17 okuma hatası (v2.8 ile KISMEN)
+- 64KB'lık tek `vgReadVirt` çağrıları düşüyordu → `rdVPages()` (tek sayfayı aşmayan parçalar).
+- Sonuç: hata sayısı 17 → 143 sayfa düzeyine indi (asıl kök göründü).
+
+### Katman 3 — GERÇEK KÖK: konuk sayfaları PTE=0 (v2.9/v2.9.2/v2.9.3)
+- **Kanıt (uzak nokta testleri + PTE ham dökümü):**
+  - `0x7FFE0000` (KUSER_SHARED_DATA) OK; ntdll BASE sayfası **MZ OK**;
+    **bitişik** .text sayfası FAIL.
+  - `[tani text-bas] PML4E=0A0000004634D867(1) PDPT=0A0000003EFD8867(1) PD=0A00000047E59867(1,PS=0) PTE=0000000000000000`
+  - Yani 4 seviye yürüyüş sağlam; .text sayfasının PTE'si **ham 0 = demand-zero: süreç o sayfaya
+    hiç dokunmamış** (veri RAM'de yok — okunmaz). Başlık sayfasının PTE'si `0x8100000005687005` = geçerli.
+- **Motorun yürüyüşü P=1 ister**; geçiş (T=1) ve prototip sayfaları reddediyor → v2.9 kendi
+  `awVa2Gpa` yürüyüşü + `rdV/wrV` motor-önce/yedek-sonra.
+- **v2.9.2:** (a) SSN taraması hedef 0 stub verirse **sistem süreci dtb'leriyle** (csrss/lsass/...)
+  AYNI .text VA aralığını yeniden tarar (ntdll bazı boot başına sabit — stub sayfaları sistem
+  süreçlerinde daima eşili); (b) `hjRun` STACK CAVE yedeği (bölüm sonu mağaraları PTE=0 olursa
+  kodu RSP-0x800, veriyi RSP-0x400 altına yazar, probe ile resident doğrular).
+- **v2.9.3 (son):** çok-dtb aday probe'u `.text` başına değil **KUSER_SHARED_DATA'ya (0x7FFE0000)**
+  yapılır — önceki probe .text'in PTE=0'lık sayfasını okuduğu için hiç aday seçilemiyordu
+  (18:26 koşusunda "yeniden taraniyor" satırı hiç düşmedi — kök bu).
+
+## Son koşum (18:32, v2.9.3 DAĞITILDI + TEST EDİLDİ)
+- `[x6] ntdll.dll .text yeniden taraniyor: csrss.exe dtb 0xB149000 (hedef .text PTE=0)` ✓ probe düzeltmesi çalıştı
+- ANCAK csrss da `0 desen, 110 okuma hatasi` verdi → SSN hâlâ 0, `VirtualAlloc hijack rc=1`.
+- **Yeni bulgu:** stub bloğu csrss'de de düşüyor → sorun süreç-seçimi değil; konukta bellek baskısı
+  altında stub sayfaları geçiş/pagefile durumunda olabilir. Sonraki adımlar (bir sonraki oturum):
+  1. `awPteDiagLog`'u csrss dtb'siyle text-bas + BİR STUB VA'sı (textStart+0x9F000 civarı) için çağır
+     (PTE'yi ham gör: P=0 T=0 mı, pagefile mı, yoksa gerçek 0 mı).
+  2. Yeniden deneme döngüsü İLK aday 0 verirse SONRAKİ adayları da densin (şu an csrss'de duruyor —
+     dwm/winlogon/lsass sırayla denensin; kod `found=true` sonrası pası kapatıyor).
+  3. Pratik yaklaşımlar: konukta Test_64 yerine ağır syscall yapan bir işlem başlatmak (PowerShell
+     döngüsü, not defteri açmak) ya da VM'i 2GB yerine daha rahat bellekle koşmak.
+
+## ÇÖZÜM (02.12 20:00, v2.9.6 — kök bulundu ve sahada kanıtlandı)
+
+**18363 (1909) stub yerleşimi** (csrss'den ham bayt dökümü, 0x7FFB2BABC0B0):
+```
+4C 8B D1                  mov r10,rcx
+B8 <SSN:4B>               mov eax, SSN
+F6 04 25 08 03 FE 7F 01   test byte [0x7FFE0308], 1     ← KVAS testi (1903+ EKLENDİ!)
+75 03                     jne +3
+0F 05                     syscall                        ← +18'de (eski desen +8'de arıyordu!)
+C3                        ret
+CD 2E  C3                 int 2Eh; ret                   ← KVAS yolundaki alternatif giriş
+```
+Eski desen `0F 05`'i SSN'den hemen sonra (+8) arıyordu → **1903-öncesi format** → 18363'te
+**imkânsız 0 eşleşme** (her süreçte, sayfa durumundan bağımsız — günün "PTE=0/geçiş" bulguları
+gerçek ama İKİNCİL'di). Düzeltme: `0F 05 C3` +8..+20 penceresinde.
+
+**Saha kanıtı (19:52/19:56):** `[x6] SSN haritasi: 463 syscall stub` — Test_64, csrss VE dwm
+dtb'leriyle doluyor. Aynı koşuda dwm'de **13 syscall-doğrulanmış KTRAP frame** bulundu
+(`b=0F 05`, ntdll/win32u) ve **hijack tur-1 uçtan uca koştu** (frame yaması + resume + sonuç okuma).
+
+**Kalan iki nokta (v2.9.10'da tanıları hazır):**
+1. `VirtualAlloc = 0x0` (dwm, 19:56): seçilen thread muhtemelen uyanmadı (sonsuz park).
+   v2.9.10 **uyandı-denetimi** ekler: resume sonrası ripSlot okunur — "HIÇ UYANMADI" ise
+   frame seçimi isim çözümlemesiyle uyanır parklara (tier-0) yönelir; "uyandı" ise shellcode hattı incelenir.
+2. **Test_64 çökmüş/askıda:** tek frame'i `rip-2 = CC CC` (int3 istisnası). Konukta
+   Test_64 **kapatılıp yeniden açılmalı** (taze süreç = temiz syscall parkı).
+3. Motor (vmxgate3, kapalı-kaynak) **UI yeniden başlatınca dtb yakalaması flaky**: 20:02/20:07'de
+   süreç taraması OK ama dwm kullanıcı-uzayı okumaları düştü (19:52 yakalaması iyiydi).
+   Çare: UI'yi kapat-aç (yakalama düzelene dek; 19:52 oturumu kanıt: iyi yakalamayla her şey koşuyor).
+
+## Kullanıcının 5 dakikalık elle testi (v2.9.10 ile)
+1. `ControlManager_v2.9.10_paket.zip` içeriğini UI kapalıyken `C:\ZaiBridgeFolder\ControlManager` üzerine çıkar.
+2. Konukta **Test_64'ü kapat, yeniden aç** (eski örneği int3'te asılı).
+3. UI'yi başlat → x2'den Test_64'ü seç → x6 → Yol 2 → KUR.
+4. Beklenen: `SSN haritasi: 463 stub` → `[hj5] SECIM: ... name='NtDelayExecution/MsgWait...'` →
+   `VirtualAlloc = 0x7FF...` (0x0 DEĞİL) → `x6 YOL 2 KURULDU` → canlı akışta satırlar.
+5. Okumalar tümüyle düşerse (motor yakalaması flaky): UI'yi bir kez kapat-aç, tekrar KUR.
+
+## Bugünkü uzak tanı zinciri (özet)
+- `/api/g/read` nokta testleri (KUSER/MZ/.text) + PTE ham dökümü (`awPteDiagLog`)
+- AOB tarayıcı `mod:` filtresiyle `4C 8B D1 B8` taraması → 469 isabet → stub bloğu .text+0x9B000
+- Stub'ın 48 baytı okundu → KVAS testi keşfedildi → desen düzeltildi
+- `[hj5]` tanı aynaları (KTRAP tarama/aday/SECIM) + uyandı-denetimi
+
+## Uzak kontrol (hâlâ açık)
+- zbx4 köprüsü: `python3 /home/z/my-project/scripts/zbxctl4.py sh "..."` (MQTT, session
+  1d252ea8be30) — ntfy günlük kotası dolu.
+- Uzaktan dağıtım: `python3 /home/z/my-project/scripts/deploy_v292.py` (parça-parça + MD5 +
+  boyut doğrulamalı, devam ettirilebilir; kaynak yolunu bin/ControlManagerUI.exe'e çevir).
+- Log okuma: `readring.py` (UI /api/log halkası → tmp dosya → fs.read) veya `readlog.py`.
+- NOT: 18:38'de vmrun suspend bir kez asıldı (vmx teardown kilitlendi; vmrun öldürüldü, op
+  v2.6 güvenlik kuralıyla kendini iptal etti, VM checkpoint'ten sorunsuz devam etti — prosedür
+  sağlam; olursa aynı kurtarma yeterli).
+
+## FİNAL DURUM (02.12 20:45, v2.9.14) — zincir tek halka kala tamam
+
+**Kanıtlanmış çalışan halkalar (explorer.exe hedefi, 20:27-20:45 sahaları):**
+1. SSN haritası: **463 stub** (KVAS desen düzeltmesi)
+2. KTRAP taraması: 2048 MB, **33-35 doğrulanmış frame** (`b=0F 05`, ntdll/win32u)
+3. Seçim + isim çözümü: `NtUserMsgWaitForMultipleObjectsEx` / `NtUserPeekMessage` (tier-0)
+4. Hijack tur-1: frame yaması + uyanma (`uyandi-denetimi: slot degisti`)
+5. Shellcode koşuyor: `marker=0x600DCAFE (SHELLCODE KOSTU)`
+6. **VirtualAlloc gerçek sayfa döndürüyor: 0x2890000 / 0x28A0000 / 0x28B0000**
+   (v2.9.12 demand-zero dokunuşu: çağrı sonrası `[rax]=1` → konukta materialize)
+7. Hijack tur-2 (NtSetInformationProcess) tamamlanıyor: `[9] TRAP FRAME YAMASI ... OK`
+
+**Tek kopuk halka — sayfaya hdr+stub yazımı:**
+- 20:33/20:39: "sayfa yazilamadi" AMA canlı okumada sayfada **'CAMW2'+stubVa var** →
+  motorun dosya-modu görünümü taze materialize sayfayı göremiyor (PTE önbelleği bayat)
+- v2.9.14: kısa canlı pencerede yazma denendi → **`vgInit cagrilmamis`** (motor,
+  awResumeCycle sonrası live-init tamamlanmadan yazdık) → yazım düştü
+- **SONRAKİ DERS (v2.9.15):** canlı pencerede yazmadan ÖNCE motorun live-init'i
+  bitmesini bekle/doğrula (vgInit sonrası kısa bekleme + tek vgReadVirt denemesiyle
+  motor hazır denetimi; hazır değilse ~1 sn bekle, tekrar dene)
+
+**Hedef notları:** dwm örnekleri UAC/masaüstü geçişlerinde ölür (pid 988→2416→3872) —
+**explorer.exe (pid 3300) kararlı hedef**. Test_64 çökmüş (int3) — yeniden başlatılmalı.
+UI restart sonrası ilk op kötü yakalamaya denk gelebilir — UI'yi kapat-aç, tekrar dene.
+
+## Dosyalar
+- ControlManager_v2.9.14_paket.zip — en güncel (canlı-pencere yazımı; motor-init dersiyle)
+- Repo 377476e push'lu — tüm kaynak + tam adli zincir commit mesajlarında
+
+## ControlManagerPRO (02.12 22:00-22:30) — UI'siz/OP'süz araç SAHADA ÇALIŞIYOR
+
+Kullanıcı istemi: "OP olayını kaldır — OP olmadan API takibi; UI ve HTML olmadan
+ControlManagerPRO; full kontrol sende." → `ControlManagerPRO.cpp` (tek çeviri
+birimi: ControlManagerUI.cpp'in tüm v2.9.x sertleştirilmiş motoru + konsol main).
+
+**Komutlar:** `vm ps kinfo mods read pread write aob ssncache install poll watch
+call remove`. Kurulum TEK askı penceresi; **okuma TAMAMEN CANLI (askı YOK)**.
+PC'ye yükleme: takas/RESTART YOK (yeni dosya: `C:\ZaiBridgeFolder\ControlManager\
+ControlManagerPRO.exe`), arka planda `Start-Process` + `pro_out.txt/pro_err.txt`.
+
+**Saha kanıtları (explorer pid 3300):**
+- 21:28 `pro install 3300` — TAM KURULUM: 463 SSN + 34-35 doğrulanmış frame +
+  `NtUserMsgWaitForMultipleObjectsEx` parkı + `marker=0x600DCAFE (SHELLCODE KOSTU)`
+  + `VirtualAlloc=0x2AC0000` + `hdr=OK stub=OK` CANLI doğrulama +
+  `KPROCESS+0x2D0=0x2981000` (pread fiziksel kanıt) + pro_state.txt yazıldı.
+- 21:32 `pro read 3300 2980000` — sayfa CANLI okunuyor: `CAMW2`+stubVa+ringVa ✓.
+
+**Bugün düzeltilen GERÇEK motor/ürün hataları:**
+1. `awBuildSsnMap` aday pas'ları bölüm çözümünü HİÇ yapamıyordu (`pass==0` koşulu
+   hedef dtb'yle bir kez; hedefin header sayfası guest-pagefile'a kıpılınca tüm
+   kurtarma pas'ları sessizce boşa düşüyordu) → her pas'ta o pasın dtb'siyle çöz (v2.9.21).
+2. Paylaşımlı ntdll sayfaları: csrss'in çalışma kümesinde SICAK, explorer'ın
+   görüntüsünde PAGEFILE — export/v2pOK çoklu-dtb yedeği.
+3. Motor yanlış-negatif yazımı: .vmem'e YAZAR ama hata döner → resume sonrası
+   CANLI doğrula; canlı yazım imkânsız (motor canlı modu read-only).
+4. Demand-zero çift-dokunuş (+0x1000 stub sayfası), motor-hazır-bekleme (vgInit
+   yarışı), hata yollarında resume (VM askıda kalmasın).
+
+**KALAN (dürüst):**
+1. **writeIdx=0** — callback TETİKLENMİYOR: KPROCESS+0x2D0 işaretçisi fiziksel
+   olarak yerinde ama kernel ek bayrak/doğru ofset istiyor (muhtemelen +0x2D0
+   18363'te yanlış alan). **Çözüm tarifi (install2 — kodlanmadı):** hedefin
+   thread'i HİÇ gerekmez — explorer (kendinden uyanan) üzerinden 6 tur:
+   probe/cave → `OpenProcess(0x1FFFFF,0,hedef)` → `VirtualAllocEx(64K RWX)`
+   → `WriteProcessMemory` (sayfa parçaları) → **`NtSetInformationProcess(hedef-
+   handle, 0x28, {Version=0,Reserved=0,Callback=stub}, 16)`** — kernel doğru
+   ofset+bayrağı kendisi kurar (awEmitDualCall 5-6 arg destekli; caveForce ile
+   aynı mağara; WPM demand-zero'yu kernel içinde çözer).
+2. Test_64 (pid 2868) hijack edilemez durumda: tek frame'i kendi kodunda
+   `rip-2=00 00` (syscall parkı yok). Konsol uygulamaları için keybd_event
+   uyandırma halkası eklendi (odak penceresi şart) — install2 bunu tamamen gereksiz kılar.
+3. Explorer'ın parklı thread yığın sayfaları da kıpılınca frame taraması 0 aday
+   — taze hedef veya install2 gerekir.
+
+**Dosyalar:** `ControlManagerPRO_v2.9.25_paket.zip` (PRO+UI+CLI+vmxgate3) ·
+repo `6b6b546` push'lu · scripts/: build_pro.sh deploy_pro.py pro_out.py pro_fix.py

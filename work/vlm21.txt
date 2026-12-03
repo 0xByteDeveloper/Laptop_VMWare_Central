@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "1) **Process List penceresi açık** ✓\n   - Konum: yaklaşık x=740–970, y=253–640 (başlık ~y=266, merkez ~x=855)\n   - İlk 3 satır merkez y'leri:\n     - 00000274-winlogon.exe → y≈335\n     - 000002C0-lasss.exe → y≈354\n     - 00000330-svchost.exe → y≈373\n   - **msdtc satırı yok** (görünür listede msdtc.exe bulunmuyor; kaydırılmış olabilir, scrollbar aşağıda konumda)\n\n2) **Eski Error diyaloğu kapanmadı** — arka planda hâlâ görünüyor (başlık çubuğu \"Error\", y≈102, x≈896). Cheat Engine ana penceresi üstünde modal olarak duruyor; ancak Process List açılabildiğine göre kapatılmış/kabul edilmiş olabilir. Ekran görüntüsünde başlık metni hâlâ \"Error\" olarak görünüyor.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796042004,
+  "id": "20261130203318df0589a9d2cc4680",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "20261130203318df0589a9d2cc4680",
+  "usage": {
+    "completion_tokens": 258,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1160,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1418
+  }
+}

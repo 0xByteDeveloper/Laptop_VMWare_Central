@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Görsele göre üst şerit harfi harfine şöyle:\n\n**Başlık çubuğu (title bar):**\n- Sadece `Cheat Engine 7.3` yazıyor — yanında hiçbir PID veya süreç (process) adı **yok**.\n- Normalde Cheat Engine bir sürece bağlandığında başlık şöyle olur: `Cheat Engine 7.3 - <PID> - <süreç adı>` (örn. `Cheat Engine 7.3 - 1234 - game.exe`). Burada ise o kısım tamamen boş, yani **hiçbir sürece bağlı değil** (veya bağlanma başarısız olmuş).\n\n**Başlık çubuğunun sağındaki butonlar:** `—` (küçült), `□` (büyüt), `X` (kapat)\n\n**Menü çubuğu:** `File` `Edit` `Table` `D3D` `Help`\n\n**Menünün hemen altı:** solda üç araç simgesi (bilgisayar/monitör, klasör, disket kaydet ikonu), ortada geniş bir alanda `Error` yazıyor — bu normalde süreç listesinin/attach bilgisinin gösterildiği satırdır, burada hata durumunda görünüyor.\n\nSağ altta Cheat Engine'nin karakterlogosu (kısmen görünüyor) var.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796042795,
+  "id": "20261130204627ec9cdf2167fc414e",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "20261130204627ec9cdf2167fc414e",
+  "usage": {
+    "completion_tokens": 323,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 165,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 488
+  }
+}
