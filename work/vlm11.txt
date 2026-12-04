@@ -1,0 +1,15 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+Failed to make vision API request: 143 |                 headers: headers,
+144 |                 body: JSON.stringify(requestBody),
+145 |             });
+146 |             if (!response.ok) {
+147 |                 const errorBody = await response.text();
+148 |                 throw new Error(`API request failed with status ${response.status}: ${errorBody}`);
+                                ^
+error: API request failed with status 400: {"contentFilter":[{"level":1,"role":"assistant"}],"error":{"code":"1301","message":"系统检测到输入或生成内容可能包含不安全或敏感内容，请您避免输入易产生敏感内容的提示语，感谢您的配合。"}}
+      at createChatCompletionVision (/home/z/.bun/install/global/node_modules/z-ai-web-dev-sdk/dist/index.js:148:27)
+      at async handleVision (/home/z/.bun/install/global/node_modules/z-ai-web-dev-sdk/dist/cli.js:579:52)
+      at async main (/home/z/.bun/install/global/node_modules/z-ai-web-dev-sdk/dist/cli.js:1068:23)
+
+❌ Error: API request failed with status 400: {"contentFilter":[{"level":1,"role":"assistant"}],"error":{"code":"1301","message":"系统检测到输入或生成内容可能包含不安全或敏感内容，请您避免输入易产生敏感内容的提示语，感谢您的配合。"}}

@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "**1) Açık pencereler:**\n- **Cheat Engine 7.3** — ana pencere, kabaca (572, 45) – (1225, 610)\n- **Cheat Engine ...** (küçük/alt pencere, minimize edilmemiş ikinci CE penceresi) — kabaca (210, 465) – (335, 608)\n\n**2) Cheat Engine var mı?**\nEvet. Ana pencere (572,45)–(1225,610); başlık çubuğunda **\"Cheat Engine 7.3\"** yazıyor ve sağında süreç bilgisi **\"00000B4C-msdtc.exe\"** (PID 0xB4C = 2924, süreç msdtc.exe) görünüyor.\n\n**3) Masaüstü ikonları (yaklaşık merkez koordinatları):**\n- Recycle Bin (35, 30), Microsoft Edge Ka... (120, 30), cheatengine-i...-Shortcut (190, 40), setups (263, 30), VMProtect_... (410, 30), VMProtect Ultimate 5.9.4 (490, 40), Game Cli... (560, 40), MS ikonu (870, 30), M2 ikonu (960, 30), Settings (1215, 130)\n- Cheat Engine 7.3 (37, 135), disable defender (1) (115, 135), Antigravity (190, 135), LF2_v2.0a.exe (335, 140), Test_64.vmp-Copy.exe (412, 140), watcher.py (505, 135)\n- OOSU10.exe (30, 230), Microsoft Edge Kaldır (110, 235), IDA (185, 230), mainproject (258, 235), test641.exe (410, 235), Desktop.rar (490, 235), test_64... (555, 235)\n- Optimizer-1... (30, 320), Chromium (108, 320), IDA Pro 7.6 (183, 320), iii (330, 330), ultra (412, 330), lua53-64.dll (503, 320), Test_64...Copy... (562, 335)\n- winutil.ps1 (30, 420), disable defend... (108, 425), m2 (183, 420), yedek (262, 420), ultrax (340, 420), test641.vm... (410, 425), Test_64.vm... (490, 425), Test_64... (562, 420)\n- OOSU10.cfg (28, 515), removeedg... (110, 515), Verdent (185, 515), ...protect... (330, 515), AgGoGcusu (5)_zip (410, 520), test641-Copy.exe (490, 520), New F... (555, 520)\n\n**4) Görev çubuğu (y≈630):**\n- Başlat (22, 630), Dosya Gezgini (75, 630), Mail (126, 630), doküman ikonu (172, 630), Chrome (222, 630), Cheat Engine (270, 630)\n- Sağda: ok (^ 1007, 630), ağ (1040, 630), ses (1057, 630), ENG (1090, 630), saat \"2:13 PM 11/30/2026\" (1140, 630), bildirim (1192, 630)",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796037183,
+  "id": "2026113019124836301d0e1bcb4552",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "2026113019124836301d0e1bcb4552",
+  "usage": {
+    "completion_tokens": 844,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1200,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 2044
+  }
+}

@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "# Cheat Engine Pencere Durumu Analizi\n\n## 1) Cheat Engine penceresi tam görünüyor mu?\n\n**Hayır, tam görünmüyor.** Cheat Engine penceresinin büyük bir kısmı örtülüyor:\n\n- **Sağ tarafı büyük ölçüde Task Manager penceresi tarafından örtülüyor** (Task Manager, CE'nin sağ yarısının üstüne binmiş durumda; yaklaşık x≥1246 sonrası tamamen görünmüyor).\n- CE'nin alt kısmı (adress/value tablosunun alt bölümleri, \"Memory View\" düğmesi civarı) kısmen görünüyor ama sağ alt köşesi Task Manager ile kesilmiş.\n- Sağdaki \"D3D...\" sekmesi (D3D Settings) menü çubuğunda kesik görünüyor.\n- CE penceresinin sağ kenarı ve olası durum çubuğu tamamen Task Manager altında.\n\n**Örten pencere: Task Manager** (başlık çubuğu ≈ (1246–1900, 110–140), pencere gövdesi ≈ x:1246–1905, y:110–715).\n\n## 2) Cheat Engine başlık çubuğu — sol üst köşe piksel koordinatı\n\nCheat Engine başlık çubuğu \"Cheat Engine 7.3\" yazısı ≈ **(1105, 216)** civarında görünüyor.\n\n- **Başlık çubuğu sol üst köşesi (tam koordinat): ≈ (1097, 207)**\n- Başlık çubuğu yatay olarak ≈ x:1097'den başlayıp ≈ x:1246'da Task Manager tarafından kesiliyor (görünür kısmı ~150 px).\n\n## 3) 'Open Process' düğmesi (bilgisayar simgesi, yeşil vurgulu) — merkez koordinatı\n\nCE araç çubuğunda soldan ilk büyük simge (monitör/bilgisayar + yeşil ek) ikonu:\n\n- **Merkez noktası: ≈ (1142, 268)**\n- Düğme sınırları ≈ x:1127–1158, y:255–281\n\n(Sağında sarı klasör simgeli ikon ≈ (1174, 268), onun sağında yeşil tablo simgesi ≈ (1204, 268).)\n\n## 4) Ekrandaki diğer pencereler ve konumları\n\n| Pencere | Başlık çubuğu (yaklaşık) | Gövde sınırları (x, y) |\n|---|---|---|\n| **Chrome – \"Chat.z.ai Araştırma ve VM...\"** (2. sekme aktif) | (230–490, 5–30) | Sol panel: x:0–493, y:0–895 civarı; alt sohbet paneli x:350–1420, y:800–1030 |\n| **Chrome – \"ZAI Orchestrator\"** sekmesi | (30–225, 5–30) | Aynı pencerenin inaktif sekmeleri |\n| **VMware Workstation – \"Clone of Admib\"** | (503–1700, 5–30) | x:493–1918, y:30–770; içindeki VM ekranı x:493–1918, y:88–748 |\n| **VMware Library paneli** (VM içinde sol panel) | (497–688, 70–90) | x:497–688, y:90–755 |\n| **Guest: Explorer – \"Cheat Engine 7.3\" klasörü** | (920–1240, 115–140) | x:920–1245, y:115–700 |\n| **Guest: Cheat Engine 7.3** | (1097, 207) | x:1097–1246+ (sağdan kesik), y:207–700 |\n| **Guest: Task Manager** | (1246, 110) | x:1246–1905, y:110–715 (en üstte, CE'yi örtüyor) |\n| **Guest görev çubuğu** | — | x:690–1918, y:715–748 |\n| **Ana OS görev çubuğu** | — | x:0–1918, y:1044–1080 |\n\n**Z-sırası (üstten alta):** Task Manager → Cheat Engine (kısmen) → Explorer penceresi → VMware → Chrome → Masaüstü.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796026121,
+  "id": "2026113016081558a5625621554bf6",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "2026113016081558a5625621554bf6",
+  "usage": {
+    "completion_tokens": 1059,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 2867,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 3926
+  }
+}

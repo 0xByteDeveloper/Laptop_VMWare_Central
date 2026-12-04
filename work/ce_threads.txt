@@ -1,0 +1,88 @@
+10:53:42.642 INF [DLL     ] vmxgate.dll yuklendi (surum: vmxgate 1.5)
+[CLI] vmxgate.dll yuklendi (LoadLibrary -> DLL yoluyla baglaniyoruz)
+[CLI] vmxgate v1.5 — komut: threads
+[CLI] DLL'e baglaniliyor (vgInit -> tam erisim zinciri)...
+
+10:53:42.642 INF [INIT    ] ===============================================
+10:53:42.642 INF [INIT    ]  vmxgate — VMware konuk erisim zinciri basliyor
+10:53:42.642 INF [INIT    ]  (LeechCore device_vmware.c mimarisi, host usermode)
+10:53:42.642 INF [INIT    ] ===============================================
+10:53:42.642 INF [PRIV    ] SeDebugPrivilege isteniyor (yönetici/yükseltilmiş olmali)...
+10:53:42.642 INF [PRIV    ] SeDebugPrivilege etkinlestirildi (ring-3/yetki seviyesi OK)
+10:53:42.642 INF [VMX     ] Host surec listesi taraniyor (Toolhelp32, vmware-vmx.exe araniyor)...
+10:53:42.646 INF [VMX     ]   aday #1: PID 1596  (C:\Program Files (x86)\VMware\VMware Workstation\x64\vmware-vmx.exe)
+10:53:42.646 INF [VMX     ] Toplam 1 vmware-vmx sureci bulundu
+10:53:42.646 INF [INIT    ] Kullanici secimi: vmware-vmx PID 1596
+10:53:42.646 INF [VMX     ] vmware-vmx (PID 1596) aciliyor: OpenProcess(0x00001438) [okuma+YAZMA]...
+10:53:42.646 INF [VMX     ] vmware-vmx acildi (handle=00000000000001BC) — konuk RAM'i artik bu surecin
+10:53:42.646 INF [VMX     ] adres alaninda .vmem destekli bir esleme olarak yatiyor.
+10:53:42.646 INF [VMEM    ] vmware-vmx adres alani VirtualQueryEx ile geziliyor
+10:53:42.646 INF [VMEM    ] (filtreler: MEM_COMMIT + PAGE_READWRITE + boyut >= 16MB + '.vmem' destegi)
+10:53:42.677 INF [VMEM    ] Toplam 1515 region gezildi, 1'su filtrelerden gecti.
+10:53:42.677 INF [VMEM    ] KONUK RAM'I BULUNDU:
+10:53:42.677 INF [VMEM    ]   host VA  : 0x1E4AF700000 (vmware-vmx icinde)
+10:53:42.677 INF [VMEM    ]   boyut    : 0x80000000 (2.00 GB)
+10:53:42.677 INF [VMEM    ]   dosya    : \Device\HarddiskVolume3\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib-d195f1ed.vmem
+10:53:42.677 INF [VMEM    ] Erisilebilir konuk RAM'i: 2048 MB (2.00 GB)
+10:53:42.677 INF [INIT    ] Oz-denetim: GPA 0x00000000 okundu (ilk 16 bayt):
+10:53:42.677 INF [INIT    ]   53 FF 00 00 53 FF 00 F0 C3 E2 00 F0 53 FF 00 F0
+10:53:42.677 INF [INIT    ] BAGLANTI HAZIR — konuk fiziksel bellegi okunabilir/yazilabilir.
+10:53:42.677 INF [INIT    ] NOT: konukta henuz HICBIR iz birakilmadi (agentless).
+10:53:42.677 INF [PROC    ] EPROCESS ofset kalibrasyonu (4 aday set):
+10:53:42.677 INF [PROC    ]   set 0: Win10 2004+/Win11 (links=0x448)            links=0x448 name=0x458 ppid=0x540
+10:53:42.677 INF [PROC    ]   set 1: Win10 1903-1909 (links=0x2f0)              links=0x2F0 name=0x450 ppid=0x3C0
+10:53:42.677 INF [PROC    ]   set 2: Win10 1703-1809 (links=0x2e8)              links=0x2E8 name=0x450 ppid=0x3C0
+10:53:42.677 INF [PROC    ]   set 3: Win7 uyumluluk (links=0x188)               links=0x188 name=0x2E0 ppid=0x338
+10:53:42.677 INF [PROC    ] Konuk RAM'i EPROCESS yapi imzasiyla taraniyor (Type3 + DTB)...
+10:53:42.677 INF [PROC    ] (pool tag'e guvenilmiyor — bazi sistemlerde tag sifirlaniyor)
+10:53:43.023 INF [PROC    ] Toplam 170 EPROCESS yapi adayi bulundu
+10:53:43.023 INF [PROC    ]   set 0 dogrulama skoru: 0 / 170 aday
+10:53:43.023 WRN [PHYS    ] GPA 0x5007400730198 eslemiyor (delik/bos bolge?) — okuma yarida kesildi
+10:53:43.023 WRN [PHYS    ] GPA 0x688BFB8B1020 eslemiyor (delik/bos bolge?) — okuma yarida kesildi
+10:53:43.024 INF [PROC    ]   set 1 dogrulama skoru: 54 / 170 aday
+10:53:43.024 INF [PROC    ]   set 2 dogrulama skoru: 0 / 170 aday
+10:53:43.024 INF [PROC    ]   set 3 dogrulama skoru: 0 / 170 aday
+10:53:43.024 INF [PROC    ] KAZANAN SET: Win10 1903-1909 (links=0x2f0) (skor 54)
+10:53:43.024 INF [PROC    ]   pid=0x2E8 links=0x2F0 name=0x450 ppid=0x3C0 dtb=0x28
+10:53:43.024 INF [PROC    ] Konuk RAM'i EPROCESS yapi imzasiyla taraniyor (Type3 + DTB)...
+10:53:43.024 INF [PROC    ] (pool tag'e guvenilmiyor — bazi sistemlerde tag sifirlaniyor)
+10:53:43.342 INF [PROC    ] Toplam 170 EPROCESS yapi adayi bulundu
+10:53:43.342 INF [PROC    ] Isim ofseti kalibrasyonu: 0x450 (59/59 surecte gecerli isim)
+10:53:43.342 INF [PROC    ] ppid ofseti: 0x3E8 (54/59 makul deger)
+10:53:43.342 INF [PROC    ] System (PID 4) EPROCESS @GPA 0x7D280300, kernel DTB=0x1AA000
+10:53:43.342 INF [PROC    ] pslist zinciri yurunuyor (ActiveProcessLinks)...
+10:53:43.342 INF [PROC    ] pslist: 54 aktif surec isaretlendi (psscan toplam: 59)
+10:53:43.346 INF [PROC    ] Konuk RAM'i EPROCESS yapi imzasiyla taraniyor (Type3 + DTB)...
+10:53:43.346 INF [PROC    ] (pool tag'e guvenilmiyor — bazi sistemlerde tag sifirlaniyor)
+10:53:43.640 INF [PROC    ] Toplam 170 EPROCESS yapi adayi bulundu
+10:53:43.641 INF [PROC    ] Isim ofseti kalibrasyonu: 0x450 (59/59 surecte gecerli isim)
+10:53:43.641 INF [PROC    ] ppid ofseti: 0x3E8 (54/59 makul deger)
+10:53:43.641 INF [PROC    ] System (PID 4) EPROCESS @GPA 0x7D280300, kernel DTB=0x1AA000
+10:53:43.641 INF [PROC    ] pslist zinciri yurunuyor (ActiveProcessLinks)...
+10:53:43.641 INF [PROC    ] pslist: 54 aktif surec isaretlendi (psscan toplam: 59)
+10:53:43.641 INF [THR     ] Dogrulama capasi: 54 bilinen EPROCESS VA'si
+10:53:43.641 INF [THR     ] Konuk RAM'i KTHREAD imzasiyla taraniyor (Type=6 + Process capasi)...
+10:53:43.981 INF [THR     ] 721 dogrulanmis KTHREAD adayi (Process capasiyla)
+10:53:44.012 INF [THR     ] KTHREAD->Process ofseti: +0xB8 (693/721 aday)
+10:53:44.197 INF [THR     ] Cid ofseti: +0x648 (685/693)
+10:53:44.363 INF [THR     ] State ofseti: +0x184 (bekleyen: 554/693)
+10:53:44.402 INF [THR     ] Teb ofseti: +0xF0 (self-pointer dogrulanmis: 439/693)
+10:53:44.474 INF [THR     ] StartAddress ofseti: +0x2B0 (kume: 693/693)
+10:53:44.487 INF [THR     ] Win32StartAddress ofseti: +0x2D0 (693/693)
+10:53:44.567 INF [THR     ] CreateTime ofseti: +0x600 (686/693)
+10:53:44.570 INF [THR     ] Toplam 693 konuk thread'i cozumlendi
+
+cheatengine-x8 (PID 3936) thread'leri — EPROCESS VA 0xFFFFB98CDBF8B4C0:
+  TID      DURUM       BEKLEME       StartAddress       Win32Start         TEB                PRI  KTHREAD(GPA)
+  -----------------------------------------------------------------------------------------------------------------
+  4444     Terminated  Executive     0xFFFFF80101377160 0x0000000000000000 0x0000000000000000 0    0x66C6080
+  2444     Waiting     Executive     0xFFFFF80101377160 0x0000000000000000 0x00000000003A7000 0    0x1746A080
+  1780     Waiting     Executive     0xFFFFF80101377160 0x0000000000000000 0x00000000003B5000 0    0x1754E080
+  2076     Waiting     Executive     0xFFFFF80101377160 0x0000000000000000 0x00000000003B7000 0    0x17574080
+  552      Waiting     Executive     0xFFFFF80101377160 0x0000000000000000 0x00000000003AF000 0    0x3ADB6080
+  4972     Waiting     Executive     0xFFFFF80101377160 0x0000000000000000 0x00000000003B9000 0    0x3F0A0080
+  696      Waiting     Executive     0xFFFFF80101377160 0x0000000000000000 0x00000000003BB000 0    0x3F0A6080
+
+  7 thread (ETHREAD fiziksel taramasi + alan oylamasiyla cozumlendi)
+10:53:44.570 INF [INIT    ] vmware-vmx handle kapatiliyor (konuk etkilenmez)
+10:53:44.570 INF [INIT    ] vmxgate kapatildi.

@@ -1,0 +1,48 @@
+# DEEPWork — Derin Araştırma Paketi
+
+> Bu klasör, **Laptop → VMware konuk (Windows 10 → Windows 10) tam
+> kontrol** projesinin derin araştırma katmanıdır. Kaynağı: kullanıcı
+> ile chat.z.ai'deki "Token ile Chat Girişi ve Kod Derleme" sohbetinin
+> (glm-5.3) API üzerinden tam içeriğinin çözümlenmesi + GitHub
+> (kullanıcı token'ı ile search/repo/kod API'leri) + çekirdek
+> yapısı kaynaklarının (Vergilius, MS Learn, repnz, DRAKVUF, LeechCore)
+> doğrulaması. Tarih: 30.11.2026.
+
+## Neden var?
+
+Chat'teki iş, kabiliyet olarak zaten çok ilerideydi (bkz. ana
+[README](../README.md)): parolasız konuk süreç/bellek erişimi, thread
+açmadan fonksiyon çağırma, 8/8 MovePlayer... Ama son aşamada **ENTER/odak
+döngüsüne** takıldı ve son istek seti yanıtlanamadan kesildi. DEEPWork'ün
+görevi:
+
+1. **Teşhis** — ne istendi, ne yapıldı, döngü neden oluştu (01),
+2. **Emsal taraması** — bu işi yapan ekosistem var mı, nasıl yapıyor (02),
+3. **Yapı referansı** — ntoskrnl/TEB/PEB tam ofset tabloları, ampirik
+   kalibrasyonla doğrulanmış (03),
+4. **VMware katmanı** — konuk RAM'inin host'taki doğası ve tüm kontrol
+   kanallarının karşılaştırması (04),
+5. **Kesin çözüm** — girdisiz/odaksız tetik kitabı: **APC teslimi** (05),
+6. **Açık işler** — CE test planı, self-update protokolü, izleme
+   yol haritası (06).
+
+## Dosyalar
+
+| Dosya | İçerik |
+|---|---|
+| [01_chat_analizi.md](01_chat_analizi.md) | Sohbetin tam analizi: istekler, başarılar, döngü bug'ının anatomisi, boş kalan son yanıt |
+| [02_github_ekosistemi.md](02_github_ekosistemi.md) | ~30 sorguluk GitHub taraması; LeechCore `device_vmware.c` kaynak incelemesi (birebir bizim teknik) |
+| [03_ntoskrnl_yapilari.md](03_ntoskrnl_yapilari.md) | EPROCESS/KTHREAD/KAPC/KTRAP_FRAME/TEB/PEB/KUSER_SHARED_DATA — Win10 1909 doğrulanmış ofsetler + kalibrasyon metodolojisi |
+| [04_vmware_katmani.md](04_vmware_katmani.md) | .vmem eşlemesi, backdoor (0x5658/VMXh), VMCI, VIX/vmrun, debugStub; erişim düzlemi karşılaştırması |
+| [05_girissiz_tetik.md](05_girissiz_tetik.md) | **ENTER-spam'in kök çözümü:** special user APC teslimi; SSDT-stub kernel proxy tarifi; 5 alternatif yol + RE açık uçları |
+| [06_kalan_isler.md](06_kalan_isler.md) | CE test planı (x3.1), zbagent self-update protokolü (xp), SSDT/usermode izleme yol haritası |
+| [tools/](tools/) | C++ referans araçlar: `guest_offsets_1909.hpp` (ofset tablosu), `vmem_map_ref.cpp` (LeechCore-tarzı .vmem bulucu), `apc_queue_stub.cpp` (APC proxy stub), `COMPILE.md` |
+
+## Tek cümlede sonuç
+
+> Depo, LeechCore'un resmi "vmware cihazı"nın bellek düzlemini, DRAKVUF'un
+> `inject_function_call`'ının yürütme düzlemini ve CE-GUARD'ın SSDT
+> düzlemini zaten birleştirmişti; kalan tek yapısal zaaf — **girdiye
+> bağımlı tetik** — özel kullanıcı APC'sinin (Win10 19H1+ çekirdek
+> mekanizması, konuğumuz 1909'da mevcut) bellek-yazma + SSDT-stub proxy
+> ile teslimi ile kapatılabilir; bunun tam tarifi 05'tedir.

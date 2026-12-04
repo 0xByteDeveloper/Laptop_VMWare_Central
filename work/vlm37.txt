@@ -1,0 +1,31 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Görüntüdeki şeridin harfi harfine çözümlemesi:\n\n**1) Başlık çubuğu:**\n- Bu ekran görüntüsünde Cheat Engine'in klasik mavi başlık çubuğu (başlık metni, PID, \"Cheating is bad\" yazısı) **görünmüyor** — pencere muhtemelen başlıksız/borderless modda ya da ekran görüntüsü başlık çubuğunu kırpıyor.\n- Görünen en üst öğe **menü çubuğu**, tam metinleriyle:\n  - `View`\n  - `VM`\n  - `Tabs`\n  - `Help`\n  - Sağında: turuncu **duraklat (pause)** düğmesi + açılır ok (▾), kayıt/dosya simgeleri, üç sayaç/stoper benzeri mavi simge, dört görünüm düzeni düğmesi (yan yana paneller ▯▯, ▣, köşe/resize ▣, ❋ benzeri), ve en sağda ** `_>` ** konsol/terminal düğmesi ile bir **`_`▾** düğmesi.\n\n**2) Menü altındaki durum/satır:**\n- Menünün hemen altında sekme satırı var:\n  - Solda küçük bir **x** (kapat) işaretli boş sekme alanı.\n  - Ardından sekme: **`Clone of Admib`** ve yanında sekme kapatma **x**'i. (Bu, Cheat Engine'in \"Memory Viewer / tab\" özelliği; \"Admib\" adlı bir sekmenin klonu — süreç adı olabilir.)\n- Onun altında (pencerenin dışına taşan) Windows görev çubuğu arama kutusu görünüyor: **\"here to search\"** (\"Type here to search\" ifadesinin kırpılmış hali) ve altında **\"Computer\"** yazan bir kutu (Cheat Engine'in bilgisayar/süreç listesi alanı).\n\n**Özet:** PID/süreç adı gösteren bir başlık çubuğu bu görüntüde yok; görünen en üst şerit `View | VM | Tabs | Help` menüsü + araç simgeleri, altında **\"Clone of Admib\"** adlı sekme ve kırpılmış **\"Type here to search\"** / **\"Computer\"** öğeleri var.",
+        "reasoning_content": "Image shows Cheat Engine toolbar. Title bar not visible in screenshot — actually top strip shows menu bar: View, VM, Tabs, Help, pause button, etc. Tab \"Clone of Admib\". Windows search box \"Type here to search\".",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796043062,
+  "id": "20261130205047b627d39d59b048a2",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "20261130205047b627d39d59b048a2",
+  "usage": {
+    "completion_tokens": 608,
+    "completion_tokens_details": {
+      "reasoning_tokens": 50
+    },
+    "prompt_tokens": 193,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 801
+  }
+}

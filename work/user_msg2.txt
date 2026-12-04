@@ -1,0 +1,54 @@
+bi_forumdaki_tartisma_belki_bilgi_vardir.json ya bak ve
+
+https://chat.z.ai/c/9534b460-6487-4c7f-b98d-553196ec5bb8
+bu chate tamamen baştan bak, aşırı aptallaştı yok ring0 1 de değiliz diyor, lan yarram vmwaredekii wndows10 bizim onun belleğini değiştirdiğimizi nerden anlıcak fiziksel bellekten yapıyoz gibi oluyor değişikliği, 
+Cheat engine yi açmayı bi türlü yapamadı aptal oç, 
+Bak ona dedim ki process listesini çek,
+handleleri threadları çek,
+istediğimiz processin belleğini çek,
+belleğini değiştirebil okuyabil, 
+bide api çağrılarını gör ,
+vmwareden api çağrılarını görmek istiyorum 
+bende  zbx4_kit_v2.zip da yüklü bağlantı noktam : 
+"
+[agent] ZBX v4 — config: zbx_config.json (session=1d252ea8be30, broker=test.mosquitto.org:1883)
+[agent] broker'a baglaniyor... (kapatmak icin Ctrl+C)
+[mqtt] baglaniyor: test.mosquitto.org:1883
+[mqtt] broker baglantisi OK
+[agent] hazir (role=pc, session=1d252ea8be30)
+[agent] cmd: sys.info (id=58a39c730ead2d13)
+[agent] cmd: sh (id=5768ba1aa8e2d579)"
+bağlanıp öğrendiklerini dene ve daha çok şey öğren gerçek sahada,
+"Cheat engine veya herhangi bi programın openprocess yaptığını gör engelle"
+olayını öğrenecek kapasiteye gel ve deneyelim artık
+eski chat bana diyor ki 
+"lua 53-64dll not found hatası diyosunda , sen aptal bi orospu çocuğu musun C:\Users\Admib\Desktop\Cheat Engine 7.3 deki cheatengine-i386.exe ve cheatengine-x86_64.exe yi başlattım 
+hatta
+`Name	PID	Status	User name	CPU	Memory (active private working set)	UAC virtualization
+cheatengine-i386.exe	4780	Running	Admib	00 	46,360 K	Not allowed
+`
+
+`
+Name	PID	Status	User name	CPU	Memory (active private working set)	UAC virtualization
+cheatengine-x86_64.exe	3936	Running	Admib	02 	54,392 K	Not allowed
+`
+"
+ben cheatengine-x86_64.exe	 yi kullanarak hangi processe openprocess (sedebugpriv izinleri de var ha)
+yaparsam algıla , gör engelle, (milisaniyelik işlem mi yoksa kernel tarafına breakpoint mi lazım belki de daha farklı bi yaklaşım sen biliyon)
+chat.z.ai_token:eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJ3ZWIiLCJhdXRoX3ZlcnNpb24iOjAsImNsaSI6IndlYiIsImVtYWlsIjoiamVzc2liai5hLnMudHUuYmIuYXJAZ21haWwuY29tIiwiZXhwIjoxNzk2MDI3NTQ1LCJpYXQiOjE3OTYwMjM5NDUsImlkIjoiNWQ5YjVjMDctMjIwOS00YjkyLThmMDktZWMzYzQ4OTdmM2QzIiwiaXNzIjoidXNlci1zZXJ2aWNlIiwianRpIjoiMDNmNWRmZmRjMmYyNDhmYzg3ZmYxNDllMDFlN2FiOGIiLCJyZWdpb24iOiJnbG9iYWwiLCJzZXNzaW9uX3ZlcnNpb24iOjIsInNpZCI6IjIwODEwM2VmODA0NDQwNjQ5NmE3Y2Y1YzI1MzM1MTRiIn0.O0Y-axof7odDo_G08CLCfT3F90NgH7IyS6oKzUEc9skry1_tu932Z9pr-jitKqUxrFsSgvJ1FJBY7o-3pxBjXg
+
+file_name: bi_forumdaki_tartisma_belki_bilgi_vardir.json
+
+
+file_name: zbx4_kit_v2.zip
+Storage location: All uploaded files are saved to /home/z/my-project/upload/{file_name} directory on the server filesystem.
+
+<current-todos>
+This is the current todo list for this conversation (kept by the system across turns). Do not call TodoRead. To change it, call TodoWrite with the full updated list.
+- [completed] (high) chat.z.ai sohbetini çek ve analiz et — TAMAM
+- [completed] (high) GitHub araştırması + LeechCore tekniği doğrulama — TAMAM
+- [completed] (high) ntoskrnl/TEB/PEB/VMware derin araştırması — TAMAM
+- [completed] (high) DEEPWork MD dosyaları (7 adet) — TAMAM
+- [completed] (medium) C++ referans araçlar (3 dosya + COMPILE.md) — TAMAM
+- [completed] (high) Repoya DEEPWork push edildi (a4a4e8a, doğrulandı)
+</current-todos>

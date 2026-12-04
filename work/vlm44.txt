@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Bu görüntüde Cheat Engine 7.3 penceresinin araç çubuğu altındaki sol üst bölgede:\n\n**\"Error\"** yazısı var.\n\nYani PID-süreç göstergesi (örneğin \"00000004-System\" gibi) yok. Normalde Cheat Engine bir sürece bağlandığında bu bölgede bağlı olduğu sürecin adı/PID'i görünür; burada ise **\"Error\"** gösteriliyor, bu da genellikle bir işlemin/süreç seçiminin başarısız olduğunu veya bir hata durumu bildirildiğini ifade eder.\n\nSol tarafta ayrıca üç araç çubuğu simgesi görünüyor (bilgisayar/open-process simgesi, klasör/yeşil ok simgesi ve kaydet disket simgesi), yazı olarak sadece \"Error\" metni mevcut.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796044083,
+  "id": "202611302107588c5ad0796b434029",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "202611302107588c5ad0796b434029",
+  "usage": {
+    "completion_tokens": 197,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 191,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 388
+  }
+}

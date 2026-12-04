@@ -1,0 +1,30 @@
+[07:11:12] [hj5] KTRAP tarama: 1 GPA bolgesi, 2048 MB, 7 aday cerceve
+[07:11:12] [hj5] SECIM: rip=0x7FF8F4561164 name='NtUserGetMessage' dogrulama=1 rsp=0x5B53F7FAA8
+[07:11:12] [pro2] VM devam ettiriliyor (konuk cagriyi yurutuyor)...
+[07:11:12] [motor] .vmem tutamagi birakiliyor (vmrun guc islemi oncesi — v2.7)
+[07:11:23] [pro2] konuk calisiyor... 4000/8000 ms (bekleme normal — KURTARMA'ya basmayin)
+[07:11:27] [pro2] VM askiya aliniyor (sonuc/ikinci tur icin)...
+[07:11:33] DOSYA (askidaki .vmem) moduna gecildi OK
+[07:11:33] DOSYA (askidaki .vmem) moduna gecildi OK
+[07:11:33] DOSYA (askidaki .vmem) moduna gecildi OK
+[07:11:34] [hj5] aday: rip=0x7FF8E1AF2AC0 rsp=0x5B53F7FAA8 efl=0x246 dogrulama=YOK ok2=1 b=00 00
+[07:11:34] [hj5] aday: rip=0x7FF8F4569A84 rsp=0x5B5407F2C8 efl=0x246 dogrulama=OK ok2=1 b=0F 05 win32u
+[07:11:34] [hj5] aday: rip=0x7FF8F6CFC144 rsp=0x5B539EEE78 efl=0x246 dogrulama=OK ok2=1 b=0F 05 ntdll
+[07:11:34] [hj5] aday: rip=0x7FF8F4569A84 rsp=0x5B540FF3A8 efl=0x246 dogrulama=OK ok2=1 b=0F 05 win32u
+[07:11:34] [hj5] aday: rip=0x7FF8F6CFCC14 rsp=0x5B543FF1E8 efl=0x246 dogrulama=OK ok2=1 b=0F 05 ntdll
+[07:11:34] [hj5] aday: rip=0x7FF8F6CFFA54 rsp=0x5B53C7F8D8 efl=0x246 dogrulama=OK ok2=1 b=0F 05 ntdll
+[07:11:35] [hj5] aday: rip=0x7FF8F6CFFA54 rsp=0x5B53CFF6E8 efl=0x246 dogrulama=OK ok2=1 b=0F 05 ntdll
+[07:11:35] [hj5] KTRAP tarama: 1 GPA bolgesi, 2048 MB, 7 aday cerceve
+[07:11:35] [hj5] SECIM: rip=0x7FF8F4569A84 name='NtUserMsgWaitForMultipleObjectsEx' dogrulama=1 rsp=0x5B5407F2C8
+[07:11:35] [pro2] VM devam ettiriliyor (konuk cagriyi yurutuyor)...
+[07:11:35] [motor] .vmem tutamagi birakiliyor (vmrun guc islemi oncesi — v2.7)
+[07:11:45] [pro2] konuk calisiyor... 4000/8000 ms (bekleme normal — KURTARMA'ya basmayin)
+[07:11:49] [pro2] VM askiya aliniyor (sonuc/ikinci tur icin)...
+[07:11:55] DOSYA (askidaki .vmem) moduna gecildi OK
+[07:11:55] DOSYA (askidaki .vmem) moduna gecildi OK
+[07:11:56] [hj5] aday: rip=0x7FF8E1AF2AC0 rsp=0x5B53F7FAA8 efl=0x246 dogrulama=YOK ok2=1 b=00 00
+[07:11:56] [hj5] aday: rip=0x7FF8E1AF2AC0 rsp=0x5B5407F2C8 efl=0x246 dogrulama=YOK ok2=1 b=00 00
+[07:11:56] [hj5] aday: rip=0x7FF8F6CFC144 rsp=0x5B539EEE78 efl=0x246 dogrulama=OK ok2=1 b=0F 05 ntdll
+[07:11:56] [hj5] aday: rip=0x7FF8F4569A84 rsp=0x5B540FF3A8 efl=0x246 dogrulama=OK ok2=1 b=0F 05 win32u
+[07:11:56] [hj5] aday: rip=0x7FF8F6CFCC14 rsp=0x5B543FF1E8 efl=0x246 dogrulama=OK ok2=1 b=0F 05 ntdll
+[07:11:56] [hj5] aday: rip=0x7FF8F

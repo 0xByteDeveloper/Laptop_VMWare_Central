@@ -1,0 +1,31 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "1) **Tespit edilemedi** — Konuk (guest) masaüstü görünmüyor, VM ekranı tamamen siyah.\n\n2) **Hayır** — Masaüstü tamamen açık değil. VMware penceresindeki \"Clone of Admib\" sekmesi siyah; giriş yapılmış mı, duvar kağıdı/ikonlar var mı doğrulanamıyor.\n\n3) **Hayır** — Görünür alanda hiçbir Cheat Engine ikonu veya penceresi yok (VM siyah olduğu için içerik değerlendirilemiyor).\n\nÖneri: VM penceresine tıklayarak (Ctrl+G) odak verin, ekranı uyandırın ve tekrar ekran görüntüsü alın.",
+        "reasoning_content": "VM screen is black — desktop not visible.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796028972,
+  "id": "202611301656062242ff623b854e2c",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "202611301656062242ff623b854e2c",
+  "usage": {
+    "completion_tokens": 176,
+    "completion_tokens_details": {
+      "reasoning_tokens": 9
+    },
+    "prompt_tokens": 2803,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 2979
+  }
+}

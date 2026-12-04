@@ -1,0 +1,117 @@
+11:37:27.660 INF [DLL     ] vmxgate.dll yuklendi (surum: vmxgate 1.5)
+[CLI] vmxgate.dll yuklendi (LoadLibrary -> DLL yoluyla baglaniyoruz)
+[CLI] vmxgate v1.5 — komut: ps
+[CLI] DLL'e baglaniliyor (vgInit -> tam erisim zinciri)...
+
+11:37:27.660 INF [INIT    ] ===============================================
+11:37:27.660 INF [INIT    ]  vmxgate — VMware konuk erisim zinciri basliyor
+11:37:27.660 INF [INIT    ]  (LeechCore device_vmware.c mimarisi, host usermode)
+11:37:27.660 INF [INIT    ] ===============================================
+11:37:27.660 INF [PRIV    ] SeDebugPrivilege isteniyor (yönetici/yükseltilmiş olmali)...
+11:37:27.661 INF [PRIV    ] SeDebugPrivilege etkinlestirildi (ring-3/yetki seviyesi OK)
+11:37:27.661 INF [VMX     ] Host surec listesi taraniyor (Toolhelp32, vmware-vmx.exe araniyor)...
+11:37:27.666 INF [VMX     ]   aday #1: PID 6540  (C:\Program Files (x86)\VMware\VMware Workstation\x64\vmware-vmx.exe)
+11:37:27.666 INF [VMX     ] Toplam 1 vmware-vmx sureci bulundu
+11:37:27.666 INF [INIT    ] Kullanici secimi: vmware-vmx PID 6540
+11:37:27.666 INF [VMX     ] vmware-vmx (PID 6540) aciliyor: OpenProcess(0x00001438) [okuma+YAZMA]...
+11:37:27.666 INF [VMX     ] vmware-vmx acildi (handle=0000000000000088) — konuk RAM'i artik bu surecin
+11:37:27.666 INF [VMX     ] adres alaninda .vmem destekli bir esleme olarak yatiyor.
+11:37:27.666 INF [VMEM    ] vmware-vmx adres alani VirtualQueryEx ile geziliyor
+11:37:27.666 INF [VMEM    ] (filtreler: MEM_COMMIT + PAGE_READWRITE + boyut >= 16MB + '.vmem' destegi)
+11:37:27.704 INF [VMEM    ] Toplam 1295 region gezildi, 1'su filtrelerden gecti.
+11:37:27.704 INF [VMEM    ] KONUK RAM'I BULUNDU:
+11:37:27.704 INF [VMEM    ]   host VA  : 0x18760D10000 (vmware-vmx icinde)
+11:37:27.704 INF [VMEM    ]   boyut    : 0x80000000 (2.00 GB)
+11:37:27.704 INF [VMEM    ]   dosya    : \Device\HarddiskVolume3\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib-d195f1ed.vmem
+11:37:27.704 INF [VMEM    ] Erisilebilir konuk RAM'i: 2048 MB (2.00 GB)
+11:37:27.704 INF [INIT    ] Oz-denetim: GPA 0x00000000 okundu (ilk 16 bayt):
+11:37:27.704 INF [INIT    ]   53 FF 00 00 53 FF 00 F0 C3 E2 00 F0 53 FF 00 F0
+11:37:27.704 INF [INIT    ] BAGLANTI HAZIR — konuk fiziksel bellegi okunabilir/yazilabilir.
+11:37:27.704 INF [INIT    ] NOT: konukta henuz HICBIR iz birakilmadi (agentless).
+11:37:27.704 INF [PROC    ] EPROCESS ofset kalibrasyonu (4 aday set):
+11:37:27.704 INF [PROC    ]   set 0: Win10 2004+/Win11 (links=0x448)            links=0x448 name=0x458 ppid=0x540
+11:37:27.704 INF [PROC    ]   set 1: Win10 1903-1909 (links=0x2f0)              links=0x2F0 name=0x450 ppid=0x3C0
+11:37:27.704 INF [PROC    ]   set 2: Win10 1703-1809 (links=0x2e8)              links=0x2E8 name=0x450 ppid=0x3C0
+11:37:27.704 INF [PROC    ]   set 3: Win7 uyumluluk (links=0x188)               links=0x188 name=0x2E0 ppid=0x338
+11:37:27.704 INF [PROC    ] Konuk RAM'i EPROCESS yapi imzasiyla taraniyor (Type3 + DTB)...
+11:37:27.704 INF [PROC    ] (pool tag'e guvenilmiyor — bazi sistemlerde tag sifirlaniyor)
+11:37:28.054 INF [PROC    ] Toplam 143 EPROCESS yapi adayi bulundu
+11:37:28.055 INF [PROC    ]   set 0 dogrulama skoru: 0 / 143 aday
+11:37:28.055 WRN [PHYS    ] GPA 0xE0079006B0048 eslemiyor (delik/bos bolge?) — okuma yarida kesildi
+11:37:28.055 INF [PROC    ]   set 1 dogrulama skoru: 51 / 143 aday
+11:37:28.055 WRN [PHYS    ] GPA 0xC0032003300A0 eslemiyor (delik/bos bolge?) — okuma yarida kesildi
+11:37:28.055 INF [PROC    ]   set 2 dogrulama skoru: 0 / 143 aday
+11:37:28.055 INF [PROC    ]   set 3 dogrulama skoru: 0 / 143 aday
+11:37:28.055 INF [PROC    ] KAZANAN SET: Win10 1903-1909 (links=0x2f0) (skor 51)
+11:37:28.055 INF [PROC    ]   pid=0x2E8 links=0x2F0 name=0x450 ppid=0x3C0 dtb=0x28
+11:37:28.055 INF [PROC    ] Konuk RAM'i EPROCESS yapi imzasiyla taraniyor (Type3 + DTB)...
+11:37:28.055 INF [PROC    ] (pool tag'e guvenilmiyor — bazi sistemlerde tag sifirlaniyor)
+11:37:28.413 INF [PROC    ] Toplam 143 EPROCESS yapi adayi bulundu
+11:37:28.414 INF [PROC    ] Isim ofseti kalibrasyonu: 0x450 (55/55 surecte gecerli isim)
+11:37:28.414 INF [PROC    ] ppid ofseti: 0x3E8 (51/55 makul deger)
+11:37:28.414 INF [PROC    ] System (PID 4) EPROCESS @GPA 0x7CA80300, kernel DTB=0x1AA000
+11:37:28.414 INF [PROC    ] pslist zinciri yurunuyor (ActiveProcessLinks)...
+11:37:28.414 INF [PROC    ] pslist: 52 aktif surec isaretlendi (psscan toplam: 55)
+
+  *    PID    PPID   EPROCESS(GPA)      DTB                LINKS(VA)        AD
+  ---------------------------------------------------------------------------------------------
+  *    308    4      0x00000000052B6080 0x00000000079C0000 0xFFFF8887E4CDF370 smss.exe
+  *    432    424    0x0000000006232080 0x0000000004334000 0xFFFF8887E7417370 csrss.exe
+  *    524    508    0x000000000B4B9140 0x000000000E476000 0xFFFF8887E756F430 csrss.exe
+  *    616    508    0x000000000C9E2080 0x000000000DBAE000 0xFFFF8887E75AA370 winlogon.exe
+  *    516    424    0x000000000E3EB080 0x000000001003B000 0xFFFF8887E756A370 wininit.exe
+  *    804    660    0x000000000E9AA340 0x000000000FC4A000 0xFFFF8887E8A4E630 svchost.exe
+  *    836    516    0x000000000EAA2240 0x000000000EA9C000 0xFFFF8887E8A91530 fontdrvhost.ex
+  *    844    616    0x000000000ED3A240 0x000000000ED6B000 0xFFFF8887E8A93530 fontdrvhost.ex
+  *    1008   616    0x000000000F6D2080 0x000000000E6EF000 0xFFFF8887E8B24370 dwm.exe
+  *    928    660    0x000000000F73A3C0 0x000000000F6B6000 0xFFFF8887E8A9E6B0 svchost.exe
+  *    660    516    0x000000000F835180 0x000000000F83F000 0xFFFF8887E75CF470 services.exe
+  *    672    516    0x000000000F9D4180 0x000000000F8B5000 0xFFFF8887E75D1470 WerFault.exe
+  *    704    516    0x000000000FAA8140 0x000000000FD4C000 0xFFFF8887E75D9430 lsass.exe
+  *    1040   660    0x0000000011781340 0x0000000013C53000 0xFFFF8887E8C14630 svchost.exe
+  *    948    660    0x00000000119803C0 0x0000000011985000 0xFFFF8887E8BE06B0 svchost.exe
+  *    996    660    0x00000000119843C0 0x0000000010EF2000 0xFFFF8887E8BE26B0 svchost.exe
+  *    508    660    0x0000000012B6F300 0x00000000114F4000 0xFFFF8887E8BCA5F0 svchost.exe
+  *    1236   660    0x0000000012CD23C0 0x00000000131D1000 0xFFFF8887E8CAE6B0 svchost.exe
+  *    1404   660    0x00000000135453C0 0x0000000016A72000 0xFFFF8887E8D2E6B0 svchost.exe
+  *    1512   660    0x000000001AAD43C0 0x000000001AB88000 0xFFFF8887E8DDC6B0 svchost.exe
+  *    1856   660    0x000000001B605380 0x000000001B452000 0xFFFF8887E9005670 vmtoolsd.exe
+  *    2140   1548   0x000000001B6683C0 0x0000000020AC5000 0xFFFF8887E90686B0 vm3dservice.ex
+  *    2168   660    0x000000001B680300 0x000000001EC95000 0xFFFF8887E90805F0 svchost.exe
+  *    1420   660    0x000000001DB9D400 0x0000000001CAE000 0xFFFF8887E8F806F0 VGAuthService.
+       2160   508    0x000000001DDF9080 0x000000004FB1A000 0x00000000000000 UpdateNotifica
+  *    1548   660    0x000000001F39F380 0x000000004F0E5000 0xFFFF8887E8F82670 vm3dservice.ex
+  *    2028   660    0x000000001F5D4480 0x000000001DCE5000 0xFFFF8887E8F58770 MpDefenderCore
+  *    2600   660    0x0000000024761380 0x000000001DE53000 0xFFFF8887E9268670 dllhost.exe
+  *    2656   660    0x0000000024885300 0x0000000024B1C000 0xFFFF8887E92905F0 svchost.exe
+       3068   508    0x0000000026D6C080 0x000000004DFE2000 0x00000000000000 MusNotificatio
+  *    4540   804    0x0000000026DEB080 0x000000003ADB9000 0xFFFF8887E92ED370 WmiPrvSE.exe
+  *    3264   616    0x0000000027213080 0x0000000032124000 0xFFFF8887E9590370 userinit.exe
+  *    2884   660    0x00000000281C0380 0x000000002B7DB000 0xFFFF8887E9448670 msdtc.exe
+  *    3212   804    0x0000000029BEC380 0x000000002A901000 0xFFFF8887E9640670 WmiPrvSE.exe
+  *    1048   508    0x000000002B1434C0 0x000000002E048000 0xFFFF8887E95157B0 taskhostw.exe
+  *    2556   1040   0x000000002B147400 0x000000002CB05000 0xFFFF8887E95196F0 ctfmon.exe
+  *    2980   508    0x000000002B697440 0x000000002CEA1000 0xFFFF8887E9480730 sihost.exe
+  *    3000   660    0x000000002B69E480 0x000000002AFB2000 0xFFFF8887E9487770 svchost.exe
+  *    3352   3264   0x000000002C5670C0 0x000000003047F000 0xFFFF8887E96AA3B0 explorer.exe
+  *    3392   660    0x000000002D37A080 0x0000000035A70000 0xFFFF8887E968E370 SgrmBroker.exe
+  *    1600   660    0x000000002EA640C0 0x000000003D0AF000 0xFFFF8887E99873B0 svchost.exe
+  *    788    804    0x000000002F11C380 0x000000002D19C000 0xFFFF8887E9571670 dllhost.exe
+  *    824    804    0x0000000031FE1480 0x000000003AEF2000 0xFFFF8887E99DF770 RuntimeBroker.
+       2108   3684   0x00000000357790C0 0x0000000051D3C000 0x00000000000000 conhost.exe
+  *    1312   804    0x00000000380252C0 0x000000003C5EA000 0xFFFF8887E9A395B0 SearchUI.exe
+  *    4616   660    0x00000000396C1080 0x00000000477C7000 0xFFFF8887E9CC1370 svchost.exe
+  *    4684   3352   0x00000000397D8080 0x0000000040D16000 0xFFFF8887E9DD8370 vmtoolsd.exe
+  *    4136   804    0x000000003F040480 0x000000003F513000 0xFFFF8887E9AE8770 RuntimeBroker.
+  *    4      0      0x000000007CA80300 0x00000000001AA000 0xFFFF8887E44805F0 System
+  *    96     4      0x000000007CAC3080 0x0000000003DEE000 0xFFFF8887E44C3370 Registry
+  *    1728   660    0x000000007CB29080 0x0000000004789000 0xFFFF8887E4529370 svchost.exe
+  *    1624   660    0x000000007CB55080 0x000000001B1A6000 0xFFFF8887E4555370 svchost.exe
+  *    1672   660    0x000000007CB5A440 0x0000000019336000 0xFFFF8887E455A730 svchost.exe
+  *    1708   660    0x000000007CB73080 0x000000001030D000 0xFFFF8887E4573370 svchost.exe
+  *    3896   804    0x000000007CB7C080 0x00000000363D5000 0xFFFF8887E457C370 StartMenuExper
+
+  55 surec listelendi (* = pslist zincirinde aktif; digerleri yalnizca psscan)
+  NOT: konukta hicbir iz birakilmadi; liste tamamen host tarafinda cozumlendi.
+11:37:28.444 INF [INIT    ] vmware-vmx handle kapatiliyor (konuk etkilenmez)
+11:37:28.444 INF [INIT    ] vmxgate kapatildi.

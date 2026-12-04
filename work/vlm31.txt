@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "1) **Process List penceresi: KAPALI** — ekranda görünmüyor.\n\n2) **Evet, bir diyalog var:**\n   - **\"Error\"** — başlığı doğrudan \"Error\" olan küçük bir mesaj diyalogu/penceresi ana pencerenin üstünde görünüyor (Value alanının üzerinde, ortalanmış konumda).\n\n3) **Evet** — başlık çubuğunda **\"Cheat Engine 7.3\"** yazıyor; ancak bir işlem/süreç adı seçilmemiş görünüyor (süreç adı başlıkta belirtilmemiş, yani henüz bir prosese bağlı olunmadığı izlenimi var; taranacak süreç seçilmemiş — bu da Error penceresiyle tutarlı).\n\n4) **Ekrandaki tüm pencereler:**\n   1. **Cheat Engine 7.3** (ana pencere; menüler: File, Edit, Table, D3D, Help; Found: 0, Address/Value listesi boş, First Scan / Next Scan / Undo Scan butonları gri/pasif, Memory View ve Add Address Manually butonları, altta boş address list tablosu)\n   2. **Error** (küçük diyalog/mesaj kutusu, ana pencere üzerinde ortada)\n\nAyrıca sağ kenarda \"Settings\" yazılı yan panel (Cheat Engine'in kendi ayar şeridi) ana pencerenin bir parçası olarak görünüyor; ayrı bir pencere değil.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796042502,
+  "id": "2026113020413367d7ae66bc5142c0",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "2026113020413367d7ae66bc5142c0",
+  "usage": {
+    "completion_tokens": 349,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1163,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1512
+  }
+}
