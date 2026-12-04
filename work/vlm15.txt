@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Evet, \"Process List\" penceresi açıldı.\n\n**1) Pencere konumu:**\n- Sol üst köşe: ~(744, 253)\n- Boyut: ~223 x 350 px (sağ alt ~967, 603)\n\n**2) Süreç satırları (merkez piksel koordinatları, x≈825):**\n- 000005D4-svchost.exe → (825, 334)\n- 000006D0-svchost.exe → (825, 352)\n- 00000670-svchost.exe → (825, 371)\n- 000006AC-svchost.exe → (825, 389)\n- 000006E8-svchost.exe → (825, 407)\n- 000007C8-MpDefenderCoreService... → (825, 425)\n- 00000510-cvmdsService.exe → (825, 443)\n- 00000538-VGAuthService.exe → (825, 461)\n- 00000540-vmtoolsd.exe → (825, 480)\n- 00000844-vm3dservice.exe → (825, 498)\n- 000008AC-svchost.exe → (825, 516)\n- 00000A0C-dllhost.exe → (825, 534)\n- 00000AE0-dllhost.exe → (825, 552)\n- **00000B4C-msdtc.exe → (825, 569)** — seçili (mavi vurgulu)\n- 00000B8C-WmiPrvSE.exe → (825, 587)\n\nNot: explorer ve notepad listede görünmüyor (görünür alanda).\n\n**3) Üst sekmeler (pencere alt kısmında düğme yok, altta kaydırma oku var):**\n- File → (758, 292)\n- Applications → (780, 315)\n- Processes → (848, 315)\n- Windows → (912, 315)\n- Aşağı kaydırma oku → (958, 584)",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796037267,
+  "id": "20261130191417b2b8e72b0fc24171",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "20261130191417b2b8e72b0fc24171",
+  "usage": {
+    "completion_tokens": 516,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1218,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1734
+  }
+}

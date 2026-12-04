@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "1) **Hayır** — Cheat Engine kısayolu görünmüyor (masaüstü ikonu yok).\n2) **Masaüstü değil** — VM'de BSOD (mavi ekran) var: \"PAGE FAULT IN NONPAGED AREA\", %100 complete, yeniden başlatma bekleniyor.\n3) **Başka masaüstü ikonu yok** — VM ekranı tamamen mavi hata ekranı. Görünen tek \"ikonlar\" VMware Library panelinde: My Computer (~600,128), Admib (~577,147), Clone of Admib (~611,164), Shared VMs (~584,180).\n\nVM'in yeniden başlaması ve oturum açılması gerekiyor; masaüstü (ve Cheat Engine ikonu) şu an görünmüyor.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796028185,
+  "id": "2026113016430047f31af8a7da4aa5",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "2026113016430047f31af8a7da4aa5",
+  "usage": {
+    "completion_tokens": 182,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 2797,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 2979
+  }
+}

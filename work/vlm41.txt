@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "# Tarif\n\n## 1) Toolbar / Menü\nEvet, görünür. VMware Workstation penceresinin üst kısmında:\n- **Başlık çubuğu:** \"Clone of Admib - VMware Workstation\" — yaklaşık **y ≈ 10–15**\n- **Menü/toolbar satırı:** File, Edit, **View, VM, Tabs, Help** + simgeler (pause, yazıcı, snapshot, vb.) — yaklaşık **y ≈ 45–50**\n\n## 2) Konuk (Guest) Windows konsolu\nSiyah zeminli VM ekranı, pencerenin **sağ/orta bölgesinde**: kabaca **x ≈ 295'ten sağa, y ≈ 95'ten ~750'ye** kadar uzanıyor (Library panelinin sağı). Alt kısmında \"To return to your computer, move the mouse pointer outside or press Ctrl+Alt.\" mesajı var (y ≈ 762).\n\nİçinde açık pencere:\n- **Cheat Engine 7.3** penceresi — sağ tarafta, kabaca **x ≈ 865–1520, y ≈ 145–710**. Başlıkta sadece \"Cheat Engine 7.3\" yazıyor, **PID/süreç adı yok**. İçinde: File/Edit/Table/D3D/Help menüsü, bir \"Error\" etiketi, Found: 0, Address/Value tablosu, First Scan/Next Scan/Undo Scan butonları, Scan Type \"Exact Value\", Value Type \"4 Bytes\", Memory Scan Options (Start 0000000000000000, Stop 00007fffffffffff), altta Memory View ve Add Address Manually.\n- Bir alt **görev çubuğu** şeridi en altta (y ≈ 782–792) küçük simgelerle görünüyor — ayrı bir pencere başlığı seçilemiyor.\n\n## 3) Cheat Engine penceresi\nEvet, görünür (yukarıda tarif edildi). Başlığı **tam olarak: \"Cheat Engine 7.3\"** — süreç adı veya PID içermiyor; pencerede bunun yerine bir \"Error\" metni ve kırmızı ok + yasak işareti göstergesi dikkat çekiyor.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796043755,
+  "id": "202611302102220691cdcad06b41b5",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "202611302102220691cdcad06b41b5",
+  "usage": {
+    "completion_tokens": 517,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1736,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 2253
+  }
+}

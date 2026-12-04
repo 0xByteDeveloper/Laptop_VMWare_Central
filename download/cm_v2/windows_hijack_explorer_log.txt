@@ -1,0 +1,33 @@
+22:25:25.493 INF [DLL     ] vmxgate.dll yuklendi (surum: vmxgate 1.5)
+[i] Dosya modu: C:\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib-d195f1ed.vmem (askidaki VM — vmx sureci gerekmez)
+==============================================================
+ MASAUSTU PENCERE LISTESI — RAM uzerinden (ekran goruntusu YOK)
+==============================================================
+ tasiyici surec: explorer.exe (PID 2052) — EnumWindows trap-frame hijack
+[1] user32.dll @0x7FFEB1370000 — export'lar cozuldu:
+    EnumWindows=0x7FFEB138A030 IsWindowVisible=0x7FFEB1392730 GetWindowThreadProcessId=0x7FFEB13722F0 GetWindowTextW=0x7FFEB1384320
+[2] Konuk donmus — guvenli
+[5] Konuk RAM'i KTRAP_FRAME imzasiyla taraniyor ([RIP][CS=33][FL][RSP][SS=2B])...
+[5] Tarama: 2048 MB, 34 aday cerceve (hedef DTB filtresiyle)
+    (park yeri: NtUserMsgWaitForMultipleObjectsEx — resume sonrasi kendiliginden uyanmasi beklenir)
+[5] tasiyici thread cercevesi: RIP=0x7FFEB0449A84 RSP=0x4ADF6E8 (syscall park, slot GPA 0xEC78C68)
+[3] CODE CAVE 0x7FFEB044AD90 (win32u.dll) | VERI ALANI 0x4ADB6E0 (thread yigiti (RSP-0x4000), 5136 bayt)
+[4] SHELLCODE (168 bayt; govde + callback) yaziliyor... 
+    48 B9 20 AE 44 B0 FE 7F 00 00 48 BA 00 00 00 00 00 00 00 00 48 83 EC 28 48 B8 30 A0 38 B1 FE 7F 00 00 FF D0 48 83 C4 28 48 B9 E8 CA AD 04 00 00 00 00 48 89 01 C3 53 57 48 8B F9 48 83 EC 28 48 B8 30 27 39 B1 FE 7F 00 00 48 8B CF FF D0 85 C0 74 4A 48 BB E0 B6 AD 04 00 00 00 00 8B 03 83 F8 3F 7D 39 FF 03 6B D0 50 4C 8D 54 13 08 49 89 3A 48 B8 F0 22 37 B1 FE 7F 00 00 48 8B CF 49 8D 52 08 FF D0 48 B8 20 43 38 B1 FE 7F 00 00 48 8B CF 49 8D 52 10 41 B8 20 00 00 00 FF D0 48 83 C4 28 5F 5B B8 01 00 00 00 C3 
+[4] yazildi (geri okundu: 48 B9) — sayac ve sonuc yuvasi sifirlandi
+[2] Konuk donmus (SystemTime @0x7FFE0014 sabit) — guvenli
+[5] ONCEDEN SECILMIS cerceve kullaniliyor (ripSlot GPA 0xEC78C68)
+[5] SECILEN CERCEVE: ripSlot GPA 0xEC78C68
+    userRIP=0x7FFEB0449A84 userRSP=0x4ADF6E8 EFLAGS=0x246 syscall-dogrulama=OK (RIP-2=0F05)
+[6] CODE CAVE: 0x7FFEB044AD90 (624 bayt, sahibi: win32u.dll exec-sonu olum dolgu)
+[7] SHELLCODE (168 bayt):
+    48 B9 20 AE 44 B0 FE 7F 00 00 48 BA 00 00 00 00 00 00 00 00 48 83 EC 28 48 B8 30 A0 38 B1 FE 7F 00 00 FF D0 48 83 C4 28 48 B9 E8 CA AD 04 00 00 00 00 48 89 01 C3 53 57 48 8B F9 48 83 EC 28 48 B8 30 27 39 B1 FE 7F 00 00 48 8B CF FF D0 85 C0 74 4A 48 BB E0 B6 AD 04 00 00 00 00 8B 03 83 F8 3F 7D 39 FF 03 6B D0 50 4C 8D 54 13 08 49 89 3A 48 B8 F0 22 37 B1 FE 7F 00 00 48 8B CF 49 8D 52 08 FF D0 48 B8 20 43 38 B1 FE 7F 00 00 48 8B CF 49 8D 52 10 41 B8 20 00 00 00 FF D0 48 83 C4 28 5F 5B B8 01 00 00 00 C3 
+[7] yazildi + geri okundu (dogrulandi)
+[8] userRSP 0x4ADF6E8 paritesi: 8 (temiz)
+[9] TRAP FRAME YAMASI: RIP 0x7FFEB0449A84 -> 0x7FFEB044AD90 OK | RSP 0x4ADF6E8 -> 0x4ADF6E8 OK
+[i] Yama slotu (dogrulama icin): 0xEC78C68
+[VM] vmrun start (resume): C:\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib.vmx
+[5] Sonuc okunuyor (veri mağarasi 0x4ADB6E0)...
+[!] ~2.5 dk'da sonuc olusmadi — thread henuz uyanmadi (mesaj parki olabilir):
+    konukta fare oynatin / pencere odaklayin. (Yama slotu checkslot ile
+    dogrulanabilir; veri alani: read *explorer.exe 0x4ADB6E0 5136)

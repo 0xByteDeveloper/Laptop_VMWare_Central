@@ -1,0 +1,31 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Görseli harfi harfine inceledim. Bu görüntü **Cheat Engine penceresine ait değil** — açıkça söylemem gerek:\n\n**1) Başlık çubuğundaki metin:**\n- Bu görüntüde Cheat Engine başlık çubuğu (yani \"Cheat Engine 7.x\" + PID/süreç adı gösteren pencere başlığı) **hiç görünmüyor**. Üstte kesilmiş bir menü çubuğu var: **View, VM, Tabs, Help** — bunlar Cheat Engine'in standart menüsü değil (CE'de File/Edit/Table/Help bulunur; bu daha çok Uzak Masaüstü/VM/sekme içeren bir uygulama menüsüne benziyor, örn. VMware/mRenderMonkey tarzı bir arayüz).\n\n**2) 'Error' diyaloğu/penceresi:**\n- **Hayır**, \"Error\" başlıklı bir pencere veya diyaloğu görünmüyor. Görünen tek pencere öğesi alt tarafta \"**Clone of Admib**\" yazan bir **sekme** (başında küçük ikon, sağında kapatma \"x\" işareti ile).\n\n**Görüntünün geri kalanı:**\n- Menü altında bir araç çubuğu: kırmızı duraklat (⏸) düğmesi + yanında açılır ok, bir simge, ve saat-geri/saat-ileri tarzı ikonlar, sonra pencere düzeni ikonları (dikey böl, yatay böl, vb.) ve sağda iki dışa-aç (zoom/expand) ikonu, en sağdaki bir açılır oka sahip.\n- Sol üstte bir \"x\" (kapat) sekmesi, altında **\"...here to search\"** yazan kesilmiş bir arama kutusu, altında \"**Computer**\" metni ve altında kesilmiş başka bir satır (\"**Adm**...\" gibi).\n- Sağ alt köşede küçük bir siyah pist/pencere ucu görünüyor.\n\nSonuç: Ne Cheat Engine başlığı ne de PID/süreç adı bu karede yok; Error penceresi de görünmüyor. Cheat Engine penceresinin başlık çubuğunu içeren bir ekran görüntüsü paylaşırsanız tam olarak okuyabilirim.",
+        "reasoning_content": "The user shows an image but it's not a Cheat Engine window. Describe honestly.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796043708,
+  "id": "20261130210135be44e224c43146e7",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "20261130210135be44e224c43146e7",
+  "usage": {
+    "completion_tokens": 551,
+    "completion_tokens_details": {
+      "reasoning_tokens": 17
+    },
+    "prompt_tokens": 215,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 766
+  }
+}

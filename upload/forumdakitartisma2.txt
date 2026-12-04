@@ -1,0 +1,768 @@
+Önce repoyu indirip mevcut yapıyı inceleyeyim; özellikle RAM erişiminin salt okunur olup olmadığını ve sanal makineye kod enjekte etme veya yürütme mekanizması bulunup bulunmadığını kontrol edeceğim. Ardından `OpenProcess` / `NtOpenProcess` çağrısını yakalayıp engellemek için bu yapıda nelerin eksik olduğunu açıklayayım.
+Repoda önemli bir tutarsızlık buldum: üstteki README “CE-GUARD kanıtlandı” diyor; ancak en son saha raporu önceki sürümlerin gerçek bir CE çağrısını engellemediğini söylüyor. Son kaynak kodda da raporlanan bazı hatalar hâlâ duruyor. Birkaç ayrıntıyı daha doğrulayıp sana net bir teşhis çıkaracağım.
+İndirdim ve baktım: repo artık `/home/user/Laptop_VMWare_Central` altında. İncelediğim son commit: `0f682ca`.
+
+Kısa cevap: **Bu görevin olmamasının iki ayrı sebebi var:**
+
+1. **Mevcut `CE-GUARD` kodu teknik olarak hatalı / eksik.**
+2. **Cheat Engine’in “kernel mode OpenProcess” yolu zaten `NtOpenProcess` syscall’ından geçmiyor.** O yüzden sadece `NtOpenProcess` yakalamaya çalışmak CE’yi kaçırır.
+
+Aşağıda net teşhis var.
+
+---
+
+## 1. Repo kendi içinde çelişkili: “kanıtlandı” deniyor ama son rapor bunu doğrulamıyor
+
+Üstteki `README.md` şöyle diyor:
+
+> Kernel | NtOpenProcess yakala & engelle | SSDT kanca + gs:188 çağıran-filtreli stub | CE-GUARD
+
+Ama en son saha raporu olan:
+
+```text
+DEEPWork/07_gercek_saha_raporu.md
+```
+
+çok daha dürüst bir durum söylüyor:
+
+```text
+CE-GUARD v1.5/v1.6 hiçbir gerçek çağrıyı engellememişti.
+```
+
+ve devamında:
+
+```text
+Eksik halka: sayı > 0 — bunun için chea* adlı bir çağıran gerek
+```
+
+Yani repo içinde “CE engellendi” diye kesin bir kanıt yok. Daha çok:
+
+- SSDT keşfi yapılmış,
+- stub yazılmış,
+- bazı çağrılar / crash’ler görülmüş,
+- ama **CE’nin gerçekten `ACCESS_DENIED` alıp sayacın arttığı** uçtan uca kanıt henüz kapanmamış.
+
+Bu önemli. Çünkü README’deki “kanıtlandı” ifadesi yanıltıcı.
+
+---
+
+## 2. Mevcut kaynak kodda hâlâ ciddi stub hataları var
+
+Son rapor “v3 stub düzeltildi” diyor ama kaynak kodda o düzeltmelerin tam işlendiğini görmedim. Özellikle:
+
+```text
+vmxgate/src/core/vg_kernel.cpp
+```
+
+içindeki `buildGuardStub()` hâlâ problemli.
+
+### Hata A: `r10` kirleniyor
+
+x64 syscall çağrılarında user-mode’daki `RCX` ilk argüman olarak kernel tarafında `R10`’a taşınır. `NtOpenProcess` için bu çok kritik:
+
+```c
+NtOpenProcess(
+    PHANDLE ProcessHandle,      // syscall dispatch tarafında R10
+    ACCESS_MASK DesiredAccess,  // RDX
+    POBJECT_ATTRIBUTES ObjectAttributes, // R8
+    PCLIENT_ID ClientId         // R9
+)
+```
+
+Mevcut stub ise şunu yapıyor:
+
+```asm
+lea r10, [rip+data]
+```
+
+Yani `r10`’u telemetri adresi yapıyor.
+
+Sonra eşleşmeyen çağrılar için orijinal fonksiyona atlıyor:
+
+```asm
+mov rax, orig_NtOpenProcess
+jmp rax
+```
+
+Ama `r10`’u geri restore etmiyor.
+
+Bu şu demek:
+
+- CE filtresine takılmayan normal sistem çağrıları bile bozulabilir.
+- Orijinal `NtOpenProcess`, `ProcessHandle` argümanı olarak telemetri adresini alabilir.
+- Sistem kararlılığı bozulur.
+- Passthrough güvenilir değildir.
+
+Son rapor bunu zaten söylemiş:
+
+```text
+Hata A — passthrough r10'u kirletiyor.
+```
+
+Ama kaynak kodda hâlâ aynı mantık duruyor.
+
+---
+
+### Hata B: Telemetri alanı RX / `.text` içinde
+
+Stub sayaç için şunu yapıyor:
+
+```asm
+lock inc qword [r10]
+```
+
+Ama telemetri adresi şu şekilde hesaplanıyor:
+
+```cpp
+g_vg.guard.dataVa = K.kernelCaveVa + 0x50;
+```
+
+`kernelCaveVa` ise `ntoskrnl.exe` `.text` sonundaki code cave:
+
+```cpp
+kkFindKernelCave(...)
+```
+
+Yani sayaç, executable / read-only kernel kod sayfasının içine yazılmaya çalışılıyor.
+
+Host tarafından `WriteProcessMemory` ile oraya yazabilmen, guest CPU’sunun oraya yazabileceği anlamına gelmez. Host yazması guest sayfa korumalarını bypass edebilir ama guest içinde çalışan stub edemez.
+
+Sonuç:
+
+```text
+lock inc qword [RX page]
+```
+
+guest tarafında write fault / BSOD üretebilir.
+
+Doğru tasarımda telemetri ayrı bir **RW, nonpaged** alanda olmalı. Son rapor da bunu söylüyor:
+
+```text
+Telemetri bloğu nt .data bölümünün son sayfa slack'ine taşındı.
+```
+
+Ama mevcut `vg_kernel.cpp` içinde bu tam uygulanmış görünmüyor.
+
+---
+
+### Hata C: `ClientId` doğrudan dereference ediliyor
+
+Stub şunu yapıyor:
+
+```asm
+mov rax, [r9]
+```
+
+`r9` = `PCLIENT_ID`.
+
+Ama `NtOpenProcess` çağrısında `ClientId` her zaman dolu olmak zorunda değil. Özellikle `ObjectAttributes` üzerinden açma durumlarında `ClientId == NULL` olabilir.
+
+Bu durumda:
+
+```asm
+mov rax, [0]
+```
+
+benzeri bir erişim olur ve kernel-mode page fault / BSOD gelir.
+
+Ayrıca `ClientId` user-mode pointer olabilir. Kernel tarafında doğrudan dereference etmek güvenli değildir. Probe / capture / structured exception handling gerekir.
+
+Son rapor bunu da tespit etmiş:
+
+```text
+Hata C — mov rax,[r9] boşluk kontrolü yok.
+ClientId=NULL → sıfır-deref → PAGE FAULT IN NONPAGED AREA
+```
+
+Ama mevcut kodda hâlâ:
+
+```cpp
+// mov rax, [r9]
+stub[o++] = 0x49; stub[o++] = 0x8B; stub[o++] = 0x01;
+```
+
+duruyor.
+
+---
+
+### Hata D: Suspend → `.vmem` dosyasına yaz → resume zinciri güvenilmez
+
+`cli_guard.cpp` içindeki orkestratör hâlâ şu akışı kullanıyor:
+
+```text
+VM suspend
+--vmem modunda install
+VM start
+monitor
+VM suspend
+--vmem modunda remove
+VM start
+```
+
+Ama son saha raporu şunu söylüyor:
+
+```text
+askı → .vmem dosyasından kurulum → resume zinciri güvenilmez.
+Dosyaya yazıldı, okundu ama çalışan konuk ASLA görmedi.
+Kanıtlı yol: çalışan vmx sürecine canlı yazma.
+```
+
+Yani mevcut `guard` komutunun ana akışı da eski / riskli yöntemi kullanıyor.
+
+Bu yüzden “kuruldu” gibi görünse bile guest gerçekten o SSDT girdisini kullanmıyor olabilir.
+
+---
+
+## 3. Asıl büyük mesele: CE kernel-mode kullanıyorsa `NtOpenProcess` zaten devrede değil
+
+Senin hedefin şu:
+
+> Cheat Engine herhangi bir process’e `OpenProcess` / `NtOpenProcess` yaptığında yakala ve engelle.
+
+Ama burada iki farklı yol var.
+
+---
+
+### Yol 1: Normal user-mode OpenProcess
+
+Normal Windows uygulaması:
+
+```text
+OpenProcess / KernelBase!OpenProcess
+    ↓
+ntdll!NtOpenProcess
+    ↓
+syscall
+    ↓
+nt!NtOpenProcess
+    ↓
+SSDT üzerinden dispatch
+```
+
+Eğer CE kernel-mode sürücüsünü kullanmıyorsa, teorik olarak `NtOpenProcess` yakalanabilir.
+
+Ama mevcut stub hatalı olduğu için bu yol bile güvenilir değil.
+
+---
+
+### Yol 2: Cheat Engine kernel-mode / DBK sürücüsü
+
+CE’nin DBK sürücüsü tarafında `IOCTL_CE_OPENPROCESS` işlenirken kaynak kodda şu yol var:
+
+```c
+PsLookupProcessByProcessId(...)
+ObOpenObjectByPointer(...)
+```
+
+Kaynak: Cheat Engine `DBKKernel/IOPLDispatcher.c` içindeki `IOCTL_CE_OPENPROCESS` bloğu. [1](https://github.com/cheat-engine/cheat-engine/blob/master/DBKKernel/IOPLDispatcher.c)
+
+Bu yol şuna benzer:
+
+```text
+Cheat Engine user-mode
+    ↓
+DeviceIoControl(DBK sürücüsü)
+    ↓
+IOCTL_CE_OPENPROCESS
+    ↓
+PsLookupProcessByProcessId
+    ↓
+ObOpenObjectByPointer
+```
+
+Bu **`NtOpenProcess` syscall değildir**.
+
+Dolayısıyla:
+
+```text
+SSDT[NtOpenProcess] hook
+```
+
+bu çağrıyı görmez.
+
+Repo içindeki şu teşhis bu yüzden doğru yönde:
+
+```text
+CE 7.3 yönetici olarak çekirdek sürücüsüyle OpenProcess yapıyor
+→ NtOpenProcess syscall'i hiç gerçekleşmiyor
+→ SSDT kancası göremiyor
+```
+
+Ama daha teknik doğru ifade şu:
+
+> CE’nin kernel-mode OpenProcess yolu `NtOpenProcess` yerine process object lookup + object manager handle açma yolunu kullanıyor.
+
+Bu yüzden sadece `NtOpenProcess` hook’lamak CE’nin DBK yolunu engellemez.
+
+---
+
+## 4. “OpenProcess yakalamak” ile “process handle açılmasını engellemek” aynı şey değil
+
+Windows’ta bir process’e erişim sadece `NtOpenProcess` ile olmaz.
+
+Örneğin:
+
+```text
+NtOpenProcess
+ZwOpenProcess
+ObOpenObjectByPointer
+DuplicateHandle / NtDuplicateObject
+zaten açık handle kullanımı
+kernel driver üzerinden PsLookupProcessByProcessId
+kernel driver üzerinden KeStackAttachProcess
+physical memory erişimi
+```
+
+Senin görevin eğer gerçekten:
+
+> “CE hedef process’e handle açamasın / erişemesin”
+
+ise doğru katman **process handle create/duplicate operasyonları** olmalı.
+
+Windows’un bunun için desteklediği mekanizma:
+
+```c
+ObRegisterCallbacks
+```
+
+Bu API process, thread ve desktop handle operasyonları için callback kaydetmeye yarar. [2](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wdm/nf-wdm-obregistercallbacks)
+
+Process handle’ları için:
+
+```c
+PsProcessType
+OB_OPERATION_HANDLE_CREATE
+OB_OPERATION_HANDLE_DUPLICATE
+```
+
+kullanılır. [2](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wdm/ns-wdm-_ob_operation_registration)
+
+Yani daha doğru tasarım:
+
+```text
+Guest Windows içinde küçük bir kernel driver
+    ↓
+ObRegisterCallbacks
+    ↓
+PsProcessType için HANDLE_CREATE / HANDLE_DUPLICATE izle
+    ↓
+Hedef process + çağıran process / erişim maskesi filtrele
+    ↓
+İstenen erişimi sıfırla / kısıtla
+    ↓
+Telemetriyi host tarafına veya loga ver
+```
+
+Bu, SSDT hook’tan çok daha doğru bir yol.
+
+Ama önemli not: `ObRegisterCallbacks` normal olarak **signed kernel binary** ister. Microsoft dokümanında callback’ler signed kernel binary image içinde değilse `STATUS_ACCESS_DENIED` dönebileceği belirtiliyor. [2](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wdm/nf-wdm-obregistercallbacks)
+
+Lab ortamında bunun için genelde:
+
+```text
+test-signed driver + testsigning açık guest
+```
+
+kullanılır.
+
+---
+
+## 5. `ObRegisterCallbacks` bile her şeyi engellemez
+
+Bu da önemli.
+
+`ObRegisterCallbacks` şunları yakalar:
+
+```text
+process handle açma
+process handle duplicate etme
+thread handle açma
+thread handle duplicate etme
+```
+
+Ama şunları doğrudan yakalamaz:
+
+```text
+PsLookupProcessByProcessId ile EPROCESS bulma
+KeStackAttachProcess ile target address space’e attach olma
+driver’in kendi IOCTL’u ile memory read/write yapması
+physical memory okuma
+zaten önceden açılmış handle’ın kullanılması
+```
+
+Yani CE’nin DBK sürücüsü sadece handle açmakla kalmayıp kendi memory read/write IOCTL’larını kullanıyorsa, sadece handle callback’i yetmeyebilir.
+
+Bu durumda daha geniş politika gerekir:
+
+```text
+1. CE sürücüsünün yüklenmesini engelle
+veya
+2. CE’nin device IOCTL erişimini engelle
+veya
+3. hedef process için handle access maskelerini kısıtla
+veya
+4. hedef process’i kernel driver / physical memory erişimine karşı daha sıkı koru
+```
+
+Ama “CE herhangi bir process’e OpenProcess yaparsa yakala” görevinin en temiz karşılığı:
+
+```text
+ObRegisterCallbacks + PsProcessType + HANDLE_CREATE / HANDLE_DUPLICATE
+```
+
+olur.
+
+---
+
+## 6. Senin mevcut “host’tan RAM okuyorum, MessageBox açıyorum” kabiliyetin neden tek başına yetmiyor?
+
+Şu an yapabildiklerin çok değerli:
+
+```text
+host → vmware-vmx.exe memory
+guest physical RAM okuma/yazma
+EPROCESS listesi
+handle listesi
+thread listesi
+trap-frame hijack ile guest user-mode fonksiyon çağırma
+MessageBox / WinExec / MovePlayer tetikleme
+```
+
+Ama bunlar iki farklı düzlem:
+
+### Pasif / introspection düzlemi
+
+```text
+RAM oku
+process listele
+handle listele
+snapshot al
+```
+
+Bu düzlem çağrıyı **oluşmadan önce senkron olarak engellemez**.
+
+### Aktif / execution düzlemi
+
+```text
+guest içinde kod çalıştır
+hook kur
+callback çalıştır
+SSDT / inline hook / driver callback
+```
+
+`OpenProcess` engellemek için aktif düzlem gerekir.
+
+Senin “thread açmadan MessageBox” yöntemin bir fonksiyonu tetiklemek için iyi. Ama bu, otomatik olarak:
+
+```text
+her NtOpenProcess çağrısını yakalayan kalıcı bir mekanizma
+```
+
+vermez.
+
+Bunun için guest içinde kalıcı veya en azından çağrı anında çalışan bir yapı gerekir:
+
+```text
+SSDT hook
+inline hook
+IAT hook
+ObRegisterCallbacks driver
+hypervisor/EPT hook
+```
+
+Bunların her birinin farklı riskleri var.
+
+---
+
+## 7. Eğer “agentless, konuğa hiçbir şey kurmadan” şartı varsa
+
+Bu şart çok önemli.
+
+Eğer hedef şuysa:
+
+```text
+Guest’e driver kurma
+Guest’e DLL enjekte etme
+Guest’e kalıcı agent koyma
+Sadece host’tan VMware RAM üzerinden yakala/engelle
+```
+
+o zaman mevcut en gerçekçi seçenekler şunlar:
+
+### Seçenek A: CE’nin user-mode `NtOpenProcess` çağrısını hook’lamak
+
+CE process’i içinde:
+
+```text
+ntdll!NtOpenProcess
+```
+
+veya CE’nin import adresi üzerinden hook kurulabilir.
+
+Avantaj:
+
+```text
+kernel driver gerektirmez
+SSDT / PatchGuard riski yok
+host’tan code cave / trap-frame / APC benzeri yöntemle kurulabilir
+```
+
+Dezavantaj:
+
+```text
+sadece CE user-mode yolunu yakalar
+CE kernel-mode DBK kullanıyorsa yakalamaz
+CE hook’u fark edip bypass edebilir
+kalıcılık ve güvenilirlik sınırlı
+```
+
+Bu, “CE kernel mode kapalıyken OpenProcess yakala” görevi için mantıklı.
+
+---
+
+### Seçenek B: Guest kernel SSDT hook
+
+Mevcut repo bunu deniyor.
+
+Avantaj:
+
+```text
+user-mode NtOpenProcess çağrılarını merkezi yakalar
+```
+
+Dezavantaj:
+
+```text
+PatchGuard / KPP riski
+stub ABI hataları çok kolay BSOD üretir
+RW telemetri / register preserve / user pointer probe gerekir
+CE DBK kernel-mode ObOpenObjectByPointer yolunu görmez
+Windows sürümüne göre SSDT / offset / KPTI değişir
+```
+
+Bu yol araştırma için yapılabilir ama “sağlam anti-cheat handle koruması” için doğru yol değil.
+
+---
+
+### Seçenek C: Hypervisor / EPT seviyesi hook
+
+En güçlü agentless yol teorik olarak:
+
+```text
+EPT hook
+invisible breakpoint
+syscall entry / nt!NtOpenProcess execution trap
+host-side VMI callback
+```
+
+Ama VMware Workstation üzerinde bunu desteklenen resmi API ile yapmak kolay değil. `vmware-vmx.exe` belleğinden EPT yapılarını bulup değiştirmek çok kırılgan ve ileri seviye bir iş.
+
+Repo’daki `DEPTH_ROADMAP.md` bunu L3 olarak koymuş. Mantıklı ama mevcut görev için çok büyük iş.
+
+---
+
+### Seçenek D: Handle table polling
+
+Host’tan:
+
+```text
+handles <CE PID>
+```
+
+ile CE’nin açtığı handle’ları görebilirsin.
+
+Ama bu:
+
+```text
+yakalama + engelleme
+```
+
+değil, daha çok:
+
+```text
+olduktan sonra tespit
+```
+
+olur.
+
+Handle açıldıktan sonra kapatmaya çalışmak yarışlıdır. İlk `ReadProcessMemory` / `WriteProcessMemory` çoktan yapılmış olabilir.
+
+---
+
+## 8. Eğer “konuğa test driver kurabilirim” diyorsan en doğru çözüm bu
+
+Bence asıl görev için en temiz mimari şu:
+
+```text
+HOST
+  vmxgate / kontrol arayüzü
+  politika: hangi process korunacak, hangi caller engellenecek
+  telemetri / MessageBox / log
+
+GUEST
+  küçük test-signed kernel driver
+  ObRegisterCallbacks
+  PsProcessType + PsThreadType
+  HANDLE_CREATE + HANDLE_DUPLICATE
+  hedef process PID / isim / session filtreleme
+  caller PID / isim filtreleme
+  DesiredAccess kısıtlama
+  nonpaged telemetry buffer
+```
+
+Akış:
+
+```text
+1. Driver ObRegisterCallbacks kaydeder.
+2. CE veya başka process hedef process’e handle açmaya çalışır.
+3. PreOperation callback çalışır.
+4. Hedef process korunuyor mu?
+5. Caller CE / yasaklı process mi?
+6. İstenen erişim maskesi tehlikeli mi?
+   PROCESS_VM_READ
+   PROCESS_VM_WRITE
+   PROCESS_VM_OPERATION
+   PROCESS_CREATE_THREAD
+   PROCESS_DUP_HANDLE
+   PROCESS_TERMINATE
+   vb.
+7. Erişim maskesi sıfırlanır veya daraltılır.
+8. Handle açılsa bile etkisiz hale gelir.
+9. Olay host telemetrisine düşer.
+```
+
+Bu, “CE `OpenProcess` yapamasın” hedefine SSDT hook’tan daha uygun.
+
+Ama tekrar edeyim: bu, CE’nin kendi kernel driver’ı ile doğrudan memory okuma/yazma yapmasını tek başına kesin engellemez. Onun için ayrıca CE sürücüsünü / IOCTL yolunu politika kapsamına almak gerekir.
+
+---
+
+## 9. Mevcut repo için net hüküm
+
+Mevcut `CE-GUARD` için durum şu:
+
+| Konu | Durum |
+|---|---|
+| Guest RAM okuma/yazma | Var |
+| Process/thread/handle introspection | Var |
+| Kernel keşfi | Kısmen var |
+| SSDT keşfi | Var, bazı build-specific düzeltmeler yapılmış |
+| `NtOpenProcess` stub | Hatalı / eksik |
+| CE user-mode `NtOpenProcess` engelleme | Teorik mümkün, mevcut kod güvenilir değil |
+| CE kernel-mode DBK OpenProcess engelleme | `NtOpenProcess` hook ile mümkün değil |
+| Uçtan uca “CE access denied aldı” kanıtı | Repo içinde kapanmış değil |
+| Sağlam Windows handle koruması | `ObRegisterCallbacks` daha doğru |
+
+---
+
+## 10. Benim önerdiğim sıralama
+
+Şöyle ilerlerdim:
+
+### Adım 1: Önce user-mode yolu temiz doğrula
+
+Guest’te CE kernel-mode kapalıyken veya DBK sürücüsü yokken basit bir test programı:
+
+```c
+OpenProcess(PROCESS_VM_READ, FALSE, targetPid);
+```
+
+çağırsın.
+
+Beklenen:
+
+```text
+guard sayacı artar
+test programı ACCESS_DENIED alır
+guest BSOD olmaz
+başka process’ler bozulmaz
+```
+
+Bu olmadan CE testine geçmek doğru değil.
+
+---
+
+### Adım 2: Mevcut SSDT stub’ı kullanılacaksa önce şu hataları kapat
+
+Eğer illa agentless SSDT hook devam edecekse:
+
+```text
+r10 korunmalı
+telemetri RW nonpaged alanda olmalı
+ClientId doğrudan dereference edilmemeli
+blockAll kullanılmamalı
+suspend/.vmem yerine canlı vmx yazımı veya resume sonrası doğrulama olmalı
+PatchGuard riski kabul edilmeli
+```
+
+Ama bu yol hâlâ CE DBK kernel-mode yolunu çözmez.
+
+---
+
+### Adım 3: Asıl çözüm için `ObRegisterCallbacks` driver’a geç
+
+Eğer konuğa test driver kurmak serbestse:
+
+```text
+ObRegisterCallbacks
+PsProcessType
+PsThreadType
+HANDLE_CREATE
+HANDLE_DUPLICATE
+```
+
+ile handle açma/duplicate etme noktasında engelleme yap.
+
+Bu, görevin doğru Windows katmanı.
+
+---
+
+### Adım 4: CE kernel-mode sürücüsünü ayrıca ele al
+
+CE’nin DBK sürücüsü aktifse:
+
+```text
+NtOpenProcess hook yetmez
+ObRegisterCallbacks handle açmayı kısıtlar ama driver IOCTL memory erişimini tek başına kesmeyebilir
+```
+
+Bu yüzden politika şu olmalı:
+
+```text
+CE kernel driver yüklenmesin
+veya
+CE driver device erişimi engellensin
+veya
+korunan process için sadece handle değil, driver tabanlı erişim yolu da kapatılsın
+```
+
+---
+
+## Sonuç
+
+Senin yapamadığın şeyin sebebi basitçe “kod beceremedi” değil. Görevin katmanı yanlış yerdeydi:
+
+```text
+CE user-mode OpenProcess → NtOpenProcess hook denenebilir.
+CE kernel-mode DBK OpenProcess → NtOpenProcess hook görmez.
+Sağlam handle engelleme → ObRegisterCallbacks daha doğru.
+Agentless + hiçbir şey kurmadan + tüm CE yollarını engelleme → çok daha zor, hipervizör/EPT veya daha gelişmiş VMI gerekir.
+```
+
+Mevcut repodaki `CE-GUARD` ise hem stub hataları hem de CE’nin kernel-mode bypass yolu miattaskı tamamlamıyor.
+
+Benim net önerim:
+
+```text
+Eğer konuğa driver kurabilirsen:
+    ObRegisterCallbacks tabanlı küçük bir guest driver yazalım.
+
+Eğer kesinlikle agentless kalacaksa:
+    Önce CE kernel-mode kapalıyken user-mode NtOpenProcess hook doğrulayalım.
+    Sonra CE DBK aktifken bunun yetmediğini kabul edip EPT/hypervisor veya CE IOCTL/driver politikası tasarlayalım.
+```
+
+İstersen bir sonraki adımda sana iki şeyden birini hazırlayabilirim:
+
+1. **`ObRegisterCallbacks` tabanlı doğru çözümün tasarımını / driver iskeletini**,  
+2. **Mevcut `vmxgate` agentless SSDT stub’ındaki hataların düzeltilmiş teknik raporunu ve patch planını.**

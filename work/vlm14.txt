@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Araç çubuğu düğmeleri (y ≈ 68, merkez):\n\n1. **Open Process (bilgisayar/monitör simgesi): (~16, 68)**\n2. Kaydet/diskete benzer sarı simge: (~46, 68)\n3. Mavi klasör/aç simgesi: (~76, 68)\n\nYani Open Process düğmesinin merkezi yaklaşık **(16, 68)** — soldan ilk düğme.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796037214,
+  "id": "202611301913314a824f1802094b64",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "202611301913314a824f1802094b64",
+  "usage": {
+    "completion_tokens": 112,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 230,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 342
+  }
+}
