@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "1) **Başlık çubuğu:** \"Cheat Engine 7.3\" yazıyor — PID veya süreç adı **yok** (normalde süreç seçilince \"Cheat Engine 7.3 - <PID> - <process>\" şeklinde görünür). Bu, süreç eklenmediğini gösterir.\n\n2) **Process List penceresi:** Hayır, açık değil.\n\n3) **'Error while opening this process' diyaloğu:** Evet, görüntüde üst kısımda başlığı \"Error\" olan bir hata diyalog alanı/başlık çubuğu var (proses açılamama hatasına işaret ediyor — kırmızı ok da oraya işaret ediyor).",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796044022,
+  "id": "20261130210658694c164874d54dda",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "20261130210658694c164874d54dda",
+  "usage": {
+    "completion_tokens": 165,
+    "completion_tokens_details": {
+      "reasoning_tokens": 164
+    },
+    "prompt_tokens": 1142,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1307
+  }
+}

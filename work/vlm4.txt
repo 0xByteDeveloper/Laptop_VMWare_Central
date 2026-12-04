@@ -1,0 +1,31 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "**Hayır, tam görünür değil** — Cheat Engine 7.3 penceresinin sol ve alt kısmı diğer pencereler (File Explorer, Task Manager) tarafından kısmen kapatılmış; sadece sağ üst bölümü görünüyor. Pencere önceki konumundan sola kaymış gibi görünüyor (başlık çubuğu artık ~x=1150 civarında).\n\n**'Open Process' (bilgisayar simgeli) düğmesi merkez pikseli: yaklaşık (1114, 268)**",
+        "reasoning_content": "CE window partially visible, left edge blocked? Computer icon button at ~(1114, 268).",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796026152,
+  "id": "202611301609070c9332d9a61b4c26",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "202611301609070c9332d9a61b4c26",
+  "usage": {
+    "completion_tokens": 142,
+    "completion_tokens_details": {
+      "reasoning_tokens": 21
+    },
+    "prompt_tokens": 2787,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 2929
+  }
+}

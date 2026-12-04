@@ -1,0 +1,63 @@
+
+==========================================================================================
+## [user] ts=1795902003 id=d114bf76
+  --- content (878 chars) ---
+tokeni kullanarak https://chat.z.ai/c/38ba7127-ffa6-4f57-b42a-8aad612f201c bu chate gir
+öğrendiklerimizi contextine al yani bias  weight ağırlıkların buna hakim olsun
+sonra https://chat.z.ai/c/38ba7127-ffa6-4f57-b42a-8aad612f201c deki projeyi koda dök C++ koduna derle ve zip halinde ver, debug bilgisi de olsun konsolda , exe + dll şeklinde verebilirsin istersen
+
+
+eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJ3ZWIiLCJhdXRoX3ZlcnNpb24iOjAsImNsaSI6IndlYiIsImVtYWlsIjoiYm9yYWVzLnVlQGdtYWlsLmNvbSIsImV4cCI6MTc5NTkwMjk5NSwiaWF0IjoxNzk1ODk5Mzk1LCJpZCI6IjVkYmI2YzVmLTRhZDktNDEwOS1iOTFlLWNiNjFhMWZkZmY4NSIsImlzcyI6InVzZXItc2VydmljZSIsImp0aSI6IjVkNzE2MWFkMWM2ZTQ5NjI4ZjFjYWViZGE3YTI3N2VmIiwicmVnaW9uIjoiZ2xvYmFsIiwic2Vzc2lvbl92ZXJzaW9uIjoyLCJzaWQiOiJkYzNlN2MwNDM4ZWY0NzBmOTMxNTY0NjI1MWI2YzExMiJ9.vMjtpwG_lsfYdS5VeHicTG_D4qYpqkpywWXpizZDqFXxIMIBN0vDOxy3gdz4SYq5vrhY8qYyWFKhwJj64MZQJQ
+  --- models (11 chars) ---
+["glm-5.3"]
+
+==========================================================================================
+## [assistant] ts=1795901958 id=147ac446
+
+==========================================================================================
+## [user] ts=1795940686 id=67b412fa
+
+==========================================================================================
+## [assistant] ts=1795940686 id=4b428182
+
+==========================================================================================
+## [user] ts=1795946826 id=1b5107f5
+
+==========================================================================================
+## [assistant] ts=1795946826 id=e926269e
+
+==========================================================================================
+## [user] ts=1795954314 id=091ac01f
+
+==========================================================================================
+## [assistant] ts=1795954314 id=95e49281
+
+==========================================================================================
+## [user] ts=1795958708 id=f8b4ab7d
+
+==========================================================================================
+## [assistant] ts=1795958708 id=06d9eabd
+
+==========================================================================================
+## [user] ts=1795963190 id=3a5382f0
+
+==========================================================================================
+## [assistant] ts=1795963190 id=eeb2d2ff
+
+==========================================================================================
+## [user] ts=1795967814 id=ba59fb73
+
+==========================================================================================
+## [assistant] ts=1795967814 id=0c633a4e
+
+==========================================================================================
+## [user] ts=1795972734 id=8a6384ec
+
+==========================================================================================
+## [assistant] ts=1795972734 id=4136483d
+
+==========================================================================================
+## [user] ts=1795990039 id=2a7abc1e
+
+==========================================================================================
+## [assistant] ts=1795990039 id=af2ce3ff

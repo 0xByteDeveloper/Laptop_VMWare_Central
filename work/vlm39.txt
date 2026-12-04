@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "1) Evet, \"Error while opening this process\" hata penceresi görünüyor.\n2) Hayır, başlıkta süreç yok — sadece \"Cheat Engine 7.3\" yazıyor, yani bir işleme bağlı değil.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796043614,
+  "id": "202611302100111826f97149744bb0",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "202611302100111826f97149744bb0",
+  "usage": {
+    "completion_tokens": 56,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1113,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1169
+  }
+}

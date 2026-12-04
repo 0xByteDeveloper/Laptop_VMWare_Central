@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Bu ekran görüntüsünden konuk Windows masaüstünü (desktop) göremiyorum — bu bir sohbet/mesaj penceresi gibi görünüyor, konuk masaüstü görünmüyor. Bu yüzden Cheat Engine kısayol simgesinin koordinatlarını veya açık pencereleri söyleyemem.\n\nNe yapabilirim:\n- **Konuk masaüstünün gerçek ekran görüntüsünü paylaş**, simge koordinatlarını tahmin etmek yerine ekrana bakıp söyleyeyim. (Koordinatlar ekran çözünürlüğüne ve simge düzenine göre değişir; körüne tahmin yanlış tıklamaya yol açar.)\n- Veya koordinatları bana döndüren bir komut çalıştırabilirsin (konukta PowerShell ile masaüstü simge konumları okunabilir, ama shortcut'lar için genelde en güvenlisi ekran görüntüsü + görsel tespit).\n\nÖzet: Mevcut görüntüde 'cheatengine' kısayolu ve açık pencere bilgisi yok — masaüstü ekran görüntüsü atarsan kesin x,y verebilirim.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796051930,
+  "id": "202611302318439759d23909924ba2",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "202611302318439759d23909924ba2",
+  "usage": {
+    "completion_tokens": 267,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1126,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1393
+  }
+}

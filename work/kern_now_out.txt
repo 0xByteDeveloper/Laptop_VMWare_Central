@@ -1,0 +1,89 @@
+11:33:59.594 INF [DLL     ] vmxgate.dll yuklendi (surum: vmxgate 1.5)
+[CLI] vmxgate.dll yuklendi (LoadLibrary -> DLL yoluyla baglaniyoruz)
+[CLI] vmxgate v1.5 — komut: kernel
+[CLI] DLL'e baglaniliyor (vgInit -> tam erisim zinciri)...
+
+11:33:59.594 INF [INIT    ] ===============================================
+11:33:59.594 INF [INIT    ]  vmxgate — VMware konuk erisim zinciri basliyor
+11:33:59.594 INF [INIT    ]  (LeechCore device_vmware.c mimarisi, host usermode)
+11:33:59.594 INF [INIT    ] ===============================================
+11:33:59.594 INF [PRIV    ] SeDebugPrivilege isteniyor (yönetici/yükseltilmiş olmali)...
+11:33:59.595 INF [PRIV    ] SeDebugPrivilege etkinlestirildi (ring-3/yetki seviyesi OK)
+11:33:59.595 INF [VMX     ] Host surec listesi taraniyor (Toolhelp32, vmware-vmx.exe araniyor)...
+11:33:59.600 INF [VMX     ]   aday #1: PID 6540  (C:\Program Files (x86)\VMware\VMware Workstation\x64\vmware-vmx.exe)
+11:33:59.600 INF [VMX     ] Toplam 1 vmware-vmx sureci bulundu
+11:33:59.600 INF [INIT    ] Kullanici secimi: vmware-vmx PID 6540
+11:33:59.600 INF [VMX     ] vmware-vmx (PID 6540) aciliyor: OpenProcess(0x00001438) [okuma+YAZMA]...
+11:33:59.600 INF [VMX     ] vmware-vmx acildi (handle=00000000000001A8) — konuk RAM'i artik bu surecin
+11:33:59.600 INF [VMX     ] adres alaninda .vmem destekli bir esleme olarak yatiyor.
+11:33:59.600 INF [VMEM    ] vmware-vmx adres alani VirtualQueryEx ile geziliyor
+11:33:59.600 INF [VMEM    ] (filtreler: MEM_COMMIT + PAGE_READWRITE + boyut >= 16MB + '.vmem' destegi)
+11:33:59.648 INF [VMEM    ] Toplam 1286 region gezildi, 1'su filtrelerden gecti.
+11:33:59.648 INF [VMEM    ] KONUK RAM'I BULUNDU:
+11:33:59.648 INF [VMEM    ]   host VA  : 0x18760D10000 (vmware-vmx icinde)
+11:33:59.648 INF [VMEM    ]   boyut    : 0x80000000 (2.00 GB)
+11:33:59.648 INF [VMEM    ]   dosya    : \Device\HarddiskVolume3\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib-d195f1ed.vmem
+11:33:59.648 INF [VMEM    ] Erisilebilir konuk RAM'i: 2048 MB (2.00 GB)
+11:33:59.648 INF [INIT    ] Oz-denetim: GPA 0x00000000 okundu (ilk 16 bayt):
+11:33:59.648 INF [INIT    ]   53 FF 00 00 53 FF 00 F0 C3 E2 00 F0 53 FF 00 F0
+11:33:59.648 INF [INIT    ] BAGLANTI HAZIR — konuk fiziksel bellegi okunabilir/yazilabilir.
+11:33:59.648 INF [INIT    ] NOT: konukta henuz HICBIR iz birakilmadi (agentless).
+[KERN] konuk kernel kesfi basliyor (KPCR -> SSDT -> nt -> SSN)...
+11:33:59.648 INF [PROC    ] EPROCESS ofset kalibrasyonu (4 aday set):
+11:33:59.648 INF [PROC    ]   set 0: Win10 2004+/Win11 (links=0x448)            links=0x448 name=0x458 ppid=0x540
+11:33:59.648 INF [PROC    ]   set 1: Win10 1903-1909 (links=0x2f0)              links=0x2F0 name=0x450 ppid=0x3C0
+11:33:59.648 INF [PROC    ]   set 2: Win10 1703-1809 (links=0x2e8)              links=0x2E8 name=0x450 ppid=0x3C0
+11:33:59.648 INF [PROC    ]   set 3: Win7 uyumluluk (links=0x188)               links=0x188 name=0x2E0 ppid=0x338
+11:33:59.648 INF [PROC    ] Konuk RAM'i EPROCESS yapi imzasiyla taraniyor (Type3 + DTB)...
+11:33:59.648 INF [PROC    ] (pool tag'e guvenilmiyor — bazi sistemlerde tag sifirlaniyor)
+11:34:00.148 INF [PROC    ] Toplam 145 EPROCESS yapi adayi bulundu
+11:34:00.148 INF [PROC    ]   set 0 dogrulama skoru: 0 / 145 aday
+11:34:00.148 WRN [PHYS    ] GPA 0x5100FF20A70F8 eslemiyor (delik/bos bolge?) — okuma yarida kesildi
+11:34:00.148 WRN [PHYS    ] GPA 0xE0079006B0048 eslemiyor (delik/bos bolge?) — okuma yarida kesildi
+11:34:00.149 INF [PROC    ]   set 1 dogrulama skoru: 52 / 145 aday
+11:34:00.149 WRN [PHYS    ] GPA 0xC0032003300A0 eslemiyor (delik/bos bolge?) — okuma yarida kesildi
+11:34:00.149 INF [PROC    ]   set 2 dogrulama skoru: 0 / 145 aday
+11:34:00.149 INF [PROC    ]   set 3 dogrulama skoru: 0 / 145 aday
+11:34:00.149 INF [PROC    ] KAZANAN SET: Win10 1903-1909 (links=0x2f0) (skor 52)
+11:34:00.149 INF [PROC    ]   pid=0x2E8 links=0x2F0 name=0x450 ppid=0x3C0 dtb=0x28
+11:34:00.149 INF [PROC    ] Konuk RAM'i EPROCESS yapi imzasiyla taraniyor (Type3 + DTB)...
+11:34:00.149 INF [PROC    ] (pool tag'e guvenilmiyor — bazi sistemlerde tag sifirlaniyor)
+11:34:00.711 INF [PROC    ] Toplam 145 EPROCESS yapi adayi bulundu
+11:34:00.712 INF [PROC    ] Isim ofseti kalibrasyonu: 0x450 (57/57 surecte gecerli isim)
+11:34:00.712 INF [PROC    ] ppid ofseti: 0x3E8 (54/57 makul deger)
+11:34:00.713 INF [PROC    ] System (PID 4) EPROCESS @GPA 0x7CA80300, kernel DTB=0x1AA000
+11:34:00.713 INF [PROC    ] pslist zinciri yurunuyor (ActiveProcessLinks)...
+11:34:00.713 INF [PROC    ] pslist: 53 aktif surec isaretlendi (psscan toplam: 57)
+11:34:00.713 INF [KERN    ] Buyuk PE imaj basliklari FIZIKSEL RAM'de taraniyor (4-32MB)...
+11:34:00.765 INF [KERN    ]   aday 0: @GPA 0x17B1000 SizeOfImage=0xAB6000
+11:34:00.765 INF [KERN    ]   aday 1: @GPA 0x1F40000 SizeOfImage=0xAB6000
+11:34:00.765 INF [KERN    ]   aday 2: @GPA 0x4192000 SizeOfImage=0x77F000
+11:34:00.765 INF [KERN    ]   aday 3: @GPA 0x5AEC000 SizeOfImage=0x6E5000
+11:34:00.765 INF [KERN    ]   aday 4: @GPA 0xF17E000 SizeOfImage=0x664000
+11:34:00.765 INF [KERN    ]   aday 5: @GPA 0x10A5A000 SizeOfImage=0x5C0000
+11:34:00.765 INF [KERN    ]   aday 6: @GPA 0x1ED7000 SizeOfImage=0x505000
+11:34:00.765 INF [KERN    ]   aday 7: @GPA 0x40E4000 SizeOfImage=0x470000
+11:34:01.857 INF [KERN    ] 54 self-referans PML4 adayi — nt basligi esleniyor...
+11:34:01.863 WRN [PHYS    ] GPA 0xF850898066000 eslemiyor (delik/bos bolge?) — okuma yarida kesildi
+11:34:01.864 INF [KERN    ] KERNEL CR3 = 0x1AA000 — imaj tabani VA = 0xFFFFF80246416000
+11:34:01.879 INF [KERN    ] NtOpenProcess export DOGRULANDI: 0xFFFFF80246A32A30 — bu ntoskrnl!
+11:34:01.879 INF [KERN    ] KPCR araniyor: sayfa-hizali P'de *(P+0x30)==translate^-1(P) self-gostergesi...
+11:34:01.883 INF [KERN    ] KPCR=0xFFFFC2007D9A0000  gs:0x188 -> CurrentThread=0xFFFFC2007D9B1100  KTHREAD->Process=+0xB8 (System EPROCESS ile dogrulandi)
+11:34:01.924 INF [KERN    ] yol-1: NtOpenProcess=OK(0xFFFFF80246A32A30) ZwOpenProcess=OK(0xFFFFF802465D3CB0)
+11:34:01.924 INF [KERN    ] kkSsnFromZw stub: 48 8B C4 FA 48 83 EC 10 50 9C 6A 10 48 8D 05 9D 73 00 00 50 B8 26 00 00 00 E9 F2 48 01 00 C3 90 
+11:34:01.924 INF [KERN    ] yol-1: SSN cozumleme=OK SSN=0x26
+11:34:01.925 INF [KERN    ] SSDT dizi imzasi nt bolgelerinde taraniyor [0xFFFFF80246416000..0xFFFFF80246ECB9FC) — v1.6: 4 ve 8 bayt girdi genisligi deneniyor...
+11:34:02.015 INF [KERN    ] SSDT DIZISI BULUNDU: 0xFFFFF8024683ACC0 (girdi 4 bayt, 64/64 gecerli, SSN dogrulamali)
+11:34:02.015 INF [KERN    ] SSDT cozumledi: dizi imzasi + SSN capraz dogrulamasi (yol -1, SSN=0x26, girdi 4 bayt)
+11:34:02.047 WRN [KERN    ] KeServiceDescriptorTable export cozulemedi — ZwOpenProcess stub -> KiSystemService -> lea r10,[KSDT] yolu deneniyor...
+11:34:02.073 INF [KERN    ] ZwOpenProcess = 0xFFFFF802465D3CB0
+11:34:02.073 INF [KERN    ] stub: 48 8B C4 FA 48 83 EC 10 50 9C 6A 10 48 8D 05 9D 73 00 00 50 B8 26 00 00 00 E9 F2 48 01 00 C3 90 
+11:34:02.073 INF [KERN    ] jmp hedefi: 0xFFFFF802465E85C0
+11:34:02.073 INF [KERN    ] lea hedefi (KiSystemService): 0xFFFFF802465DB060
+11:34:02.114 INF [KERN    ] kkSsnFromZw stub: 48 8B C4 FA 48 83 EC 10 50 9C 6A 10 48 8D 05 9D 73 00 00 50 B8 26 00 00 00 E9 F2 48 01 00 C3 90 
+11:34:02.114 INF [KERN    ] SSDT capraz dogrulandi: SSDT[38] -> 0xFFFFF80246A32A30 == nt!NtOpenProcess
+11:34:02.119 INF [KERN    ] ntdll!NtOpenProcess stub SSN=0x26 (smss.exe ile capraz kontrol OK)
+11:34:02.139 INF [KERN    ] ObTypeIndexTable=0xFFFFF80246879DA0 (8 tip) — PsProcessType capasiyla
+11:34:02.139 INF [KERN    ] Kernel magarasi: 0xFFFFF80246766030 (4048 bayt, nt .text sonu slack'i)
+11:34:02.139 INF [INIT    ] vmware-vmx handle kapatiliyor (konuk etkilenmez)
+11:34:02.139 INF [INIT    ] vmxgate kapatildi.

@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "- Taskmgr: (1514, 614)\n- svchost (0000135C): (1523, 632)\n- cheatengine-x86_64: (1546, 578)\n- cheatengine-i386: (1541, 596)",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796026223,
+  "id": "202611301610205ed3ed6b08a74fa2",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "202611301610205ed3ed6b08a74fa2",
+  "usage": {
+    "completion_tokens": 64,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 2814,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 2878
+  }
+}

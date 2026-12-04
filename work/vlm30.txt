@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Görseldeki başlık çubuğunda yazan metin, harfi harfine:\n\n**Cheat Engine 7.3**\n\nBaşlık çubuğunda PID veya süreç (process) adı **yok**. Yani \"!Process\" ya da \"Cheat Engine 7.3 - [ProcessName]\" gibi bir ek bulunmuyor; sadece boşluk bırakılmadan \"Cheat Engine 7.3\" yazıyor.\n\nAyrıca menü çubuğunda: **File, Edit, Table, D3D, Help** sıralaması var (soldan sağa).",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796042484,
+  "id": "202611302041217e74d99857844f2f",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "202611302041217e74d99857844f2f",
+  "usage": {
+    "completion_tokens": 138,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 163,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 301
+  }
+}
