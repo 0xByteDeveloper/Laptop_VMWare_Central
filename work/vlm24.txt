@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Hayır, PowerShell penceresi açık değil. Görüntüde yalnızca Cheat Engine 7.3 penceresi var; \"Error\" başlıklı bir durum çubuğu/hata görünüyor, konsol metni yok. Run kutusu, Start menüsü gibi başka yeni pencere de yok.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796042171,
+  "id": "20261130203608fa46f5450d7c4bee",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "20261130203608fa46f5450d7c4bee",
+  "usage": {
+    "completion_tokens": 75,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1147,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1222
+  }
+}

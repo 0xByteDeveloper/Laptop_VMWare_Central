@@ -1,0 +1,158 @@
+{
+ "vmware-vmx memory": {
+  "total": 0,
+  "items": []
+ },
+ ".vmem parser memory forensics": {
+  "total": 0,
+  "items": []
+ },
+ "virtual machine introspection windows": {
+  "total": 3,
+  "items": [
+   {
+    "full_name": "netanelc305/heimdall",
+    "stars": 11,
+    "lang": "Python",
+    "desc": "Virtual Machine introspection tool",
+    "url": "https://github.com/netanelc305/heimdall",
+    "updated": "2024-11-20"
+   },
+   {
+    "full_name": "uiuc-srg/WinWizard",
+    "stars": 4,
+    "lang": "Python",
+    "desc": "A Virtual Machine Introspection tool built off of the http://code.google.com/p/vmitools/ platform for rootkit detection through hidden process on Windows XP 32-bit and Windows 7 32",
+    "url": "https://github.com/uiuc-srg/WinWizard",
+    "updated": "2014-01-14"
+   },
+   {
+    "full_name": "AbdullahAbdelhakeem6484/KVM_VMI_Project",
+    "stars": 0,
+    "lang": "C",
+    "desc": "KVM Virtual Machine Introspection (VMI) : Process, Module, and Thread Enumeration on Windows 10",
+    "url": "https://github.com/AbdullahAbdelhakeem6484/KVM_VMI_Project",
+    "updated": "2025-06-18"
+   }
+  ]
+ },
+ "libvmi drakvuf": {
+  "total": 2,
+  "items": [
+   {
+    "full_name": "CERT-Polska/drakpdb",
+    "stars": 16,
+    "lang": "Python",
+    "desc": "Convert Windows PDB into JSON profile supported by DRAKVUF/LibVMI",
+    "url": "https://github.com/CERT-Polska/drakpdb",
+    "updated": "2026-05-29"
+   },
+   {
+    "full_name": "skvl/drakvuf.dot",
+    "stars": 0,
+    "lang": null,
+    "desc": "drakvuf, LibVMI, Xen interactions study",
+    "url": "https://github.com/skvl/drakvuf.dot",
+    "updated": "2019-12-13"
+   }
+  ]
+ },
+ "vmware backdoor hypervisor": {
+  "total": 0,
+  "items": []
+ },
+ "KTRAP_FRAME": {
+  "total": 0,
+  "items": []
+ },
+ "EPROCESS scan physical memory windows": {
+  "total": 0,
+  "items": []
+ },
+ "vmrun vmware automation": {
+  "total": 6,
+  "items": [
+   {
+    "full_name": "realweng/vmctl",
+    "stars": 2,
+    "lang": "Shell",
+    "desc": "Agent skill to control VMware Workstation VMs via vmrun: power on/off, suspend, reset, snapshots, run commands inside the guest (exec), guest network diagnosis & repair (netcheck).",
+    "url": "https://github.com/realweng/vmctl",
+    "updated": "2026-08-31"
+   },
+   {
+    "full_name": "marko-ynchausti/VMware_Automation",
+    "stars": 0,
+    "lang": "PowerShell",
+    "desc": "Includes a startup and shutdown script for VMware using vmrun.exe",
+    "url": "https://github.com/marko-ynchausti/VMware_Automation",
+    "updated": "2025-02-22"
+   },
+   {
+    "full_name": "aferre/vm-automation",
+    "stars": 0,
+    "lang": "Shell",
+    "desc": "Automate startup and shutdown of vmware virtual machines using vmrun",
+    "url": "https://github.com/aferre/vm-automation",
+    "updated": "2013-09-02"
+   },
+   {
+    "full_name": "netwkg07/vmware-homelab-automation",
+    "stars": 0,
+    "lang": "Shell",
+    "desc": "VMware Workstation homelab automation project for organizing lab folders, checking vmrun, validating templates, discovering VMX files, and preparing repeatable local infrastructure",
+    "url": "https://github.com/netwkg07/vmware-homelab-automation",
+    "updated": "2026-06-03"
+   },
+   {
+    "full_name": "zxrobin01/vmware-console-mcp",
+    "stars": 0,
+    "lang": "JavaScript",
+    "desc": "mcp tool to help agents control vmware virtual machines. support local vmware player virtrual machines and esxi servers.",
+    "url": "https://github.com/zxrobin01/vmware-console-mcp",
+    "updated": "2026-11-12"
+   },
+   {
+    "full_name": "ShiroKSH/vmware-guest-bridge",
+    "stars": 0,
+    "lang": "Python",
+    "desc": "Control VMware guests from Windows, Linux, and macOS: PowerShell, POSIX shell, file transfers, screenshots, and console input.",
+    "url": "https://github.com/ShiroKSH/vmware-guest-bridge",
+    "updated": "2026-11-01"
+   }
+  ]
+ },
+ "VMware VIX guest control": {
+  "total": 0,
+  "items": []
+ },
+ "hypervisor introspection memory read write": {
+  "total": 0,
+  "items": []
+ },
+ "qemu guest memory introspection GDB": {
+  "total": 0,
+  "items": []
+ },
+ "windows kernel introspection process hidden": {
+  "total": 0,
+  "items": []
+ },
+ "vmx memory monitor vmware workstation": {
+  "total": 0,
+  "items": []
+ },
+ "MQTT remote control windows agent C++": {
+  "total": 1,
+  "items": [
+   {
+    "full_name": "VarunKesarwani/VarunKesarwani",
+    "stars": 2,
+    "lang": null,
+    "desc": "run Gupta  Senior Technical Lead · Enterprise Solution Architect  C# / .NET · Distributed Systems · Azure · Edge & Cloud Platforms · AI Systems  📍 Chennai, India · 🌍 Open to reloca",
+    "url": "https://github.com/VarunKesarwani/VarunKesarwani",
+    "updated": "2026-10-09"
+   }
+  ]
+ }
+}

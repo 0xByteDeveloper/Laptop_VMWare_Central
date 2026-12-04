@@ -1,0 +1,30 @@
+    [10:59:07] [hj5] KTRAP tarama: 1 GPA bolgesi, 2048 MB, 17 aday cerceve
+    [10:59:07] [hj5] SECIM: rip=0x7FFCD5B39A84 name='NtUserMsgWaitForMultipleObjectsEx' dogrulama=1 rsp=0xC12B2FFA48
+    [10:59:23] [hj5] aday: rip=0x7FFCD7F3CC14 rsp=0xC12B4FE348 efl=0x246 dogrulama=OK ok2=1 b=0F 05 ntdll
+    [10:59:23] [hj5] aday: rip=0x7FFCD7F3FA54 rsp=0xC12B5FF4C8 efl=0x246 dogrulama=OK ok2=1 b=0F 05 ntdll
+    [10:59:23] [hj5] aday: rip=0x7FFCD7F3FA54 rsp=0xC12B1FF598 efl=0x246 dogrulama=OK ok2=1 b=0F 05 ntdll
+    [10:59:23] [hj5] aday: rip=0x7FFCD7F3FA54 rsp=0xC12B67FB18 efl=0x246 dogrulama=OK ok2=1 b=0F 05 ntdll
+    [10:59:23] [hj5] aday: rip=0x7FFCD7F3CC14 rsp=0xC12B0FF688 efl=0x246 dogrulama=OK ok2=1 b=0F 05 ntdll
+    [10:59:23] [hj5] aday: rip=0x7FFCD7F3FA54 rsp=0xC12B17F4F8 efl=0x246 dogrulama=OK ok2=1 b=0F 05 ntdll
+    [10:59:23] [hj5] aday: rip=0x7FFCD7F3FA54 rsp=0xC12B57F498 efl=0x246 dogrulama=OK ok2=1 b=0F 05 ntdll
+    [10:59:23] [hj5] aday: rip=0x7FFCC3934D90 rsp=0xC12B2FFA48 efl=0x246 dogrulama=YOK ok2=1 b=00 00
+    [10:59:24] [hj5] KTRAP tarama: 1 GPA bolgesi, 2048 MB, 17 aday cerceve
+    [10:59:24] [hj5] SECIM: rip=0x7FFCD5B31164 name='NtUserGetMessage' dogrulama=1 rsp=0xC12B27FA98
+    [10:59:47] [x6] ntdll.dll: .text 0x7FFCD7EA1000-0x7FFCD7FB6446 (1109 KB) taraniyor...
+    [10:59:47] [x6] ntdll.dll: 463 desen eslesmesi, 463 benzersiz stub, 102 okuma hatasi (dtb: hedef)
+    [10:59:47] [x6] tani: yedek yuruyus 238 rdV'de devrede | ilk PTE=0xE38BB62546980400 (P=0 T=0 proto=1)
+    [10:59:47] [x6] win32u.dll: .text bolumu bulunamadi — SSN haritasina katki yok
+    [10:59:47] [hj5] aday: rip=0x7FFCD7F3C164 rsp=0x2F1F888 efl=0x246 dogrulama=OK ok2=1 b=0F 05 ntdll
+    [10:59:47] [hj5] aday: rip=0x7FFCD7F3C164 rsp=0x4E3F708 efl=0x246 dogrulama=OK ok2=1 b=0F 05 ntdll
+    [10:59:48] [hj5] aday: rip=0x7FFCD7F3FA54 rsp=0x2D2FB58 efl=0x246 dogrulama=OK ok2=1 b=0F 05 ntdll
+    [10:59:48] [hj5] aday: rip=0x7FFCD7F3C784 rsp=0x4CBF688 efl=0x246 dogrulama=OK ok2=1 b=0F 05 n
+[11:01:21] DOSYA (askidaki .vmem) moduna gecildi OK
+[11:01:21] DOSYA (askidaki .vmem) moduna gecildi OK
+[11:01:22] [hj5] KTRAP tarama: 1 GPA bolgesi, 2048 MB, 0 aday cerceve
+[11:01:22] [hj] HATA: trap frame bulunamadi (KTRAP tarama satirina bak)
+[11:01:22] [pro2] VM devam ettiriliyor (konuk cagriyi yurutuyor)...
+[11:01:22] [motor] .vmem tutamagi birakiliyor (vmrun guc islemi oncesi — v2.7)
+[11:01:34] [pro2] konuk calisiyor... 4000/5000 ms (bekleme normal — KURTARMA'ya basmayin)
+[11:01:35] [pro2] VM askiya aliniyor (sonuc/ikinci tur icin)...
+[11:02:30] [pro2] not: suspend deneme 1 basarisiz (rc=1): VMRUN-TIMEOUT-50s — bekleyip tekrar
+[11:02:45] [pro2] not: suspend deneme 2 basarisiz (rc=4294967295): Error: The virtual machine is not powered on: C:\Users\Admin\Documents\Virtual Mach

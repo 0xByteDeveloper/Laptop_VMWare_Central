@@ -1,0 +1,45 @@
+11:24:12.710 INF [DLL     ] vmxgate.dll yuklendi (surum: vmxgate 1.5)
+[CLI] vmxgate.dll yuklendi (LoadLibrary -> DLL yoluyla baglaniyoruz)
+[CLI] vmxgate v1.5 — komut: physread
+[CLI] DLL'e baglaniliyor (vgInit -> tam erisim zinciri)...
+
+11:24:12.710 INF [INIT    ] ===============================================
+11:24:12.710 INF [INIT    ]  vmxgate — VMware konuk erisim zinciri basliyor
+11:24:12.710 INF [INIT    ]  (LeechCore device_vmware.c mimarisi, host usermode)
+11:24:12.710 INF [INIT    ] ===============================================
+11:24:12.710 INF [PRIV    ] SeDebugPrivilege isteniyor (yönetici/yükseltilmiş olmali)...
+11:24:12.711 INF [PRIV    ] SeDebugPrivilege etkinlestirildi (ring-3/yetki seviyesi OK)
+11:24:12.711 INF [VMX     ] Host surec listesi taraniyor (Toolhelp32, vmware-vmx.exe araniyor)...
+11:24:12.715 INF [VMX     ]   aday #1: PID 9444  (C:\Program Files (x86)\VMware\VMware Workstation\x64\vmware-vmx.exe)
+11:24:12.715 INF [VMX     ] Toplam 1 vmware-vmx sureci bulundu
+11:24:12.715 INF [INIT    ] Kullanici secimi: vmware-vmx PID 9444
+11:24:12.715 INF [VMX     ] vmware-vmx (PID 9444) aciliyor: OpenProcess(0x00001438) [okuma+YAZMA]...
+11:24:12.715 INF [VMX     ] vmware-vmx acildi (handle=00000000000001A8) — konuk RAM'i artik bu surecin
+11:24:12.715 INF [VMX     ] adres alaninda .vmem destekli bir esleme olarak yatiyor.
+11:24:12.715 INF [VMEM    ] vmware-vmx adres alani VirtualQueryEx ile geziliyor
+11:24:12.715 INF [VMEM    ] (filtreler: MEM_COMMIT + PAGE_READWRITE + boyut >= 16MB + '.vmem' destegi)
+11:24:12.760 INF [VMEM    ] Toplam 1222 region gezildi, 3'su filtrelerden gecti.
+11:24:12.760 INF [VMEM    ] KONUK RAM'I BULUNDU:
+11:24:12.760 INF [VMEM    ]   host VA  : 0x19354220000 (vmware-vmx icinde)
+11:24:12.760 INF [VMEM    ]   boyut    : 0x80000000 (2.00 GB)
+11:24:12.760 INF [VMEM    ]   dosya    : \Device\HarddiskVolume3\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib-d195f1ed.vmem
+11:24:12.760 INF [VMEM    ] Erisilebilir konuk RAM'i: 2048 MB (2.00 GB)
+11:24:12.760 INF [INIT    ] Oz-denetim: GPA 0x00000000 okundu (ilk 16 bayt):
+11:24:12.760 INF [INIT    ]   53 FF 00 00 53 FF 00 F0 C3 E2 00 F0 53 FF 00 F0
+11:24:12.760 INF [INIT    ] BAGLANTI HAZIR — konuk fiziksel bellegi okunabilir/yazilabilir.
+11:24:12.760 INF [INIT    ] NOT: konukta henuz HICBIR iz birakilmadi (agentless).
+  00000000024B4A40  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|
+  00000000024B4A50  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|
+  00000000024B4A60  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|
+  00000000024B4A70  18 00 00 80 FF FF FF FF  80 F0 FA 02 00 00 00 00  |................|
+  00000000024B4A80  C0 6C 62 01 01 F8 FF FF  00 00 00 00 00 00 00 00  |.lb.............|
+  00000000024B4A90  D0 01 00 00 00 00 00 00  04 74 62 01 01 F8 FF FF  |.........tb.....|
+  00000000024B4AA0  00 C0 FB 36 92 90 FF FF  00 00 00 00 00 00 00 00  |...6............|
+  00000000024B4AB0  EA 04 00 00 00 00 00 00  9C D8 FB 36 92 90 FF FF  |...........6....|
+  00000000024B4AC0  C0 6C 62 01 01 F8 FF FF  00 00 00 00 00 00 00 00  |.lb.............|
+  00000000024B4AD0  D0 01 00 00 00 00 00 00  04 74 62 01 01 F8 FF FF  |.........tb.....|
+  00000000024B4AE0  90 DD FB 36 92 90 FF FF  00 00 00 00 00 00 00 00  |...6............|
+  00000000024B4AF0  EA 04 00 00 00 00 00 00  2C F6 FB 36 92 90 FF FF  |........,..6....|
+  00000000024B4B00  00 00 00 00 00 00 00 00                           |........|
+11:24:12.760 INF [INIT    ] vmware-vmx handle kapatiliyor (konuk etkilenmez)
+11:24:12.760 INF [INIT    ] vmxgate kapatildi.

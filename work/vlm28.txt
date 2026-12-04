@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Görüntüde gördüğüm metinler, harfi harfine:\n\n**1) Başlık çubuğu:**\n```\nCheat Engine 7.3\n```\n(Süreç adı veya PID görünmüyor, sadece bu yazıyor. Sağda simge durumuna küçültme, ekranı kaplama ve kapatma düğmeleri var.)\n\n**2) Altındaki satırlar:**\n\nMenü satırı:\n```\nFile   Edit   Table   D3D   Help\n```\n\nAraç çubuğu satırı:\n```\nError\n```\n(Sol tarafta üç küçük simge — bilgisayar/monitör ikonu, sarı klasör aç ikonu, disket kaydet ikonu — var; sağda da beyaz bir daralan/hedef benzeri logo kısmen görünüyor. \"Error\" metni bu satırın ortasında duruyor.)",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796042393,
+  "id": "2026113020394780138c9c88294c7c",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "2026113020394780138c9c88294c7c",
+  "usage": {
+    "completion_tokens": 211,
+    "completion_tokens_details": {
+      "reasoning_tokens": 210
+    },
+    "prompt_tokens": 205,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 416
+  }
+}

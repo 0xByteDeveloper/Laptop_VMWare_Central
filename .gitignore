@@ -1,0 +1,14 @@
+skills/
+node_modules/
+
+# gizli anahtarlar — ASLA commit'e girmesin (secret-scanning blokladi)
+work/.gh_token
+work/.zai_token
+work/.zai_token_fixed
+work/assistant_*.txt
+work/chat_*.json
+work/chats_all.json
+work/new_messages.txt
+work/records*.json
+work/user_original_message.txt
+download/DEEPWork_kaynak/chat_9534b460_transkript.txt

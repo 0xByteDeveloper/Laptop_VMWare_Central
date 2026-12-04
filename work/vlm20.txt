@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Kısa cevap:\n\n**1) Cheat Engine penceresi**\n- Evet, açık: başlık \"Cheat Engine 7.3\"\n- Konum (sol üst köşe): ~(572, 45)\n- Boyut: ~708 x 655 px (sağ alt ~1280, 700 — ekranın sağ kenarına taşmış görünüyor)\n- Başlıkta/uygulamada bağlı süreç: görünmüyor — \"Error while opening this process\" hatası var, yani hiçbir process'e bağlı değil (attach başarısız).\n\n**2) Görev çubuğu**\n- Görev çubuğu görünmüyor (görüntü alt kısımda kesiliyor / hiç görünmüyor), bu yüzden simgeler tespit edilemiyor. Yalnızca alt kısımda kısmen görünen yukarı ok (^) işareti (~1264, 575 civarı) var.\n\n**3) Diğer pencereler**\n- \"Error\" diyalog penceresi: sol üst ~(427, 218), boyut ~390 x 125; \"Error while opening this process\" mesajı + OK düğmesi (~744, 316), aktif/odaklı pencere.\n- CE'nin içindeki \"Error\" başlıklı küçük diyalog (~877, 102 civarı) — muhtemelen aynı hata diyalogunun arkada kalan parçası.\n- Ekran geri kalanı siyah/boş, başka pencere yok.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796041895,
+  "id": "20261130203125b53a04ea17c047f8",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "20261130203125b53a04ea17c047f8",
+  "usage": {
+    "completion_tokens": 355,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1156,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1511
+  }
+}

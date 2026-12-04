@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "1) **Evet**, Process List penceresi açık (Processes sekmesi seçili).\n\n2) İlk 3 satır (listede x merkezleri ~958, satır yüksekliği ~16.5px; liste alanı x≈745–958):\n- **System** — y ≈ 336 (merkez x ≈ 890, liste ortası)\n- **Registry** — y ≈ 352\n- **smss.exe** — y ≈ 369\n\nNot: Satırlar sol hizalı (x≈765'ten başlar); \"merkez x\" olarak listenin yatay orta noktası ~890'dır.\n\n3) **CE başlığında süreç yok** — başlıkta sadece \"Cheat Engine 7.3\" yazıyor (bir süreç açılmamış). **Evet, Error diyaloğu var** — arama panelinin üzerinde \"Error\" başlıklı küçük bir diyalog görünüyor (Found: 0).",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796043574,
+  "id": "2026113020592824459b584066454d",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "2026113020592824459b584066454d",
+  "usage": {
+    "completion_tokens": 226,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1143,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1369
+  }
+}

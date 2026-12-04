@@ -1,0 +1,833 @@
+Önce repoyu en güncel commit’e çekip `v5.2`, `Yöntemler.md` ve DEEPWork 09’daki iddiaları kontrol edeceğim. Sonra “kernel belleğine yazabilmek” ile “guest kernel API’sini kendi bağlamında güvenle çağırmak” arasındaki farkı ve 7 maddeyi tek tek ayıracağım.
+Repo’yu tekrar çektim. Güncel HEAD:
+
+```text
+03f513b — DEEPWork 09 + Yöntemler ek: v5.2 ...
+```
+
+Gördüklerim:
+
+- `vmxgate/src/core/vg_kernel.cpp` içinde `buildGuardStub` artık v5.2 olarak duruyor.
+- `Yöntemler.md` checkout’ta var.
+- `DEEPWork/README.md` `09_kaynaktan_v52_pdb.md` dosyasına link veriyor ama o dosya bu checkout’ta yok.
+- `symbols/ntkrnlmp.pdb` eklenmiş.
+- v5.2’nin kanıtı **SSDT `NtOpenProcess` kancası** ile ilgili. Repo içinde **`ObRegisterCallbacks` kaydının başarıyla yapıldığına dair ayrı bir kanıt** görmedim.
+
+Bu ayrım önemli. Çünkü senin alıntıladığın cümledeki iddia ile v5.2’nin gerçekten kanıtladığı şey aynı şey değil.
+
+---
+
+# Kısa cevap
+
+Alıntıdaki cümle **kısmen yanlış, kısmen doğru**.
+
+Şu iddia yanlış veya fazla kesin:
+
+> “Kernel belleğini okuyup yazabiliyorsak bile `ObRegisterCallbacks`’i dışarıdan çağıramayız, çünkü kod mağarada, modül listesinde değil.”
+
+Bu mutlak bir yasak değil.
+
+Ama şu iddia da yanlış:
+
+> “Madem guest kernel belleğine yazabiliyoruz, o zaman `ObRegisterCallbacks`’i tamamen kontrol ederiz; SSDT kancasıyla aynı gücü elde ederiz.”
+
+Bu da değil.
+
+Doğru ifade şu:
+
+```text
+Host, guest kernel belleğini okuyup yazabilir.
+Host, guest CPU’sini kendi yazdığı guest kernel koduna yönlendirebilir.
+Ama bu, otomatik olarak “guest içinde desteklenen, güvenli, kalıcı bir kernel driver gibi ObRegisterCallbacks kullanabiliyorum” anlamına gelmez.
+```
+
+Yani:
+
+- **Veri düzlemi kontrolü:** evet, çok güçlü.
+- **Guest kernel içinde kod çalıştırma:** evet, v5.2 bunu kanıtlıyor.
+- **`ObRegisterCallbacks` API’sini başarıyla kaydetme:** ayrı bir iş; repo’da kanıtı yok.
+- **SSDT hook ile Ob callback aynı şey:** hayır.
+
+---
+
+# 1. “ObRegisterCallbacks’i dışarıdan çağırmak HAYIR” cümlesi neden hatalı?
+
+Burada “dışarıdan” kelimesi bulanık.
+
+Host Windows’tan doğrudan şu çağrıyı yapamazsın:
+
+```c
+ObRegisterCallbacks(...);
+```
+
+Çünkü bu fonksiyon **guest Windows kernel’inin** fonksiyonu. Host kernel’inde değil. Host process’i olarak guest kernel API’sini direkt çağıramazsın.
+
+Ama host şunu yapabilir:
+
+```text
+guest kernel belleğine kod yazar
+guest CPU’nun execution akışını o koda yönlendirir
+guest kendi kernel bağlamında o kodu çalıştırır
+```
+
+Eğer o kod guest kernel içinde yeterince doğru bağlamda çalışıyorsa, teorik olarak guest kernel fonksiyonlarını çağırabilir. Buna `ObRegisterCallbacks` de dahil.
+
+Yani doğru cümle şu olmalıydı:
+
+```text
+ObRegisterCallbacks host’tan doğrudan çağrılamaz.
+Ama guest kernel içinde kod çalıştırabiliyorsan, guest’e çağırtılabilir.
+Sorun “dışarıdan” olması değil; kayıt doğrulamaları, bağlam, IRQL, imza, altitude ve kararlılık sorunlarıdır.
+```
+
+Bu yüzden alıntıdaki “HAYIR, tam kontrolümüzde değil” ifadesi fazla kesin.
+
+---
+
+# 2. “PsLoadedModuleList’te olmayan kod kabul edilmez” gerekçesi de eksik
+
+`ObRegisterCallbacks` gerçekten callback adreslerinin güvenli bir kernel imajı içinde olmasını bekler. Microsoft dokümanında `STATUS_ACCESS_DENIED` için şu açıklama var:
+
+> “The callback routines do not reside in a signed kernel binary image.” [1](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wdm/nf-wdm-obregistercallbacks)
+
+Ama bunu sadece “`PsLoadedModuleList`’te yoksa reddeder” diye basitleştirmek eksik.
+
+Reverse engineering tarafında bu kontrolün `MmVerifyCallbackFunctionCheckFlags` / loader entry flag’leri ile ilgili olduğu gösterilmiş. Örneğin bir kernel shellcode’u loader listelerine eklenmeden kayıt denendiğinde `STATUS_ACCESS_DENIED` alınmış, daha sonra loader entry ve ilgili flag durumu değiştirildiğinde kayıt başarılı olmuş. [5](https://revers.engineering/superseding-driver-altitude-checks-on-windows/)
+
+Fakat senin mevcut stub’ın zaten `ntoskrnl.exe` içindeyse durum farklı olur:
+
+```text
+ntoskrnl.exe zaten yüklü, imzalı bir kernel imajıdır.
+ntoskrnl .text slack / code cave, ntoskrnl image range içindedir.
+Bu yüzden “bu adres PsLoadedModuleList’te değil” gerekçesi ntoskrnl içi cave için doğru olmayabilir.
+```
+
+Ama bu şu anlama gelmez:
+
+```text
+O zaman ObRegisterCallbacks kesin çalışır.
+```
+
+Çünkü başka şartlar da var:
+
+- `OB_CALLBACK_REGISTRATION` yapısı doğru olmalı.
+- `Version` doğru olmalı.
+- `OperationRegistration` sayısı doğru olmalı.
+- `PsProcessType`, `PsThreadType`, `ExDesktopObjectType` gibi desteklenen object type’lar kullanılmalı.
+- `Altitude` geçerli ve çakışmayan bir altitude olmalı.
+- IRQL uygun olmalı; dokümana göre `<= APC_LEVEL`. [1](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wdm/nf-wdm-obregistercallbacks)
+- Callback kodu güvenli, nonpaged, uygun bağlamda çalışmalı.
+- Kayıt kaldırılana kadar callback belleği yaşamalı.
+- PatchGuard / Code Integrity / HVCI / VBS gibi mekanizmaları tetiklememelisin.
+
+Yani “modül listesinde değil” tek başına doğru teşhis değil.
+
+---
+
+# 3. Ama “kernel belleğine yazabiliyoruz, o yüzden tam kontrol” de değil
+
+Burada üç ayrı şeyi ayırmak lazım.
+
+## A. Guest belleğini okuyup yazmak
+
+Bu host tarafında şu zincirle oluyor:
+
+```text
+host process
+  → OpenProcess(vmware-vmx.exe)
+  → ReadProcessMemory / WriteProcessMemory
+  → vmware-vmx içindeki guest physical RAM eşlemesi
+  → guest fiziksel belleği
+```
+
+Bu çok güçlüdür. Guest kernel dahil her şeyi okuyup yazabilirsin.
+
+Ama bu sadece **veri düzlemi**.
+
+## B. Guest kernel içinde kod çalıştırmak
+
+v5.2 SSDT stub’ı bunu yapıyor:
+
+```text
+guest NtOpenProcess syscall akışı
+  → SSDT[38]
+  → senin stub
+  → guest kernel bağlamında çalışıyor
+```
+
+Bu, guest kernel içinde kod çalıştırabildiğini kanıtlar.
+
+Ama bu kod şu an çok özel bir bağlamda çalışıyor:
+
+```text
+syscall dispatch bağlamı
+NtOpenProcess çağrısı
+belirli register durumu
+belirli IRQL
+belirli stack
+belirli lock / atomic constraints
+```
+
+Bu bağlamda rastgele karmaşık kernel API’leri çağırmak güvenli değildir.
+
+## C. Desteklenen kernel driver gibi API kullanmak
+
+`ObRegisterCallbacks` normalde bunun için var:
+
+```text
+signed kernel driver
+  → DriverEntry
+  → ObRegisterCallbacks
+  → Object Manager callback listesi
+  → handle create / duplicate olaylarında callback
+```
+
+Bu, desteklenen ve nispeten temiz yol.
+
+Sen driver kurmadan şunu yapmaya çalışıyorsun:
+
+```text
+host’tan guest kernel belleğine kod yaz
+guest kernel akışını ele geçir
+ObRegisterCallbacks’i çağırt
+callback listesine kendi callback’ini sok
+```
+
+Bu teorik olarak mümkün olabilir ama bu artık “normal driver kullanımı” değil, kernel manipülasyonu / injection tarafı.
+
+Bu yüzden:
+
+```text
+“Kernel belleğine yazabiliyorum” ≠ “ObRegisterCallbacks’i desteklenen driver gibi kullanabiliyorum”
+```
+
+---
+
+# 4. SSDT hook ile ObRegisterCallbacks aynı gözlem gücünü vermez
+
+Alıntıdaki şu cümle yanlış:
+
+> “SSDT kancamız aynı gözlem gücünü zaten veriyor.”
+
+Hayır, aynı şey değiller.
+
+## SSDT `NtOpenProcess` hook
+
+Şunu yakalar:
+
+```text
+user-mode OpenProcess
+  → ntdll!NtOpenProcess
+  → syscall
+  → SSDT[38]
+  → nt!NtOpenProcess
+```
+
+Ama şunları doğrudan yakalamaz:
+
+```text
+ObOpenObjectByPointer
+zaten açık handle
+DuplicateHandle / NtDuplicateObject
+kernel driver’ın PsLookupProcessByProcessId + attach yolu
+physical memory erişimi
+bazı kernel-mode handle açma yolları
+```
+
+## ObRegisterCallbacks
+
+Object Manager seviyesinde handle operasyonlarını yakalar:
+
+```text
+process handle create
+process handle duplicate
+thread handle create
+thread handle duplicate
+desktop handle create / duplicate
+```
+
+Pre-operation callback içinde istenen access mask değiştirilebilir. Örneğin anti-cheat / koruma driver’ları `OpenProcess` ile gelen `PROCESS_VM_READ`, `PROCESS_VM_WRITE`, `PROCESS_VM_OPERATION` gibi hakları kısabilir. [5](https://revers.engineering/superseding-driver-altitude-checks-on-windows/)
+
+Bu, SSDT `NtOpenProcess` hook’tan daha doğru bir handle koruma katmanıdır.
+
+Ama o da her şeyi kapsamaz. Zaten açık handle, kernel attach, driver IOCTL’u, physical memory gibi yollar ayrı meseledir. [9](https://dkom.dev/posts/edr-kernel-callbacks/)
+
+Yani:
+
+```text
+SSDT NtOpenProcess hook ≠ ObRegisterCallbacks
+```
+
+---
+
+# 5. “ObCallbacks PatchGuard’dan gizli kalır” ifadesi de yanlış
+
+Normal, imzalı driver ile yapılmış `ObRegisterCallbacks` kaydı “PatchGuard’dan gizli” değildir. Bu desteklenen bir mekanizmadır.
+
+PatchGuard’dan kaçma meselesi şurada olur:
+
+```text
+SSDT değiştirmek
+kernel koduna inline hook atmak
+object type callback listelerini elle değiştirmek
+loader entry / signature flag sahtelemek
+DKOM yapmak
+```
+
+Bunlar desteklenen kullanım değil.
+
+Yani “ObCallbacks gizli kalır, SSDT yakalanır” diye basit bir ayrım yok. Doğru ayrım:
+
+```text
+Desteklenen ObRegisterCallbacks kullanımı: nispeten temiz.
+Elle kernel yapısı manipülasyonu: riskli, PatchGuard / CI / HVCI tetikleyebilir.
+SSDT hook: x64 modern Windows’ta desteklenmeyen ve riskli yol.
+```
+
+---
+
+# 6. Senin 7 sorunun net cevabı
+
+Şimdi tek tek gidelim.
+
+---
+
+## 1. “VMware process’ine etkiyle / VMware RAM’inden dışarıdan thread oluşturup çağırabiliyorduk, MessageBox gibi, hiçbir programa bağlı olmuyordu”
+
+Burada küçük bir düzeltme lazım.
+
+O yöntem gerçekten yeni bir host thread’i ile guest fonksiyonu çağırmak değil. Daha çok şu:
+
+```text
+guest içinde zaten çalışan bir thread’in trap frame / context durumunu bul
+guest thread’in dönüş yolunu değiştir
+guest thread kendi user-mode bağlamında senin fonksiyonunu çalıştırsın
+```
+
+Yani “hiçbir programa bağlı olmuyor” tam doğru değil.
+
+Aslında:
+
+```text
+guest içindeki bir process’e ait mevcut thread’i geçici olarak kullanıyorsun.
+```
+
+MessageBox örneğinde:
+
+```text
+explorer.exe veya başka bir guest process thread’i
+  → user32!MessageBoxW çağrısı
+  → guest user-mode içinde çalışıyor
+```
+
+Bu yöntem:
+
+```text
+guest user-mode fonksiyon çağırma
+```
+
+için işe yaradı.
+
+Ama bu otomatik olarak:
+
+```text
+guest kernel API çağırma
+ObRegisterCallbacks kaydetme
+kalıcı kernel callback
+```
+
+vermez.
+
+---
+
+## 2. “Aynı şekilde programa bağlı olmadan OpenProcess atmak mı?”
+
+Eğer “host’tan guest PID’ye `OpenProcess` atayım” diyorsan:
+
+```text
+Hayır.
+```
+
+Host Windows’taki `OpenProcess` guest process’lerini görmez. Host’ta sadece host process’leri var.
+
+Host’ta şu vardır:
+
+```text
+vmware-vmx.exe
+```
+
+Guest process’leri host process’i değildir.
+
+Ama guest içinde bir thread’i hijack edip guest user-mode’da `OpenProcess` çağırtabilirsin:
+
+```text
+guest explorer.exe thread’i
+  → KernelBase!OpenProcess
+  → ntdll!NtOpenProcess
+  → guest kernel
+  → handle guest explorer.exe handle table’ına yazılır
+```
+
+Bu handle **guest handle’ıdır**. Host’ta kullanılamaz.
+
+Eğer kernel bağlamında `ZwOpenProcess` / `ObOpenObjectByPointer` çağırtırsan, handle kernel handle table’ına veya ilgili guest process’e açılabilir. Ama yine guest tarafındadır.
+
+Yani:
+
+```text
+Guest içinde OpenProcess çağırtabilirsin.
+Ama handle host’a taşınmaz.
+```
+
+---
+
+## 3. “VMware process’ine etkiyle sanal PC içinde program üretip OpenProcess atmak mı?”
+
+Evet, bu mümkün.
+
+Örneğin guest içinde:
+
+```text
+WinExec / CreateProcess / shellExecute / mevcut process hijack
+```
+
+ile bir guest programı çalıştırırsın. O program guest içinde normal `OpenProcess` yapar.
+
+Ama bu artık:
+
+```text
+guest içinde bir process / agent / yardımcı program
+```
+
+kullanmak demektir.
+
+Handle o guest programına ait olur. Host o handle’ı doğrudan kullanamaz. Host sadece o guest programına komut verebilir.
+
+Bu mimari şöyle olur:
+
+```text
+host tool
+  → guest helper process
+      → OpenProcess(target)
+      → ReadProcessMemory / WriteProcessMemory
+  → sonuç host’a döner
+```
+
+Bu “driver’sız” olabilir ama “guest içinde kodsuz” değildir.
+
+---
+
+## 4. “VMware RAM’inden programın handle’ını almak veya duplicate etmek mi?”
+
+Handle değerini RAM’den okuyabilirsin.
+
+Guest içinde:
+
+```text
+EPROCESS
+  → ObjectTable
+  → HANDLE_TABLE
+  → HANDLE_TABLE_ENTRY
+```
+
+yapısını çözümleyip şunları görebilirsin:
+
+```text
+handle değeri
+object pointer
+object type
+GrantedAccess
+```
+
+Bu, handle tablosunun bellekten okunmasıdır. Windows handle/object manager yapıları bu şekilde incelenir. [7](https://rayanfam.com/topics/reversing-windows-internals-part1/)
+
+Ama şu önemli:
+
+```text
+Guest handle değerini host’ta ReadProcessMemory/WriteProcessMemory ile kullanamazsın.
+```
+
+Çünkü handle bir pointer değil, guest kernel’deki handle table index’idir.
+
+Duplicate etmek istersen bunu guest içinde yapman gerekir:
+
+```text
+guest process A handle
+  → NtDuplicateObject / DuplicateHandle
+  → guest process B handle
+```
+
+Host’tan guest handle’ı host process’e duplicate edemezsin.
+
+Host’tan sadece şunu yapabilirsin:
+
+```text
+guest handle table’ı oku
+guest handle entry’lerini çözümle
+istersen guest içinde duplicate çağrısı yaptır
+```
+
+Ama sonuç yine guest handle’ıdır.
+
+---
+
+## 5. “Kernel’dan almak mı, KeAttach ile almak mı?”
+
+`KeStackAttachProcess` handle alma yöntemi değildir.
+
+Şunu yapar:
+
+```text
+mevcut kernel thread’ini hedef process’in address space’ine attach eder
+```
+
+Yani guest kernel kodu şu duruma gelir:
+
+```text
+current thread artık target process VA uzayını görüyor
+```
+
+Sonra kernel kodu hedef process belleğine erişebilir.
+
+Ama bu:
+
+```text
+handle almak
+```
+
+değil.
+
+Bu:
+
+```text
+address space attach
+```
+
+işlemi.
+
+Host tarafında ise buna ihtiyacın yok. Çünkü host zaten guest physical RAM’i okuyabiliyor. Host’ta doğru yol:
+
+```text
+target EPROCESS
+  → DirectoryTableBase / CR3
+  → guest page table walk
+  → guest VA → guest PA
+  → guest PA → host VA in vmware-vmx mapping
+  → ReadProcessMemory / WriteProcessMemory
+```
+
+Yani host’tan `KeStackAttachProcess` çağırmak veya onu taklit etmek zorunda değilsin. Sayfa tablolarını kendin yürürsün.
+
+---
+
+## 6. “Handle’ı alsan laptopta kullanabilecek misin ki? KeAttach dahil?”
+
+Hayır.
+
+Bu en kritik nokta.
+
+```text
+Guest HANDLE ≠ Host HANDLE
+```
+
+Guest handle şudur:
+
+```text
+guest EPROCESS.ObjectTable içinde bir index
+```
+
+Host handle şudur:
+
+```text
+host process handle table içinde bir index
+```
+
+İkisi ayrı kernel’lere ait.
+
+Örneğin guest içinde:
+
+```text
+handle = 0x1234
+```
+
+olsun.
+
+Bu host’ta:
+
+```c
+ReadProcessMemory((HANDLE)0x1234, ...)
+```
+
+şeklinde kullanılamaz.
+
+Host’ta `0x1234` başka bir nesneye denk gelebilir, geçersiz olabilir, tamamen alakasız olabilir.
+
+`KeStackAttachProcess` de host’tan kullanılabilecek bir şey değil. O guest kernel fonksiyonu. Host’tan guest process’e attach olamazsın. Host sadece guest physical RAM’i okuyabilir.
+
+Yani:
+
+```text
+Guest handle host’ta kullanılamaz.
+Guest KeAttach host’ta kullanılamaz.
+Host’un guest’e erişimi physical RAM / VMI üzerinden olur.
+```
+
+---
+
+## 7. “Handle / KeAttach yerine, VMware process’inden direkt TEB/PEB ile process belleğini tespit edip fiziksel bellekte okuma/yazma mı? Bu kontrolü laptop’taki C++ tool’a veya Cheat Engine’e verebilir miyiz?”
+
+Evet. Driver’sız host tarafı için doğru yol büyük ölçüde bu.
+
+Doğru zincir:
+
+```text
+host C++ tool
+  → vmware-vmx.exe process’ini aç
+  → guest physical RAM eşlemesini bul
+  → guest EPROCESS listesi çıkar
+  → hedef process bul
+  → hedef CR3 / DTB al
+  → PEB / VAD / page table bilgisiyle hedef VA’yı çöz
+  → guest VA → guest physical address
+  → guest physical address → host virtual address
+  → ReadProcessMemory / WriteProcessMemory
+```
+
+Bu yöntemde:
+
+```text
+guest OpenProcess gerekmez
+guest handle gerekmez
+guest KeAttach gerekmez
+guest driver gerekmez
+```
+
+Bu zaten `vmxgate` / LeechCore / MemProcFS tarzı VMI yaklaşımı.
+
+Ama Cheat Engine tarafında dikkatli olmak lazım.
+
+Host’taki Cheat Engine normalde host process’lerine attach olur. Guest process’ini doğrudan görmez. Host CE ile guest process belleğini düzenlemek için üç yol var:
+
+### Yol A: Host CE + özel VMI köprüsü
+
+```text
+CE host’ta çalışır
+vmware-vmx.exe veya custom VMI bridge üzerinden guest belleğini okur/yazar
+guest VA → GPA → host VA dönüşümünü bridge yapar
+```
+
+Bu custom plugin / tool ister.
+
+### Yol B: Guest içinde CE çalıştırmak
+
+```text
+CE guest içinde çalışır
+guest içinde normal OpenProcess yapar
+guest handle kullanır
+```
+
+Bu en doğal CE deneyimi. Ama guest içinde program çalışır.
+
+### Yol C: Host C++ tool, CE değil
+
+```text
+host tool doğrudan VMI yapar
+guest process memory read/write
+handle yok
+```
+
+Senin mevcut `vmxgate` hattı buna daha yakın.
+
+Yani sorunun cevabı:
+
+```text
+Evet, handle almak yerine fiziksel bellek / VMI yoluyla host tool’a kontrol verilebilir.
+Bu, guest handle kullanmaktan farklı bir düzlemdir.
+İkisi de olabilir ama aynı şey değildir:
+  - guest içi handle yolu
+  - host dışı VMI / physical memory yolu
+```
+
+---
+
+# 7. Peki “ObRegisterCallbacks’i tamamen kontrol edebiliriz” iddiası nasıl çürütülür veya doğrulanır?
+
+Bunu lafla değil, ayrı bir deneyle kanıtlamak gerekir.
+
+v5.2’nin kanıtladığı şey:
+
+```text
+SSDT[38] hook çalışıyor
+CE NtOpenProcess çağrısı engelleniyor
+sayaç artıyor
+access mask kaydediliyor
+```
+
+Bu şunu kanıtlamaz:
+
+```text
+ObRegisterCallbacks başarıyla kaydedildi
+Object Manager callback listesine girildi
+handle create/duplicate olaylarında callback çağrıldı
+DesiredAccess değiştirildi
+ObUnRegisterCallbacks ile temiz kaldırıldı
+```
+
+`ObRegisterCallbacks` için ayrı başarı kriteri gerekir:
+
+```text
+1. Guest kernel içinde uygun bağlamda ObRegisterCallbacks çağrısı yapılır.
+2. NTSTATUS sonucu yakalanır.
+3. STATUS_SUCCESS ise registration handle saklanır.
+4. Callback listesine giriş gerçekten doğrulanır.
+5. Bir OpenProcess / DuplicateHandle olayı tetiklenir.
+6. PreOperation callback gerçekten çalışır.
+7. DesiredAccess değiştirilebildiği görülür.
+8. ObUnRegisterCallbacks ile temiz kaldırılır.
+9. Sistem kararlılığı ve PatchGuard/CI davranışı gözlenir.
+```
+
+Bunlar olmadan:
+
+```text
+“ObRegisterCallbacks tamamen kontrolümüzde”
+```
+
+denemez.
+
+Şu denilebilir:
+
+```text
+“Guest kernel belleğine yazabiliyoruz ve guest kernel kodu çalıştırabiliyoruz.
+Bu yüzden ObRegisterCallbacks’i çağırma potansiyelimiz var.
+Ama başarılı, kararlı, doğrulanmış bir ObRegisterCallbacks kaydını henüz göstermedik.”
+```
+
+Bu daha doğru.
+
+---
+
+# 8. Benim net hükmüm
+
+Senin görmek istediğin “çürütme” şu şekilde olmalı:
+
+## Alıntıdaki cümle fazla kesin
+
+> “ObRegisterCallbacks’i dışarıdan çağırmak HAYIR.”
+
+Daha doğrusu:
+
+```text
+Host’tan doğrudan çağrılamaz.
+Ama guest kernel içinde kod çalıştırılabiliyorsa guest’e çağırtılabilir.
+```
+
+## Alıntıdaki gerekçe eksik
+
+> “Kod mağarada, PsLoadedModuleList’te değil, o yüzden reddedilir.”
+
+Daha doğrusu:
+
+```text
+ObRegisterCallbacks callback adresinin güvenli kernel imajı içinde olmasını ve ilgili doğrulamaları geçmesini ister.
+ntoskrnl içi cave için “modül listesinde değil” gerekçesi doğru olmayabilir.
+Ama kayıt için sadece bu yeterli değildir.
+```
+
+## Alıntıdaki “SSDT ile aynı güç” yanlış
+
+```text
+SSDT NtOpenProcess hook sadece belirli syscall yolunu yakalar.
+ObRegisterCallbacks handle create/duplicate katmanında çalışır.
+İkisi aynı kapsama sahip değil.
+```
+
+## Alıntıdaki “ObCallbacks PatchGuard’dan gizli” yanlış
+
+```text
+Desteklenen ObRegisterCallbacks kullanımı normal driver davranışıdır.
+Elle kernel callback manipülasyonu ise risklidir.
+```
+
+---
+
+# 9. Senin asıl pratik sorunun cevabı
+
+Eğer amaç:
+
+> “Laptop’taki C++ tool’um veya Cheat Engine, guest Windows’taki bir process’in belleğini okuyup değiştirsin; driver kurmadan.”
+
+En doğru cevap:
+
+```text
+Guest handle alma yolu değil.
+Host’tan VMI / physical memory yolu.
+```
+
+Yani 7. madde.
+
+Mimari:
+
+```text
+Laptop / host tool
+  → vmware-vmx.exe
+  → guest physical RAM mapping
+  → guest EPROCESS / CR3 / page tables
+  → target guest VA
+  → read/write
+```
+
+Bu yolda:
+
+```text
+OpenProcess guest için gerekmez
+handle guest için gerekmez
+KeAttach gerekmez
+driver gerekmez
+```
+
+Ama eğer amaç:
+
+> “Guest içindeki CE veya başka bir program, guest içindeki target process’e handle açsın / açamasın.”
+
+o zaman konu guest içi handle güvenliği:
+
+```text
+user-mode CE → NtOpenProcess → SSDT hook ile yakalanabilir
+kernel-mode CE → ObOpenObjectByPointer / driver IOCTL → SSDT hook yetmez
+daha doğru katman → ObRegisterCallbacks
+ama driver’sız ObRegisterCallbacks ayrı, kanıtlanması gereken bir iş
+```
+
+---
+
+# Sonuç
+
+Senin lehine olan kısım:
+
+```text
+Evet, host’tan guest kernel belleğini kontrol edebiliyorsun.
+Evet, guest kernel içinde kod çalıştırabiliyorsun.
+Evet, bu ObRegisterCallbacks’i çağırma potansiyeli verir.
+“Mutlak imkansız” demek yanlış.
+```
+
+Ama aleyhine olan kısım:
+
+```text
+Bu, ObRegisterCallbacks’in başarıyla kaydedildiğini kanıtlamaz.
+SSDT hook ile Ob callback aynı şey değildir.
+Guest handle host’ta kullanılamaz.
+Host’tan guest process belleğine doğru driver’sız yol handle değil, VMI / physical memory yoludur.
+```
+
+En net cümle:
+
+```text
+“Kernel belleğine yazabilmek” başka,
+“guest kernel API’sini desteklenen driver gibi güvenle kullanmak” başka,
+“guest process belleğini host’tan VMI ile okuyup yazmak” başka şeydir.
+
+Sizin kanıtladığınız ikinci ve üçüncüsünün bir kısmı.
+ObRegisterCallbacks’in tam kontrolü ise henüz ayrı bir kanıt gerektiriyor.
+```

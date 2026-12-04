@@ -1,0 +1,1347 @@
+{
+ "vmem": {
+  "total": 226,
+  "items": [
+   {
+    "full_name": "runjiali-rl/vmem",
+    "stars": 452,
+    "lang": "Python",
+    "desc": "[ICCV 2025 ⭐highlight⭐] Implementation of VMem: Consistent Interactive Video Scene Generation with Surfel-Indexed View Memory",
+    "url": "https://github.com/runjiali-rl/vmem",
+    "updated": "2025-07-25"
+   },
+   {
+    "full_name": "eerimoq/bincopy",
+    "stars": 128,
+    "lang": "Python",
+    "desc": "Mangling of various file formats that conveys binary information (Motorola S-Record, Intel HEX, TI-TXT, Verilog VMEM, ELF and binary files).",
+    "url": "https://github.com/eerimoq/bincopy",
+    "updated": "2026-05-12"
+   },
+   {
+    "full_name": "heeeyaaaa/vmem-decrypt",
+    "stars": 56,
+    "lang": "Python",
+    "desc": "Decrypt VMware vTPM-encrypted .vmem/.vmsn/.vmss/.nvram from the VM password, and flatten the .vmem to a Volatility-ready image.",
+    "url": "https://github.com/heeeyaaaa/vmem-decrypt",
+    "updated": "2026-07-04"
+   },
+   {
+    "full_name": "johnsonjason/vmemory",
+    "stars": 51,
+    "lang": "Rust",
+    "desc": "Cross-platform library for reading/writing memory in other processes for Rust",
+    "url": "https://github.com/johnsonjason/vmemory",
+    "updated": "2022-04-14"
+   },
+   {
+    "full_name": "pmem/vmemcache",
+    "stars": 40,
+    "lang": "C",
+    "desc": "Buffer based LRU cache",
+    "url": "https://github.com/pmem/vmemcache",
+    "updated": "2023-03-22"
+   },
+   {
+    "full_name": "jakubtomsu/vmem",
+    "stars": 36,
+    "lang": "C++",
+    "desc": "A cross-platform single-header C library for managing virtual memory. Currently for Windows and Linux.",
+    "url": "https://github.com/jakubtomsu/vmem",
+    "updated": "2023-08-15"
+   },
+   {
+    "full_name": "pmem/vmem",
+    "stars": 26,
+    "lang": "C",
+    "desc": "Volatile Persistent Memory Allocator",
+    "url": "https://github.com/pmem/vmem",
+    "updated": "2023-03-22"
+   },
+   {
+    "full_name": "georgeibrahim1/vmem-os-simulator",
+    "stars": 21,
+    "lang": "C",
+    "desc": "Memory Management Unit and Process Scheduler Simulator in C",
+    "url": "https://github.com/georgeibrahim1/vmem-os-simulator",
+    "updated": "2026-05-10"
+   }
+  ]
+ },
+ "vmware-vmx": {
+  "total": 53,
+  "items": [
+   {
+    "full_name": "trodemaster/packer-macOS-11",
+    "stars": 137,
+    "lang": "Shell",
+    "desc": "Packer template for building macOS 11 and later VMs with VMware Fusion 12+",
+    "url": "https://github.com/trodemaster/packer-macOS-11",
+    "updated": "2022-10-16"
+   },
+   {
+    "full_name": "can1357/vmware-rpc",
+    "stars": 109,
+    "lang": "C++",
+    "desc": "Header-only VMWare Backdoor API Implementation & Effortless VMX Patcher for Custom Guest-to-Host RPCs",
+    "url": "https://github.com/can1357/vmware-rpc",
+    "updated": "2020-12-26"
+   },
+   {
+    "full_name": "RF3/VMwareVMX",
+    "stars": 103,
+    "lang": "Python",
+    "desc": "VMware VMX Crypto Module for Python",
+    "url": "https://github.com/RF3/VMwareVMX",
+    "updated": "2025-08-19"
+   },
+   {
+    "full_name": "axcheron/pyvmx-cracker",
+    "stars": 75,
+    "lang": "Python",
+    "desc": "Simple tool to crack VMware VMX encryption passwords",
+    "url": "https://github.com/axcheron/pyvmx-cracker",
+    "updated": "2024-08-09"
+   },
+   {
+    "full_name": "at0m-b0mb/VMware-Hidden-Mode",
+    "stars": 46,
+    "lang": "PowerShell",
+    "desc": "VMware stealth patcher to defeat VM detection in malware analysis labs — patches VMX config and guest VM for anti-anti-VM evasion",
+    "url": "https://github.com/at0m-b0mb/VMware-Hidden-Mode",
+    "updated": "2026-10-03"
+   },
+   {
+    "full_name": "evilbaschdi/VmMachineHwVersionUpdater",
+    "stars": 35,
+    "lang": "C#",
+    "desc": "\"Vm Machine Hardware Version Updater\" is a small tool to manage VMware machine properties such as changing the hardware version of multiple VMware machines without editing the \".vmx\" file.",
+    "url": "https://github.com/evilbaschdi/VmMachineHwVersionUpdater",
+    "updated": "2026-11-10"
+   },
+   {
+    "full_name": "hooklift/govmx",
+    "stars": 19,
+    "lang": "Go",
+    "desc": "Encoding and decoding Go library for VMware VMX files",
+    "url": "https://github.com/hooklift/govmx",
+    "updated": "2020-06-18"
+   },
+   {
+    "full_name": "uldyssian-sh/vmware-vm-vmxnet3-link-speed",
+    "stars": 12,
+    "lang": "PowerShell",
+    "desc": "VMware virtual machine VMXNET3 network adapter link speed optimization tools",
+    "url": "https://github.com/uldyssian-sh/vmware-vm-vmxnet3-link-speed",
+    "updated": "2026-01-05"
+   }
+  ]
+ },
+ "libvmi": {
+  "total": 77,
+  "items": [
+   {
+    "full_name": "libvmi/libvmi",
+    "stars": 781,
+    "lang": "C",
+    "desc": "The official home of the LibVMI project is at https://github.com/libvmi/libvmi.",
+    "url": "https://github.com/libvmi/libvmi",
+    "updated": "2026-10-22"
+   },
+   {
+    "full_name": "Wenzel/pyvmidbg",
+    "stars": 220,
+    "lang": "Python",
+    "desc": "LibVMI-based debug server, implemented in Python. Building a guest aware, stealth and agentless full-system debugger",
+    "url": "https://github.com/Wenzel/pyvmidbg",
+    "updated": "2020-11-17"
+   },
+   {
+    "full_name": "Wenzel/r2vmi",
+    "stars": 136,
+    "lang": "C",
+    "desc": "Hypervisor-Level Debugger based on Radare2 / LibVMI, using VMI IO and debug plugins",
+    "url": "https://github.com/Wenzel/r2vmi",
+    "updated": "2019-01-06"
+   },
+   {
+    "full_name": "Zentific/vmidbg",
+    "stars": 55,
+    "lang": "C",
+    "desc": "PoC LibVMI-based GDB server for virtual machines",
+    "url": "https://github.com/Zentific/vmidbg",
+    "updated": "2017-12-13"
+   },
+   {
+    "full_name": "libvmi/python",
+    "stars": 35,
+    "lang": "Python",
+    "desc": "LibVMI Python bindings",
+    "url": "https://github.com/libvmi/python",
+    "updated": "2025-09-04"
+   },
+   {
+    "full_name": "3intermute/hvICE",
+    "stars": 35,
+    "lang": "C",
+    "desc": "hypervisor enforced patch protection for the linux kernel with xen +  libvmi, libvmi KASLR offset spoofer",
+    "url": "https://github.com/3intermute/hvICE",
+    "updated": "2024-04-22"
+   },
+   {
+    "full_name": "tianweiz07/Cloud_Integrity",
+    "stars": 33,
+    "lang": "C",
+    "desc": "Using LibVMI to detect malware",
+    "url": "https://github.com/tianweiz07/Cloud_Integrity",
+    "updated": "2022-04-03"
+   },
+   {
+    "full_name": "libvmtrace/libvmtrace",
+    "stars": 32,
+    "lang": "C++",
+    "desc": "Virtual machine introspection library based on libvmi - parts of this work have been funded by Deutsche Forschungsgemeinschaft (DFG) – project 361891819 (ARADIA)",
+    "url": "https://github.com/libvmtrace/libvmtrace",
+    "updated": "2022-03-03"
+   }
+  ]
+ },
+ "drakvuf": {
+  "total": 49,
+  "items": [
+   {
+    "full_name": "CERT-Polska/drakvuf-sandbox",
+    "stars": 1381,
+    "lang": "Python",
+    "desc": "DRAKVUF Sandbox - automated hypervisor-level malware analysis system",
+    "url": "https://github.com/CERT-Polska/drakvuf-sandbox",
+    "updated": "2026-11-26"
+   },
+   {
+    "full_name": "tklengyel/drakvuf",
+    "stars": 1297,
+    "lang": "C++",
+    "desc": "DRAKVUF Black-box Binary Analysis",
+    "url": "https://github.com/tklengyel/drakvuf",
+    "updated": "2026-11-25"
+   },
+   {
+    "full_name": "CERT-Polska/drakpdb",
+    "stars": 16,
+    "lang": "Python",
+    "desc": "Convert Windows PDB into JSON profile supported by DRAKVUF/LibVMI",
+    "url": "https://github.com/CERT-Polska/drakpdb",
+    "updated": "2026-05-29"
+   },
+   {
+    "full_name": "tklengyel/drakvuf-builds",
+    "stars": 10,
+    "lang": null,
+    "desc": "",
+    "url": "https://github.com/tklengyel/drakvuf-builds",
+    "updated": "2026-11-25"
+   },
+   {
+    "full_name": "redactedbyte0x0f0x3f/Qubes_Drakvuf",
+    "stars": 9,
+    "lang": null,
+    "desc": "Repository of Qubes How-To Guides",
+    "url": "https://github.com/redactedbyte0x0f0x3f/Qubes_Drakvuf",
+    "updated": "2026-05-31"
+   },
+   {
+    "full_name": "CERT-Polska/mwdb-plugin-drakvuf",
+    "stars": 7,
+    "lang": "Python",
+    "desc": "DRAKVUF Sandbox simple integration plugin for mwdb-core.",
+    "url": "https://github.com/CERT-Polska/mwdb-plugin-drakvuf",
+    "updated": "2022-08-11"
+   },
+   {
+    "full_name": "umarfarook882/drakvuf_console_beta",
+    "stars": 6,
+    "lang": null,
+    "desc": "Automate Malware Analysis using Drakvuf and Extract IOC from drakvuf log using Drakvuf Console (Log Analysis Toolkit) build on electronjs",
+    "url": "https://github.com/umarfarook882/drakvuf_console_beta",
+    "updated": "2019-10-21"
+   },
+   {
+    "full_name": "ssentanoe/km_drakvuf_detection",
+    "stars": 5,
+    "lang": "C",
+    "desc": "",
+    "url": "https://github.com/ssentanoe/km_drakvuf_detection",
+    "updated": "2018-05-16"
+   }
+  ]
+ },
+ "MemProcFS": {
+  "total": 82,
+  "items": [
+   {
+    "full_name": "ufrisk/MemProcFS",
+    "stars": 4434,
+    "lang": "C",
+    "desc": "MemProcFS",
+    "url": "https://github.com/ufrisk/MemProcFS",
+    "updated": "2026-11-23"
+   },
+   {
+    "full_name": "Tokeii0/LovelyMem",
+    "stars": 1778,
+    "lang": "TypeScript",
+    "desc": "基于Memprocfs和Volatility的可视化内存取证工具",
+    "url": "https://github.com/Tokeii0/LovelyMem",
+    "updated": "2026-08-10"
+   },
+   {
+    "full_name": "LETHAL-FORENSICS/MemProcFS-Analyzer",
+    "stars": 766,
+    "lang": "PowerShell",
+    "desc": "MemProcFS-Analyzer - Automated Forensic Analysis of Windows Memory Dumps for DFIR",
+    "url": "https://github.com/LETHAL-FORENSICS/MemProcFS-Analyzer",
+    "updated": "2026-11-12"
+   },
+   {
+    "full_name": "vibheksoni/dma-spoofer",
+    "stars": 147,
+    "lang": "Rust",
+    "desc": "First open-source DMA-based HWID spoofer written in Rust. Spoof hardware IDs via direct memory access.",
+    "url": "https://github.com/vibheksoni/dma-spoofer",
+    "updated": "2026-03-26"
+   },
+   {
+    "full_name": "ufrisk/MemProcFS-plugins",
+    "stars": 65,
+    "lang": "Python",
+    "desc": "",
+    "url": "https://github.com/ufrisk/MemProcFS-plugins",
+    "updated": "2024-10-12"
+   },
+   {
+    "full_name": "memprocfshunt/MemProcFSHunter",
+    "stars": 45,
+    "lang": null,
+    "desc": "A powershell parser for https://github.com/ufrisk/MemProcFS",
+    "url": "https://github.com/memprocfshunt/MemProcFSHunter",
+    "updated": "2021-05-12"
+   },
+   {
+    "full_name": "BadBrojo/UEDumper-MemProcFS",
+    "stars": 31,
+    "lang": "C++",
+    "desc": "UEDumper+MemProcFS",
+    "url": "https://github.com/BadBrojo/UEDumper-MemProcFS",
+    "updated": "2023-10-02"
+   },
+   {
+    "full_name": "heinocheat/Delta_Force_DMA_Cheat_AFG",
+    "stars": 22,
+    "lang": "C",
+    "desc": "Delta Force DMA cheat project with MemProcFS/VMMDLL memory access, ImGui overlay, radar, and input integration",
+    "url": "https://github.com/heinocheat/Delta_Force_DMA_Cheat_AFG",
+    "updated": "2026-07-04"
+   }
+  ]
+ },
+ "leechcore": {
+  "total": 26,
+  "items": [
+   {
+    "full_name": "ufrisk/LeechCore",
+    "stars": 994,
+    "lang": "C",
+    "desc": "LeechCore - Physical Memory Acquisition Library & The LeechAgent Remote Memory Acquisition Agent",
+    "url": "https://github.com/ufrisk/LeechCore",
+    "updated": "2026-11-02"
+   },
+   {
+    "full_name": "ufrisk/LeechCore-plugins",
+    "stars": 50,
+    "lang": "C",
+    "desc": "Plugins related to LeechCore ",
+    "url": "https://github.com/ufrisk/LeechCore-plugins",
+    "updated": "2026-09-27"
+   },
+   {
+    "full_name": "paul01784/MeatyEFTRelease",
+    "stars": 49,
+    "lang": "C++",
+    "desc": "Open-source DMA EFT radar and companion toolkit for Escape from Tarkov EFT, built in C++ with ImGui, focused on performance, live raid data, and configurable visual tools.",
+    "url": "https://github.com/paul01784/MeatyEFTRelease",
+    "updated": "2026-11-28"
+   },
+   {
+    "full_name": "heinocheat/Delta_Force_DMA_Cheat_AFG",
+    "stars": 22,
+    "lang": "C",
+    "desc": "Delta Force DMA cheat project with MemProcFS/VMMDLL memory access, ImGui overlay, radar, and input integration",
+    "url": "https://github.com/heinocheat/Delta_Force_DMA_Cheat_AFG",
+    "updated": "2026-07-04"
+   },
+   {
+    "full_name": "super2xl/orpheus",
+    "stars": 20,
+    "lang": "C++",
+    "desc": "DMA-based memory analysis framework",
+    "url": "https://github.com/super2xl/orpheus",
+    "updated": "2026-11-16"
+   },
+   {
+    "full_name": "kEv1nZ0/ApexDumperPEMemory-DMA",
+    "stars": 19,
+    "lang": "C",
+    "desc": "DMA-based PE memory dumper for Apex Legends. A LeechCore/VMM port of vortxcore/ApexDumperPEMemory — no kernel driver needed on the target machine.",
+    "url": "https://github.com/kEv1nZ0/ApexDumperPEMemory-DMA",
+    "updated": "2026-04-08"
+   },
+   {
+    "full_name": "dmatools/pcileech-nix",
+    "stars": 16,
+    "lang": "Nix",
+    "desc": "Nixpkgs overlays for PCILeech, MemProcFS, LeechCore",
+    "url": "https://github.com/dmatools/pcileech-nix",
+    "updated": "2026-02-06"
+   },
+   {
+    "full_name": "lones-dma/lones-DMA-test",
+    "stars": 12,
+    "lang": null,
+    "desc": "DMA speedtest",
+    "url": "https://github.com/lones-dma/lones-DMA-test",
+    "updated": "2026-09-05"
+   }
+  ]
+ },
+ "hvpp hypervisor": {
+  "total": 1,
+  "items": [
+   {
+    "full_name": "wbenny/hvpp",
+    "stars": 1379,
+    "lang": "C++",
+    "desc": "hvpp is a lightweight Intel x64/VT-x hypervisor written in C++ focused primarily on virtualization of already running operating system",
+    "url": "https://github.com/wbenny/hvpp",
+    "updated": "2021-03-15"
+   }
+  ]
+ },
+ "hyperdbg": {
+  "total": 75,
+  "items": [
+   {
+    "full_name": "HyperDbg/HyperDbg",
+    "stars": 4234,
+    "lang": "C",
+    "desc": "State-of-the-art native debugging tools",
+    "url": "https://github.com/HyperDbg/HyperDbg",
+    "updated": "2026-11-27"
+   },
+   {
+    "full_name": "rmusser01/hyperdbg",
+    "stars": 110,
+    "lang": "C",
+    "desc": "Automatically exported from code.google.com/p/hyperdbg",
+    "url": "https://github.com/rmusser01/hyperdbg",
+    "updated": "2015-04-26"
+   },
+   {
+    "full_name": "HyperDbg/gui",
+    "stars": 89,
+    "lang": "C++",
+    "desc": "HyperDbg's Graphical User Interface (GUI)",
+    "url": "https://github.com/HyperDbg/gui",
+    "updated": "2026-08-21"
+   },
+   {
+    "full_name": "HyperDbg/awesome",
+    "stars": 84,
+    "lang": null,
+    "desc": "A list of awesome resources about HyperDbg",
+    "url": "https://github.com/HyperDbg/awesome",
+    "updated": "2026-04-03"
+   },
+   {
+    "full_name": "HyperDbg/hwdbg",
+    "stars": 55,
+    "lang": "Scala",
+    "desc": "HyperDbg's logic analyzer and chip-level hardware debugger",
+    "url": "https://github.com/HyperDbg/hwdbg",
+    "updated": "2024-05-28"
+   },
+   {
+    "full_name": "HyperDbg/slides",
+    "stars": 39,
+    "lang": null,
+    "desc": "Slides about HyperDbg",
+    "url": "https://github.com/HyperDbg/slides",
+    "updated": "2026-07-08"
+   },
+   {
+    "full_name": "HyperDbg/scripts",
+    "stars": 31,
+    "lang": null,
+    "desc": "A collection of useful HyperDbg scripts",
+    "url": "https://github.com/HyperDbg/scripts",
+    "updated": "2024-08-22"
+   },
+   {
+    "full_name": "HyperDbg/docs",
+    "stars": 25,
+    "lang": null,
+    "desc": "This is the documentation of HyperDbg Debugger. You can also visit https://docs.hyperdbg.org",
+    "url": "https://github.com/HyperDbg/docs",
+    "updated": "2026-11-27"
+   }
+  ]
+ },
+ "panda dynamic binary instrumentation": {
+  "total": 0,
+  "items": []
+ },
+ "pyvmidbg": {
+  "total": 2,
+  "items": [
+   {
+    "full_name": "Wenzel/pyvmidbg",
+    "stars": 220,
+    "lang": "Python",
+    "desc": "LibVMI-based debug server, implemented in Python. Building a guest aware, stealth and agentless full-system debugger",
+    "url": "https://github.com/Wenzel/pyvmidbg",
+    "updated": "2020-11-17"
+   },
+   {
+    "full_name": "Wenzel/vagrant-xen-pyvmidbg",
+    "stars": 5,
+    "lang": "HTML",
+    "desc": "Vagrant box to work on pyvmidbg project ",
+    "url": "https://github.com/Wenzel/vagrant-xen-pyvmidbg",
+    "updated": "2020-12-10"
+   }
+  ]
+ },
+ "libmicrovmi": {
+  "total": 5,
+  "items": [
+   {
+    "full_name": "Wenzel/libmicrovmi",
+    "stars": 219,
+    "lang": "Rust",
+    "desc": "A cross-platform unified Virtual Machine Introspection API library ",
+    "url": "https://github.com/Wenzel/libmicrovmi",
+    "updated": "2026-11-01"
+   },
+   {
+    "full_name": "memflow/memflow-microvmi",
+    "stars": 7,
+    "lang": "Rust",
+    "desc": "libmicrovmi memflow connector",
+    "url": "https://github.com/memflow/memflow-microvmi",
+    "updated": "2020-11-27"
+   },
+   {
+    "full_name": "martinloos/libmicrovmi-paper",
+    "stars": 1,
+    "lang": "TeX",
+    "desc": "libmicrovmi - The approach to unite the VMI ecosystem",
+    "url": "https://github.com/martinloos/libmicrovmi-paper",
+    "updated": "2022-09-14"
+   },
+   {
+    "full_name": "Wenzel/rs-vboxvmi",
+    "stars": 0,
+    "lang": "Rust",
+    "desc": "Pure-Rust VBoxVMI protocol client for libmicrovmi",
+    "url": "https://github.com/Wenzel/rs-vboxvmi",
+    "updated": "2026-10-25"
+   },
+   {
+    "full_name": "Wenzel/rs-vboxapi",
+    "stars": 0,
+    "lang": "Rust",
+    "desc": "Minimal Rust binding to the VirtualBox C API (IMachineDebugger) for libmicrovmi",
+    "url": "https://github.com/Wenzel/rs-vboxapi",
+    "updated": "2026-10-25"
+   }
+  ]
+ },
+ "volatility memory forensics windows": {
+  "total": 123,
+  "items": [
+   {
+    "full_name": "bowbarrel46/Process_Hacker_Pro_2026",
+    "stars": 53,
+    "lang": "C++",
+    "desc": "Process Hacker 2 Extended Edition — Advanced System Monitoring & Memory Management Suite. Enhanced Kernel-Level Access, Process Security Research Tool, and Real-Time Resource Analysis. Optimized for W",
+    "url": "https://github.com/bowbarrel46/Process_Hacker_Pro_2026",
+    "updated": "2026-03-18"
+   },
+   {
+    "full_name": "mnemonic-no/dnscache",
+    "stars": 28,
+    "lang": "Python",
+    "desc": "Volatility memory forensics plugin for extracting Windows DNS Cache",
+    "url": "https://github.com/mnemonic-no/dnscache",
+    "updated": "2017-03-13"
+   },
+   {
+    "full_name": "p0dalirius/Hashes-Harvester",
+    "stars": 27,
+    "lang": "Shell",
+    "desc": "Automatically extracts NT and LM hashes from Windows memory dumps based on volatility.",
+    "url": "https://github.com/p0dalirius/Hashes-Harvester",
+    "updated": "2023-10-01"
+   },
+   {
+    "full_name": "CyberHorizon-be/sleuthline",
+    "stars": 15,
+    "lang": "Python",
+    "desc": "Windows DFIR pipeline: from a KAPE collection, a memory image and network captures to an evidence-backed incident response report, with an LLM agent.",
+    "url": "https://github.com/CyberHorizon-be/sleuthline",
+    "updated": "2026-11-18"
+   },
+   {
+    "full_name": "AhmadAnasweh/RAMBreaker",
+    "stars": 13,
+    "lang": "YARA",
+    "desc": "Cross-platform (Windows/Linux/macOS) memory forensics toolkit built on Volatility 2/3",
+    "url": "https://github.com/AhmadAnasweh/RAMBreaker",
+    "updated": "2026-11-22"
+   },
+   {
+    "full_name": "SecurityRonin/memory-forensic",
+    "stars": 13,
+    "lang": "Rust",
+    "desc": "Walk any memory dump. Find what's hidden. Linux + Windows kernel forensics from a single static Rust binary — no Python required.",
+    "url": "https://github.com/SecurityRonin/memory-forensic",
+    "updated": "2026-11-04"
+   },
+   {
+    "full_name": "cpuu/VolPilot",
+    "stars": 12,
+    "lang": "Python",
+    "desc": " VolPilot: An MCP server integrating Volatility 3 for Windows memory forensics.",
+    "url": "https://github.com/cpuu/VolPilot",
+    "updated": "2026-10-06"
+   },
+   {
+    "full_name": "0xhackerfren/Windows-Memory-Forensics-MCP",
+    "stars": 12,
+    "lang": "Python",
+    "desc": "MCP server for Windows memory forensics. Provides AI agents with 33 tools for analyzing memory dumps using Volatility 3, MemProcFS, and CLR/SOS backends. Includes process analysis, malware detection, ",
+    "url": "https://github.com/0xhackerfren/Windows-Memory-Forensics-MCP",
+    "updated": "2026-01-28"
+   }
+  ]
+ },
+ "vmw_backdoor": {
+  "total": 3,
+  "items": [
+   {
+    "full_name": "rtyuiow/vmware-backdoor",
+    "stars": 33,
+    "lang": "C++",
+    "desc": "vmware-backdoor",
+    "url": "https://github.com/rtyuiow/vmware-backdoor",
+    "updated": "2021-07-11"
+   },
+   {
+    "full_name": "coreos/vmw_backdoor-rs",
+    "stars": 17,
+    "lang": "Rust",
+    "desc": "A pure-Rust library for VMware host-guest protocol (\"VMXh backdoor\")",
+    "url": "https://github.com/coreos/vmw_backdoor-rs",
+    "updated": "2026-05-20"
+   },
+   {
+    "full_name": "ishaaniyer/Driver-Backdoor-Checker-VMware",
+    "stars": 0,
+    "lang": "Assembly",
+    "desc": "This is a simple driver for Windows that checks if the environment it is running in is a VMware  VM (Checks VMware I/O backdoor).",
+    "url": "https://github.com/ishaaniyer/Driver-Backdoor-Checker-VMware",
+    "updated": "2025-06-30"
+   }
+  ]
+ },
+ "vmware backdoor": {
+  "total": 10,
+  "items": [
+   {
+    "full_name": "can1357/vmware-rpc",
+    "stars": 109,
+    "lang": "C++",
+    "desc": "Header-only VMWare Backdoor API Implementation & Effortless VMX Patcher for Custom Guest-to-Host RPCs",
+    "url": "https://github.com/can1357/vmware-rpc",
+    "updated": "2020-12-26"
+   },
+   {
+    "full_name": "rtyuiow/vmware-backdoor",
+    "stars": 33,
+    "lang": "C++",
+    "desc": "vmware-backdoor",
+    "url": "https://github.com/rtyuiow/vmware-backdoor",
+    "updated": "2021-07-11"
+   },
+   {
+    "full_name": "coreos/vmw_backdoor-rs",
+    "stars": 17,
+    "lang": "Rust",
+    "desc": "A pure-Rust library for VMware host-guest protocol (\"VMXh backdoor\")",
+    "url": "https://github.com/coreos/vmw_backdoor-rs",
+    "updated": "2026-05-20"
+   },
+   {
+    "full_name": "mr-r3b00t/CVE-2021-44228",
+    "stars": 13,
+    "lang": "PowerShell",
+    "desc": "Backdoor detection for VMware view",
+    "url": "https://github.com/mr-r3b00t/CVE-2021-44228",
+    "updated": "2022-01-05"
+   },
+   {
+    "full_name": "thewhiteninja/miscellaneous",
+    "stars": 6,
+    "lang": "Python",
+    "desc": "Collection of subprojects that are not big enough to warrant their own repository ",
+    "url": "https://github.com/thewhiteninja/miscellaneous",
+    "updated": "2020-10-24"
+   },
+   {
+    "full_name": "rendychen0331/rendy-archlinux-vm-clipboard-tool",
+    "stars": 1,
+    "lang": "Python",
+    "desc": "Clipboard sync between a VMware Arch Linux (Wayland) guest and Windows host via the VMware backdoor — no host-side install.",
+    "url": "https://github.com/rendychen0331/rendy-archlinux-vm-clipboard-tool",
+    "updated": "2026-07-10"
+   },
+   {
+    "full_name": "xrv3ovl/vmw-logger-rs",
+    "stars": 0,
+    "lang": "Rust",
+    "desc": "A VMWare logger using built-in backdoor.",
+    "url": "https://github.com/xrv3ovl/vmw-logger-rs",
+    "updated": "2024-11-21"
+   },
+   {
+    "full_name": "ishaaniyer/Driver-Backdoor-Checker-VMware",
+    "stars": 0,
+    "lang": "Assembly",
+    "desc": "This is a simple driver for Windows that checks if the environment it is running in is a VMware  VM (Checks VMware I/O backdoor).",
+    "url": "https://github.com/ishaaniyer/Driver-Backdoor-Checker-VMware",
+    "updated": "2025-06-30"
+   }
+  ]
+ },
+ "vmci vmware": {
+  "total": 4,
+  "items": [
+   {
+    "full_name": "scottt/python-vmci",
+    "stars": 7,
+    "lang": "C",
+    "desc": "Python's socket patched with VMCI (VMware communication interface) support",
+    "url": "https://github.com/scottt/python-vmci",
+    "updated": "2016-03-29"
+   },
+   {
+    "full_name": "scottt/cygwin-vmci-sockets",
+    "stars": 3,
+    "lang": "C",
+    "desc": "Cygwin patched with VMCI (VMware Communication Interface) sockets support",
+    "url": "https://github.com/scottt/cygwin-vmci-sockets",
+    "updated": "2011-06-11"
+   },
+   {
+    "full_name": "scottt/dbus-vmci",
+    "stars": 2,
+    "lang": "C",
+    "desc": "DBus patched to add VMCI (VMware Communication Interface) transport support",
+    "url": "https://github.com/scottt/dbus-vmci",
+    "updated": "2011-06-11"
+   },
+   {
+    "full_name": "jadotis/VMwareCLIUpdater",
+    "stars": 0,
+    "lang": "PowerShell",
+    "desc": "Installs the VMCI driver for VMware Vsphere",
+    "url": "https://github.com/jadotis/VMwareCLIUpdater",
+    "updated": "2017-07-19"
+   }
+  ]
+ },
+ "topic:virtual-machine-introspection": {
+  "total": 24,
+  "items": [
+   {
+    "full_name": "HyperDbg/HyperDbg",
+    "stars": 4234,
+    "lang": "C",
+    "desc": "State-of-the-art native debugging tools",
+    "url": "https://github.com/HyperDbg/HyperDbg",
+    "updated": "2026-11-27"
+   },
+   {
+    "full_name": "KVM-VMI/kvm-vmi",
+    "stars": 382,
+    "lang": "Jinja",
+    "desc": "KVM-based Virtual Machine Introspection",
+    "url": "https://github.com/KVM-VMI/kvm-vmi",
+    "updated": "2026-10-26"
+   },
+   {
+    "full_name": "dmaivel/ntoseye",
+    "stars": 257,
+    "lang": "Rust",
+    "desc": "WinDbg-like kernel debugger for Windows, from Linux and macOS",
+    "url": "https://github.com/dmaivel/ntoseye",
+    "updated": "2026-11-29"
+   },
+   {
+    "full_name": "GlacierW/MBA",
+    "stars": 157,
+    "lang": "C",
+    "desc": "Malware Behavior Analyzer",
+    "url": "https://github.com/GlacierW/MBA",
+    "updated": "2017-06-01"
+   },
+   {
+    "full_name": "KVM-VMI/nitro",
+    "stars": 48,
+    "lang": "Python",
+    "desc": "",
+    "url": "https://github.com/KVM-VMI/nitro",
+    "updated": "2018-08-20"
+   },
+   {
+    "full_name": "zeishr/xenith",
+    "stars": 46,
+    "lang": "Rust",
+    "desc": "Research-focused hypervisor offering advanced tools for debugging, virtual machine introspection, and automation.",
+    "url": "https://github.com/zeishr/xenith",
+    "updated": "2026-06-03"
+   },
+   {
+    "full_name": "GDATASoftwareAG/smartvmi",
+    "stars": 33,
+    "lang": "C++",
+    "desc": "Virtual Machine Introspection (VMI) for memory forensics and machine-learning.",
+    "url": "https://github.com/GDATASoftwareAG/smartvmi",
+    "updated": "2025-06-02"
+   },
+   {
+    "full_name": "dcdelia/sniper",
+    "stars": 26,
+    "lang": "C++",
+    "desc": "Robust API monitoring system presented in the paper \"Designing Robust API Monitoring Solutions\" (IEEE TDSC)",
+    "url": "https://github.com/dcdelia/sniper",
+    "updated": "2021-12-08"
+   }
+  ]
+ },
+ "topic:memory-forensics": {
+  "total": 381,
+  "items": [
+   {
+    "full_name": "hasherezade/pe-sieve",
+    "stars": 3961,
+    "lang": "C++",
+    "desc": "Scans a given process. Recognizes and dumps a variety of potentially malicious implants (replaced/injected PEs, shellcodes, hooks, in-memory patches).",
+    "url": "https://github.com/hasherezade/pe-sieve",
+    "updated": "2026-11-08"
+   },
+   {
+    "full_name": "hasherezade/hollows_hunter",
+    "stars": 2447,
+    "lang": "C",
+    "desc": "Scans all running processes. Recognizes and dumps a variety of potentially malicious implants (replaced/implanted PEs, shellcodes, hooks, in-memory patches).",
+    "url": "https://github.com/hasherezade/hollows_hunter",
+    "updated": "2026-11-08"
+   },
+   {
+    "full_name": "stuxnet999/MemLabs",
+    "stars": 1944,
+    "lang": "Shell",
+    "desc": "Educational, CTF-styled labs for individuals interested in Memory Forensics",
+    "url": "https://github.com/stuxnet999/MemLabs",
+    "updated": "2021-03-08"
+   },
+   {
+    "full_name": "microsoft/avml",
+    "stars": 1138,
+    "lang": "Rust",
+    "desc": "AVML - Acquire Volatile Memory for Linux",
+    "url": "https://github.com/microsoft/avml",
+    "updated": "2026-11-27"
+   },
+   {
+    "full_name": "JLospinoso/gargoyle",
+    "stars": 917,
+    "lang": "Python",
+    "desc": "Historical Windows temporal memory-state research artifact for studying time-bound memory observations, validation limits, and defensive visibility.",
+    "url": "https://github.com/JLospinoso/gargoyle",
+    "updated": "2026-05-15"
+   },
+   {
+    "full_name": "hasherezade/mal_unpack",
+    "stars": 848,
+    "lang": "C",
+    "desc": "Dynamic unpacker based on PE-sieve",
+    "url": "https://github.com/hasherezade/mal_unpack",
+    "updated": "2026-11-08"
+   },
+   {
+    "full_name": "LETHAL-FORENSICS/MemProcFS-Analyzer",
+    "stars": 766,
+    "lang": "PowerShell",
+    "desc": "MemProcFS-Analyzer - Automated Forensic Analysis of Windows Memory Dumps for DFIR",
+    "url": "https://github.com/LETHAL-FORENSICS/MemProcFS-Analyzer",
+    "updated": "2026-11-12"
+   },
+   {
+    "full_name": "swwwolf/wdbgark",
+    "stars": 642,
+    "lang": "C++",
+    "desc": "WinDBG Anti-RootKit Extension",
+    "url": "https://github.com/swwwolf/wdbgark",
+    "updated": "2020-07-29"
+   }
+  ]
+ },
+ "\"trap frame\" hijack windows": {
+  "total": 0,
+  "items": []
+ },
+ "apc injection kernel windows": {
+  "total": 4,
+  "items": [
+   {
+    "full_name": "ZYS-Create1024/APC-Injector",
+    "stars": 9,
+    "lang": "C++",
+    "desc": "Kernel APC Injection Example (with Whitelist System) 内核APC注入示例(带白名单系统)",
+    "url": "https://github.com/ZYS-Create1024/APC-Injector",
+    "updated": "2026-10-17"
+   },
+   {
+    "full_name": "eltavine/UserDrivenKernelAgent",
+    "stars": 4,
+    "lang": "C",
+    "desc": "Windows kernel-mode minifilter driver providing process monitoring, memory inspection, filesystem/registry access control with user-mode approval workflows, DLL injection (APC + manual map), hardware ",
+    "url": "https://github.com/eltavine/UserDrivenKernelAgent",
+    "updated": "2026-03-26"
+   },
+   {
+    "full_name": "Leksa667/LKS-Driver-Kernel-APC-Input-Injection-CS2",
+    "stars": 3,
+    "lang": "C++",
+    "desc": "A Windows kernel driver that demonstrates input simulation via APC injection. It sets up shared memory with a target process and queues APCs to call NtUserSendInput for mouse movement.",
+    "url": "https://github.com/Leksa667/LKS-Driver-Kernel-APC-Input-Injection-CS2",
+    "updated": "2026-11-15"
+   },
+   {
+    "full_name": "Malware-Analysis-Division/kernel-injector",
+    "stars": 2,
+    "lang": null,
+    "desc": "Simple Windows-x64 kernel injection. It works via forcing queueing APC",
+    "url": "https://github.com/Malware-Analysis-Division/kernel-injector",
+    "updated": "2025-08-21"
+   }
+  ]
+ },
+ "\"user apc\" queue injection": {
+  "total": 3,
+  "items": [
+   {
+    "full_name": "NyaMeeEain/QueueUserAPC",
+    "stars": 2,
+    "lang": "C++",
+    "desc": "QueueUserAPC Process Injection with XOR Decrypt & Encrypt.",
+    "url": "https://github.com/NyaMeeEain/QueueUserAPC",
+    "updated": "2023-08-07"
+   },
+   {
+    "full_name": "lemmyz4n3771/QueueUserAPC-ProcInjection",
+    "stars": 0,
+    "lang": "C#",
+    "desc": "Process injection via QueueUserAPC",
+    "url": "https://github.com/lemmyz4n3771/QueueUserAPC-ProcInjection",
+    "updated": "2023-08-28"
+   },
+   {
+    "full_name": "Ny4rl4thot3p/NimQueueUserAPCInjector",
+    "stars": 0,
+    "lang": "Nim",
+    "desc": "This Nim programming language repository demonstrates a Windows shellcode injection technique using the QueueUserAPC function. ",
+    "url": "https://github.com/Ny4rl4thot3p/NimQueueUserAPCInjector",
+    "updated": "2023-12-18"
+   }
+  ]
+ },
+ "vmi \"call function\" guest": {
+  "total": 0,
+  "items": []
+ },
+ "vmrun guest operations": {
+  "total": 1,
+  "items": [
+   {
+    "full_name": "anatsheh84/vmware-fusion-mcp-server",
+    "stars": 0,
+    "lang": "JavaScript",
+    "desc": "MCP server for managing VMware Fusion virtual machines via the vmrun CLI. Control VMs, snapshots, and guest operations from Claude or any MCP client.",
+    "url": "https://github.com/anatsheh84/vmware-fusion-mcp-server",
+    "updated": "2026-03-04"
+   }
+  ]
+ },
+ "open-vm-tools": {
+  "total": 159,
+  "items": [
+   {
+    "full_name": "vmware/open-vm-tools",
+    "stars": 2698,
+    "lang": "C",
+    "desc": "Official repository of VMware open-vm-tools project",
+    "url": "https://github.com/vmware/open-vm-tools",
+    "updated": "2026-11-25"
+   },
+   {
+    "full_name": "leonardw/synology-open-vm-tools",
+    "stars": 107,
+    "lang": "Makefile",
+    "desc": "VMware Tools for Synology DSM",
+    "url": "https://github.com/leonardw/synology-open-vm-tools",
+    "updated": "2022-12-07"
+   },
+   {
+    "full_name": "Vateron-Media/XC_VM",
+    "stars": 104,
+    "lang": "PHP",
+    "desc": "XC_VM - open, transparent, and community-first. IPTV backend tools with integrated runtime environment.",
+    "url": "https://github.com/Vateron-Media/XC_VM",
+    "updated": "2026-11-29"
+   },
+   {
+    "full_name": "FlipForensics/AIFT",
+    "stars": 69,
+    "lang": "Python",
+    "desc": "AIFT is a GUI, CLI, REST API, and MCP tool that helps DFIR analysts get oriented quickly. Point it at disk images, VM images, forensic archives, or triage packages; AIFT discovers what can be opened, ",
+    "url": "https://github.com/FlipForensics/AIFT",
+    "updated": "2026-06-13"
+   },
+   {
+    "full_name": "fangli/openwrt-vm-tools",
+    "stars": 61,
+    "lang": "Makefile",
+    "desc": "vmware tools open-vm-tools for OpenWRT, segfault and crashes free😊😊",
+    "url": "https://github.com/fangli/openwrt-vm-tools",
+    "updated": "2019-01-23"
+   },
+   {
+    "full_name": "AuxXxilium/synology-dsm-open-vm-tools",
+    "stars": 38,
+    "lang": "Makefile",
+    "desc": "Open VM Tools for DSM 7.x",
+    "url": "https://github.com/AuxXxilium/synology-dsm-open-vm-tools",
+    "updated": "2024-09-08"
+   },
+   {
+    "full_name": "Grandma-Betty/synology-dsm-open-vm-tools",
+    "stars": 37,
+    "lang": "Assembly",
+    "desc": "",
+    "url": "https://github.com/Grandma-Betty/synology-dsm-open-vm-tools",
+    "updated": "2022-02-17"
+   },
+   {
+    "full_name": "yale-wp/docker-xpenology-open-vm-tools",
+    "stars": 36,
+    "lang": "Shell",
+    "desc": "A Docker container to run open-vm-tools on a Xpenology DSM running on VMware ESXi.",
+    "url": "https://github.com/yale-wp/docker-xpenology-open-vm-tools",
+    "updated": "2017-09-15"
+   }
+  ]
+ },
+ "vmware escape CVE": {
+  "total": 1,
+  "items": [
+   {
+    "full_name": "ze0r/vmware-escape-CVE-2023-20872-poc",
+    "stars": 28,
+    "lang": "C",
+    "desc": "",
+    "url": "https://github.com/ze0r/vmware-escape-CVE-2023-20872-poc",
+    "updated": "2024-07-19"
+   }
+  ]
+ },
+ "anti-vm detection vmware": {
+  "total": 10,
+  "items": [
+   {
+    "full_name": "hzqst/VmwareHardenedLoader",
+    "stars": 2432,
+    "lang": "C++",
+    "desc": "Vmware Hardened VM detection mitigation loader (anti anti-vm)",
+    "url": "https://github.com/hzqst/VmwareHardenedLoader",
+    "updated": "2026-10-31"
+   },
+   {
+    "full_name": "NotRequiem/VMAware",
+    "stars": 1532,
+    "lang": "C++",
+    "desc": "State-of-the-art virtual machine detection",
+    "url": "https://github.com/NotRequiem/VMAware",
+    "updated": "2026-11-22"
+   },
+   {
+    "full_name": "void-stack/Hypervisor-Detection",
+    "stars": 161,
+    "lang": "C++",
+    "desc": "Detects virtual machines and malware analysis environments",
+    "url": "https://github.com/void-stack/Hypervisor-Detection",
+    "updated": "2022-10-18"
+   },
+   {
+    "full_name": "at0m-b0mb/VMware-Hidden-Mode",
+    "stars": 46,
+    "lang": "PowerShell",
+    "desc": "VMware stealth patcher to defeat VM detection in malware analysis labs — patches VMX config and guest VM for anti-anti-VM evasion",
+    "url": "https://github.com/at0m-b0mb/VMware-Hidden-Mode",
+    "updated": "2026-10-03"
+   },
+   {
+    "full_name": "aviadyifrah/anti-anti-vm-detection-dll",
+    "stars": 38,
+    "lang": "C++",
+    "desc": "anti anti vm dll, used to hide VMWare characteristics as files, processes, services, registry values",
+    "url": "https://github.com/aviadyifrah/anti-anti-vm-detection-dll",
+    "updated": "2018-09-03"
+   },
+   {
+    "full_name": "cev-api/vm-detect",
+    "stars": 16,
+    "lang": "Python",
+    "desc": "VMDetect is a Python based Windows VM detection and environment forensics tool that reads ACPI/SMBIOS firmware tables and system artifacts to expose virtual machines, even if people try to hide them!",
+    "url": "https://github.com/cev-api/vm-detect",
+    "updated": "2026-07-14"
+   },
+   {
+    "full_name": "sv-00/Undetectable-Malware-Analysis-Lab",
+    "stars": 9,
+    "lang": null,
+    "desc": "A stealthy malware analysis lab hardened against anti-VM detection, using VMware Workstation Pro with spoofed hardware identifiers and security bypass techniques.",
+    "url": "https://github.com/sv-00/Undetectable-Malware-Analysis-Lab",
+    "updated": "2025-02-16"
+   },
+   {
+    "full_name": "284696920qqm/hzqstm",
+    "stars": 1,
+    "lang": null,
+    "desc": "Vmware Hardened VM detection mitigation loader (anti anti-vm)",
+    "url": "https://github.com/284696920qqm/hzqstm",
+    "updated": "2022-03-18"
+   }
+  ]
+ },
+ "qemu introspection hook": {
+  "total": 0,
+  "items": []
+ },
+ "hvmi": {
+  "total": 26,
+  "items": [
+   {
+    "full_name": "bitdefender/hvmi",
+    "stars": 687,
+    "lang": "C",
+    "desc": "Hypervisor Memory Introspection Core Library",
+    "url": "https://github.com/bitdefender/hvmi",
+    "updated": "2026-06-02"
+   },
+   {
+    "full_name": "bitdefender/hvmi-blog",
+    "stars": 5,
+    "lang": "Ruby",
+    "desc": "A place where the HVMI team writes about memory introspection and other fun stuff.",
+    "url": "https://github.com/bitdefender/hvmi-blog",
+    "updated": "2023-06-28"
+   },
+   {
+    "full_name": "mdontu/kvmi-templates",
+    "stars": 3,
+    "lang": "Shell",
+    "desc": "Packer templates for experimenting with KVMI and HVMI",
+    "url": "https://github.com/mdontu/kvmi-templates",
+    "updated": "2020-09-10"
+   },
+   {
+    "full_name": "ICLASS-SFA/amazon_hvmixing",
+    "stars": 1,
+    "lang": "Jupyter Notebook",
+    "desc": "Amazon horizontal vorticity mixing parameterization analysis",
+    "url": "https://github.com/ICLASS-SFA/amazon_hvmixing",
+    "updated": "2023-07-25"
+   },
+   {
+    "full_name": "joogpu95c0/hvmi",
+    "stars": 0,
+    "lang": null,
+    "desc": "content",
+    "url": "https://github.com/joogpu95c0/hvmi",
+    "updated": "2026-09-23"
+   },
+   {
+    "full_name": "pierceheather089/hvmi",
+    "stars": 0,
+    "lang": null,
+    "desc": "content",
+    "url": "https://github.com/pierceheather089/hvmi",
+    "updated": "2026-10-08"
+   },
+   {
+    "full_name": "evanslisa786/hvmi",
+    "stars": 0,
+    "lang": null,
+    "desc": "content",
+    "url": "https://github.com/evanslisa786/hvmi",
+    "updated": "2026-10-08"
+   },
+   {
+    "full_name": "martinjennifer9/hvmi",
+    "stars": 0,
+    "lang": null,
+    "desc": "content",
+    "url": "https://github.com/martinjennifer9/hvmi",
+    "updated": "2026-09-23"
+   }
+  ]
+ },
+ "vmprobe": {
+  "total": 6,
+  "items": [
+   {
+    "full_name": "vmprobe/vmprobe",
+    "stars": 35,
+    "lang": "Perl",
+    "desc": "The control panel for your cloud's memory",
+    "url": "https://github.com/vmprobe/vmprobe",
+    "updated": "2016-06-24"
+   },
+   {
+    "full_name": "Hengliy/VMProber",
+    "stars": 16,
+    "lang": "C++",
+    "desc": "protect virtual machine platform power by Libvmi",
+    "url": "https://github.com/Hengliy/VMProber",
+    "updated": "2018-02-20"
+   },
+   {
+    "full_name": "gdagil/vmprober",
+    "stars": 2,
+    "lang": "Go",
+    "desc": "Network connectivity and service availability prober with WAL-backed metrics export to VictoriaMetrics",
+    "url": "https://github.com/gdagil/vmprober",
+    "updated": "2026-10-10"
+   },
+   {
+    "full_name": "Adriel-z/vmprobe",
+    "stars": 0,
+    "lang": "JavaScript",
+    "desc": "VMProbe —— 单台云服务器的虚拟机探针：DSH 主控端插件 + Linux 协从端（受控动作 + 审批 + 审计链）",
+    "url": "https://github.com/Adriel-z/vmprobe",
+    "updated": "2026-09-16"
+   },
+   {
+    "full_name": "vmprobe/simulations",
+    "stars": 0,
+    "lang": "Perl",
+    "desc": "Simulations with vmprobe",
+    "url": "https://github.com/vmprobe/simulations",
+    "updated": "2016-03-16"
+   },
+   {
+    "full_name": "jacquetpi/vmprobe",
+    "stars": 0,
+    "lang": "C++",
+    "desc": "",
+    "url": "https://github.com/jacquetpi/vmprobe",
+    "updated": "2023-11-10"
+   }
+  ]
+ },
+ "virtuoso introspection": {
+  "total": 0,
+  "items": []
+ },
+ "process memory read write windows driver": {
+  "total": 15,
+  "items": [
+   {
+    "full_name": "kkent030315/evil-mhyprot-cli",
+    "stars": 357,
+    "lang": "C++",
+    "desc": "A PoC for Mhyprot2.sys vulnerable driver that allowing read/write memory in kernel/user via unprivileged user process.",
+    "url": "https://github.com/kkent030315/evil-mhyprot-cli",
+    "updated": "2021-07-03"
+   },
+   {
+    "full_name": "chrisneagu/FTC-Skystone-Dark-Angels-Romania-2020",
+    "stars": 328,
+    "lang": "Java",
+    "desc": "NOTICE This repository contains the public FTC SDK for the SKYSTONE (2019-2020) competition season. If you are looking for the current season's FTC SDK software, please visit the new and permanent hom",
+    "url": "https://github.com/chrisneagu/FTC-Skystone-Dark-Angels-Romania-2020",
+    "updated": "2024-04-12"
+   },
+   {
+    "full_name": "N30nHaCkZ/linux",
+    "stars": 27,
+    "lang": null,
+    "desc": "  Linux kernel release 3.x <http://kernel.org/>  These are the release notes for Linux version 3.  Read them carefully, as they tell you what this is all about, explain how to install the kernel, and ",
+    "url": "https://github.com/N30nHaCkZ/linux",
+    "updated": "2021-07-14"
+   },
+   {
+    "full_name": "antoncn/hkdrv",
+    "stars": 17,
+    "lang": "C",
+    "desc": "Windows kernel drivers include process read/write, protection, termination, memory allocation and release, and forced file deletion.",
+    "url": "https://github.com/antoncn/hkdrv",
+    "updated": "2026-02-14"
+   },
+   {
+    "full_name": "hypervis0r/ReadWriteProcessMemoryDriver",
+    "stars": 13,
+    "lang": "C",
+    "desc": "A simple windows driver that can read and write to process memory from kernel mode",
+    "url": "https://github.com/hypervis0r/ReadWriteProcessMemoryDriver",
+    "updated": "2021-08-31"
+   },
+   {
+    "full_name": "ovxrfl0w/erebus",
+    "stars": 10,
+    "lang": "Rust",
+    "desc": "A Proof-of-Concept Windows Kernel driver written in Rust. Uses windows-drivers-rs and MmCopyVirtualMemory to perform safe arbitrary process memory reads/writes, accompanied by a CLI client.",
+    "url": "https://github.com/ovxrfl0w/erebus",
+    "updated": "2025-12-08"
+   },
+   {
+    "full_name": "PatchRequest/Medusa",
+    "stars": 6,
+    "lang": "Rust",
+    "desc": "A proof-of-concept (POC) Windows kernel driver written in Rust, designed as a game cheating framework. Medusa provides arbitrary read/write access to any process's memory from kernel space via a simpl",
+    "url": "https://github.com/PatchRequest/Medusa",
+    "updated": "2026-05-18"
+   },
+   {
+    "full_name": "segura2010/uwudrv",
+    "stars": 4,
+    "lang": "Rust",
+    "desc": "Windows Kernel Driver + bootkit to support user processes to read/write memory (specially developed to support game cheats)",
+    "url": "https://github.com/segura2010/uwudrv",
+    "updated": "2025-10-08"
+   }
+  ]
+ }
+}

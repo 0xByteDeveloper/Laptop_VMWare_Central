@@ -1,0 +1,673 @@
+Repo'yu yeniden inceledim. Bu kez doğrudan GitHub'daki kaynak kodlara, `Yöntemler.md`, `CE_GUARD.md`, `vg_kernel.cpp`, `vg_handles.cpp`, `calluser.cpp` ve MovePlayer deney raporuna baktım.
+
+Öncelikle iki önemli düzeltmem var:
+
+1. Önceki açıklamadaki **ObRegisterCallbacks için mutlaka ayrı bir driver image gerekir** hükmü fazla kesin ve teknik olarak eksik.
+2. **SSDT kancasının ObRegisterCallbacks ile aynı gözlem gücüne sahip olduğu** iddiası doğru değil. Repo'nun kendisi bunun aksini gösteren bir deney içeriyor.
+
+Senin istediğin sistemin temelini oluşturan şey ise gerçekten mümkün: Host üzerinde çalışan, guest'e driver veya agent kurmayan bir VMI motoru.
+
+## **1. Repo gerçekte neyi başarmış?**
+
+
+
+Kaynak kodda belgelenmiş
+
+**Agentless VMI**
+
+
+
+README ve METHODS dosyasındaki mimari şu:
+
+**HOST — Windows 10**
+
+`vmxgate.exe`
+
+Ring 3 / C++ / SeDebugPrivilege
+
+**VMware — vmware-vmx.exe**
+
+Host adres alanındaki .vmem eşlemesi
+
+**GUEST — Windows 10 RAM**
+
+Kernel, process, thread, handle, PEB, TEB, VAD
+
+Repo'daki `METHODS.md`, açıkça şunları tarif ediyor:
+
+- Host'tan `vmware-vmx.exe` sürecine bağlanılması.
+- `.vmem` destekli fiziksel RAM eşlemesinin bulunması.
+- `ReadProcessMemory` ve `WriteProcessMemory` ile guest RAM'inin okunup değiştirilmesi.
+- DTB kullanılarak guest virtual address ile guest physical address arasında dönüşüm yapılması.
+- EPROCESS, ETHREAD, PEB ve handle tablolarının host üzerinde çözülmesi.
+
+Yani guest'in Windows API'sini kullanmadan, onun bellek yapılarını dışarıdan inceliyorsun.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://raw.githubusercontent.com\&sz=32)
+
+GitHub+2
+
+
+
+### **Daha da önemlisi: Kod çalıştırma da denenmiş**
+
+Repo'daki `MovePlayer_Deney_Raporu_29112026.md` dosyasında çok önemli bir deney var.
+
+Kullanıcının kendi test programı `Test_64.exe` üzerinde:
+
+- Guest RAM'den programın PE imajı okunmuş.
+- `MovePlayer` fonksiyonunun adresi çözülmüş.
+- Oyunun çalışması sırasında skor belleğe doğrudan yazılmış ve 9999 yapılmış.
+- Fonksiyon host tarafından tetiklenmiş.
+- Oyuncunun konum ve skor değişiklikleri guest RAM üzerinden doğrulanmış.
+
+Ayrıca `explorer.exe` içindeki mevcut bir thread kullanılarak `WinExec` çağrılmış ve test programı guest içerisinde başlatılmış.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://raw.githubusercontent.com\&sz=32)
+
+GitHub+1
+
+
+
+**Bu şu anlama geliyor:** Host Ring 3'te çalışan aracın, guest Ring 0 ve Ring 3 bellek alanlarını okuyabilmesi ve belirli koşullarda guest içerisinde kod yürütülmesini sağlayabilmesi gerçekçi bir yaklaşım.
+
+Fakat bu, VMware'in VMX root katmanını kontrol ettiğimiz anlamına gelmiyor. Repo da bunu açıkça ayırıyor.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://raw.githubusercontent.com\&sz=32)
+
+GitHub+1
+
+
+
+## **2. ObRegisterCallbacks konusundaki önceki açıklamayı düzeltiyorum**
+
+Önce Microsoft'un resmi şartına bakalım.
+
+Microsoft dokümantasyonunda:
+
+`ObRegisterCallbacks`
+
+için şu hata tanımlanıyor:
+
+`STATUS_ACCESS_DENIED`
+
+Açıklaması:
+
+**Callback routines do not reside in a signed kernel binary image.**&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://learn.microsoft.com\&sz=32)
+
+Microsoft Learn
+
+
+
+Burada önemli bir ayrıntı var.
+
+Microsoft dokümantasyonu doğrudan şunu söylemiyor:
+
+"Callback mutlaka senin oluşturduğun ayrı bir `.sys` dosyasının içinde bulunmalıdır."
+
+Söylediği, callback fonksiyonlarının imzalı kernel binary image içerisinde bulunması gerektiği.
+
+### **Bizim repo açısından kritik fark**
+
+`vg_kernel.cpp` içerisinde kernel mağarası şu şekilde seçiliyor:
+
+- `ntoskrnl.exe` imajı bulunuyor.
+- `.text` bölümünün sonunda kullanılmayan alan aranıyor.
+- Özel stub bu bölgeye yazılıyor.
+- SSDT girdisi bu stub'a yönlendiriliyor.
+
+Kaynakta bunun karşılığı `kkFindKernelCave` ve guard kurulum mekanizmasıdır.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://raw.githubusercontent.com\&sz=32)
+
+GitHub+1
+
+
+
+Bu nedenle önceki açıklamadaki şu çıkarım:
+
+> Stub, PsLoadedModuleList içerisinde ayrı bir driver olarak bulunmuyor; o yüzden ObRegisterCallbacks kesinlikle reddeder.
+
+tek başına geçerli bir ret gerekçesi değil.
+
+Çünkü burada callback adresini bağımsız bir kernel pool tahsisinde değil, mevcut `ntoskrnl.exe` imajının içinde konumlandırmak teorik olarak mümkündür.
+
+Windows'un callback doğrulaması, fonksiyon adresinin hangi yüklü imajla ilişkilendirildiğini ve o imajın doğrulama durumunu dikkate alır. Bu davranışın iç mekanizması üzerine yapılan tersine mühendislik araştırmaları da `MmVerifyCallbackFunctionCheckFlags` ve loader imaj kayıtlarını inceliyor.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://revers.engineering\&sz=32)
+
+Reverse Engineering+1
+
+
+
+Önemli düzeltme
+
+**Driver yüklemeden ObRegisterCallbacks kullanılması teorik olarak kategorik biçimde imkânsız değildir.**
+
+Ancak şu ayrımı yapmalıyız:
+
+| İddia                                                        | Durum                    |
+| ------------------------------------------------------------ | ------------------------ |
+| Host'tan guest kernel belleğine yazmak                       | Repo'da mevcut           |
+| Guest Ring 0'da özel kod çalıştırmak                         | CE-GUARD ile belgelenmiş |
+| Kernel imajının içinde özel kod bulundurmak                  | Repo'da mevcut           |
+| Bu kodu ObRegisterCallbacks callback'i olarak kabul ettirmek | Henüz kanıtlanmamış      |
+| ObRegisterCallbacks kayıt işlemini başarılı tamamlamak       | Repo'da kanıt göremedim  |
+| Gerçek process handle create/duplicate callback'lerini almak | Repo'da kanıt göremedim  |
+
+Yani önceki cevabımdaki kesin imkânsızlık iddiasını geri alıyorum. Fakat repo'da ObRegisterCallbacks'in başarıyla kaydedildiğini gösteren bir test yok. İncelediğim `vg_kernel.cpp` içerisinde de `ObRegisterCallbacks` çağrısı bulunmuyor.
+
+**Bunu Windows 10 1909'un kullandığın tam build'inde ayrıca doğrulamak gerekiyor.**
+
+## **3. SSDT kancası ObRegisterCallbacks ile aynı mı?**
+
+Hayır. Burada repo'nun kendisi çok önemli bir sınırı ortaya çıkarmış.
+
+CE-GUARD, `NtOpenProcess` sistem çağrısını hedefliyor.
+
+Ancak `CE_GUARD.md` dosyasının 30 Kasım 2026 tarihli güncellemesinde şu deney açıklanıyor:
+
+Cheat Engine 7.3, kernel-mode OpenProcess seçeneğini kullandığında `DBK64` / `cedriver64` sürücüsü üzerinden işlem yapıyor.
+
+Dolayısıyla beklenen `NtOpenProcess` syscall'i oluşmuyor ve SSDT kancası bunu göremiyor.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://raw.githubusercontent.com\&sz=32)
+
+GitHub
+
+
+
+Bu çok önemli.
+
+İki tekniğin farkı:
+
+| Özellik                                       | SSDT NtOpenProcess      | ObRegisterCallbacks                     |
+| --------------------------------------------- | ----------------------- | --------------------------------------- |
+| NtOpenProcess girişini gözleme                | Evet                    | Dolaylı                                 |
+| Process handle oluşturma                      | Belirli syscall yolunda | Evet                                    |
+| Process handle kopyalama                      | Doğrudan kapsamı değil  | Evet                                    |
+| Thread handle oluşturma                       | Doğrudan kapsamı değil  | Evet                                    |
+| Kernel tarafından başlatılan handle işlemleri | Kapsam sınırlı          | İlgili Object Manager işlemlerinde evet |
+| Her türlü kernel memory erişimi               | Hayır                   | Hayır                                   |
+
+Ob callbacks de tüm kernel işlemlerini gözetleyen sihirli bir mekanizma değildir. Belirli nesne türlerine yönelik handle oluşturma ve kopyalama işlemlerini gözlemler.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://learn.microsoft.com\&sz=32)
+
+Microsoft Learn+1
+
+
+
+Dolayısıyla senin VMI sisteminde iki farklı gözlem mekanizmasını ayrı tutmak gerekiyor.
+
+## **4. Şimdi senin 1–7 soruların**
+
+Burada üç ayrı kavramı birbirinden ayırmamız gerekiyor:
+
+- Guest içerisinde bir fonksiyon çağırmak.
+- Guest içerisinde process handle elde etmek.
+- Host'tan guest belleğini doğrudan okumak ve değiştirmek.
+
+Bunlar birbirinin alternatifi değil. Bazıları birlikte kullanılabilir, bazıları ise farklı yürütme bağlamlarına ihtiyaç duyar.
+
+### **1. VMware process'ine etki ederek guest içinde thread oluşturmak**
+
+Kısmen mevcut yöntemimizle mümkün
+
+Öncelikle iki tür thread var:
+
+- Host Windows'taki `vmware-vmx.exe` thread'leri.
+- Guest Windows içerisindeki process thread'leri.
+
+Host'ta `vmware-vmx.exe` üzerine `CreateRemoteThread` uygulamak, guest'e thread oluşturmaz. Host sürecinde yeni thread oluşturur.
+
+Ama senin repo'da kullandığın yöntem farklı.
+
+`calluser.cpp` dosyasında:
+
+- Guest'in mevcut thread'leri inceleniyor.
+- Bir thread'e ait trap frame belirleniyor.
+- Guest belleğine kod yerleştiriliyor.
+- Mevcut thread'in yürütme durumu değiştirilerek guest'te fonksiyon çağrılması sağlanıyor.
+
+Yani yeni thread oluşturmadan mevcut thread üzerinden fonksiyon çağırma gerçekleştirilmiş.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://raw.githubusercontent.com\&sz=32)
+
+GitHub+1
+
+
+
+**Önemli:** User-mode thread her zaman bir process'e aittir. Dolayısıyla process'ten tamamen bağımsız bir user-mode thread oluşturmak Windows'un normal thread modelinde mümkün değildir.
+
+### **2. Programa bağlı olmadan OpenProcess çağırmak**
+
+Burada iki farklı anlamı ayıralım.
+
+**A. Host'taki C++ programımızdan OpenProcess çağırmak**
+
+```
+OpenProcess(...);
+```
+
+Bu, host Windows'taki bir process için handle oluşturur.
+
+Örneğin `vmware-vmx.exe` için host handle alırsın. Guest'teki `notepad.exe` için almazsın.
+
+**B. Guest Windows'un içinde OpenProcess çağırmak**
+
+Bu ise mümkündür.
+
+Ancak çağrı guest Windows'un user-mode veya kernel-mode yürütme bağlamında gerçekleşmelidir.
+
+Örneğin guest'teki `explorer.exe` içindeki bir thread üzerinden fonksiyon çağırırsan, OpenProcess işlemi explorer'ın guest process bağlamında gerçekleşir.
+
+Bu durumda handle explorer'ın guest handle tablosuna eklenir.
+
+Dolayısıyla:
+
+**OpenProcess'in çağrıldığı programdan bağımsız bir guest handle elde etmek diye bir şey yok. Handle mutlaka bir owner process'e aittir.**
+
+### **3. Guest içinde program üretip OpenProcess çağırmak**
+
+Mümkün
+
+Bu, ikinci yöntemin farklı bir uygulaması.
+
+Guest içerisinde çalışan bir process, başka bir process için OpenProcess çağırır.
+
+Örneğin:
+
+```
+Guest Windows
+
+explorer.exe
+    |
+    +---- OpenProcess()
+               |
+               +---- hedef.exe
+```
+
+Sonuçta elde edilen handle explorer'ın handle tablosuna kaydedilir.
+
+Repo'da `explorer.exe` üzerinden `WinExec` çağrılması, guest process bağlamında fonksiyon çalıştırabildiğinizi gösteren deneydir.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://raw.githubusercontent.com\&sz=32)
+
+GitHub+1
+
+
+
+Bu yöntem ile host'un doğrudan guest RAM'ine erişmesi aynı yöntem değildir.
+
+### **4. VMware RAM'inden programın handle'ını almak veya duplicate etmek**
+
+Burası senin projen açısından çok önemli.
+
+Repo'da bunun için zaten:
+
+`vmxgate/src/core/vg_handles.cpp`
+
+dosyası bulunuyor.
+
+Bu dosyanın yaptığı iş:
+
+1. Hedef EPROCESS nesnesini bulmak.
+2. `EPROCESS.ObjectTable` alanını çözümlemek.
+3. Handle tablolarını okumak.
+4. Sıkıştırılmış nesne adreslerini çözümlemek.
+5. Object Header üzerinden nesne tipini belirlemek.
+6. Handle nesnelerini ve ilgili erişim bilgilerini listelemek.
+
+Kaynak kod bu işlemleri `VgDumpHandles2` fonksiyonunda gerçekleştiriyor.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://raw.githubusercontent.com\&sz=32)
+
+GitHub+2
+
+
+
+Ama iki farklı şey var:
+
+**Handle tablosunu okumak**
+
+Repo'da mevcut
+
+Guest'te bir handle'ın hangi nesneye işaret ettiğini, erişim bilgilerini ve tipini çözümlemek.
+
+**Gerçek handle duplicate etmek**
+
+Ayrı bir işlem
+
+Guest Windows içerisinde Object Manager üzerinden yeni bir handle oluşturmak ve bunu başka bir process'in handle tablosuna yerleştirmek.
+
+Handle tablosundaki bir girdiyi okuyabilmek, onu başka process'in kullanabileceği geçerli bir Windows handle'ına dönüştürmez.
+
+Windows'un normal mekanizması `DuplicateHandle` fonksiyonudur. Bu işlem, handle'ı başka bir process'in bağlamında kullanılabilecek şekilde çoğaltır.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://learn.microsoft.com\&sz=32)
+
+Microsoft Learn+1
+
+
+
+### **5. KeAttachProcess ile almak mı?**
+
+Burada doğru kavram `KeStackAttachProcess`.
+
+Microsoft'un tanımına göre bu fonksiyon, mevcut kernel thread'ini hedef process'in address space'ine bağlar.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://learn.microsoft.com\&sz=32)
+
+Microsoft Learn+1
+
+
+
+Şöyle düşün:
+
+```
+Guest Windows Kernel
+        |
+        v
+Kernel Thread
+        |
+        v
+KeStackAttachProcess
+        |
+        v
+Target Process Address Space
+        |
+        v
+Virtual Memory
+```
+
+Ancak bu mekanizma:
+
+- Host Windows'taki bir thread'i guest'e bağlamaz.
+- Host'taki bir HANDLE değerini guest'e dönüştürmez.
+- Tek başına process handle oluşturmaz.
+
+Guest kernel içerisinde çalışan bir thread'in adres uzayını değiştirmesidir.
+
+Senin agentless VMI sisteminde ise alternatifimiz var:
+
+**DTB üzerinden doğrudan adres çevirisi.**
+
+Dolayısıyla guest process'in belleğini okumak için `KeStackAttachProcess` çağırmak zorunda değiliz.
+
+### **6. Guest'teki handle'ı laptopta kullanabilir miyiz?**
+
+Doğrudan kullanılamaz
+
+Bunun sebebi Windows'un handle modelidir.
+
+Örnek:
+
+```
+GUEST Windows
+    |
+    +-- explorer.exe
+    |      HANDLE 0x120
+    |
+    +-- test.exe
+           HANDLE 0x250
+
+HOST Windows
+    |
+    +-- Monitor.exe
+           HANDLE 0x120
+```
+
+Guest'teki `0x120` ile host'taki `0x120` aynı handle değildir.
+
+Bunlar farklı Windows kernel'lerinin ve farklı process handle tablolarının içindeki değerlerdir.
+
+Dolayısıyla host C++ uygulamasında:
+
+```
+ReadProcessMemory(
+    guestHandle,
+    address,
+    buffer,
+    size,
+    &bytesRead
+);
+```
+
+yapamazsın. Çünkü `guestHandle` host Windows tarafından tanınan bir process handle değildir.
+
+`KeStackAttachProcess` kullanmış olman da bunu değiştirmez.
+
+**Ama önemli bir alternatif var:** Handle'a hiç ihtiyacın olmayabilir.
+
+## **5. Asıl istediğin mimari: Handle almadan process belleğini kontrol etmek**
+
+Bence projenin en önemli bölümü burası.
+
+Senin yedinci seçeneğin, repo'nun zaten gerçekleştirdiği mimariye karşılık geliyor.
+
+Repo'nun temel yaklaşımı
+
+**Host → VMI → Guest Process Memory**
+
+Şöyle:
+
+**HOST: Monitor.exe**
+
+C++ uygulaman
+
+**vmware-vmx.exe**
+
+Guest RAM eşlemesi
+
+Host üzerinden fiziksel RAM okuma/yazma
+
+**Guest Kernel**
+
+EPROCESS / ETHREAD
+
+DirectoryTableBase / ObjectTable
+
+**Guest Process**
+
+PID → EPROCESS → DTB → Virtual Address
+
+**Guest Process Memory**
+
+PEB / TEB / DLL / Heap / Stack / Data / Code
+
+Handle gerekmiyor
+
+Guest Agent gerekmiyor
+
+Guest Driver gerekmiyor
+
+### **İşlem sırası nedir?**
+
+Örnek olarak guest Windows içerisindeki `Test_64.exe` prosesini düşünelim.
+
+**1. Process'i buluyoruz.**
+
+Guest RAM üzerinden EPROCESS yapısını tespit ediyoruz.
+
+**2. Process'in DTB değerini buluyoruz.**
+
+Bu değer, o process'in sanal adres alanını fiziksel belleğe çevirmemizi sağlar.
+
+**3. İstenen adresi belirliyoruz.**
+
+Örneğin test programının:
+
+- PEB adresi.
+- DLL adresleri.
+- Global değişkenleri.
+- Heap bölgeleri.
+- Stack bölgeleri.
+- Kod bölgesi.
+
+**4. Guest virtual address'i fiziksel adrese çeviriyoruz.**
+
+```
+Process Virtual Address
+          |
+          v
+DirectoryTableBase
+          |
+          v
+Page Table Walk
+          |
+          v
+Guest Physical Address
+          |
+          v
+VMware .vmem Mapping
+          |
+          v
+Host Memory Address
+```
+
+**5. Host tarafındaki C++ uygulaman veri okuyor veya yazıyor.**
+
+Burada Windows'un guest process handle sistemini kullanmıyorsun.
+
+Bu yaklaşım, repo'daki doğrudan skor değiştirme deneyinde kullanılmış.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://raw.githubusercontent.com\&sz=32)
+
+GitHub+1
+
+
+
+Önemli teknik not: Bu yazma işlemi `WriteProcessMemory` ile birebir aynı semantiğe sahip değil. Bellek sayfasının RAM'de bulunması, paging, copy-on-write, senkronizasyon ve eşzamanlı thread çalışması gibi ayrıntıları yönetmek gerekiyor.
+
+## **6. İki yöntemi birlikte kullanabilir miyiz?**
+
+Evet. Hatta ben böyle bir tasarım öneriyorum.
+
+| Özellik                     | Guest handle yöntemi            | Host VMI yöntemi                   |
+| --------------------------- | ------------------------------- | ---------------------------------- |
+| Guest OpenProcess           | Gerekli olabilir                | Gerekmiyor                         |
+| Guest handle                | Kullanılır                      | Gerekmiyor                         |
+| DuplicateHandle             | Kullanılabilir                  | Gerekmiyor                         |
+| Guest driver                | İhtiyaca göre                   | Gerekmiyor                         |
+| Guest Agent                 | İhtiyaca göre                   | Gerekmiyor                         |
+| RAM okuma                   | Windows API üzerinden           | Doğrudan fiziksel bellek üzerinden |
+| RAM değiştirme              | Windows API üzerinden           | Doğrudan fiziksel bellek üzerinden |
+| PEB / TEB                   | Guest API veya kernel üzerinden | Bellekten çözülür                  |
+| Host uygulamasından yönetim | Aracılı                         | Doğrudan                           |
+
+Bunların farkını iyi anlamak gerekiyor:
+
+- **Handle yöntemi:** Guest Windows'un kendi process erişim mekanizmasını kullanır.
+- **VMI yöntemi:** Guest Windows'un process erişim mekanizmasına ihtiyaç duymadan RAM'i inceler.
+
+İkisi aynı anda bir projede bulunabilir.
+
+Ancak host'taki uygulamanın guest handle'ı doğrudan kullanması mümkün değildir. VMI motoru kendi okuma/yazma arayüzünü sağlamalıdır.
+
+## **7. Ben senin projenin son halini nasıl tasarlardım?**
+
+Ben doğrudan `vmxgate` üzerine şu katmanları kurardım:
+
+# **VMX Central — Host Process Controller**
+
+Driverless mimari
+
+**1. VMX Memory Engine**
+
+Guest RAM erişimi
+
+`VmxMemoryReader`
+
+`VmxMemoryWriter`
+
+**2. Windows VMI Engine**
+
+Guest Windows yapılarını çözümleme
+
+`ProcessEnumerator`
+
+`ThreadEnumerator`
+
+`HandleTableParser`
+
+`PageTableWalker`
+
+**3. Process Memory Controller**
+
+PID ve guest virtual address üzerinden bellek işlemleri
+
+`ReadGuestMemory`
+
+`WriteGuestMemory`
+
+`EnumerateModules`
+
+`EnumerateRegions`
+
+**4. Guest Execution / Debug Layer**
+
+Kontrollü deneyler ve debugger entegrasyonu
+
+`KernelDebugger`
+
+`EventMonitor`
+
+`ExecutionObserver`
+
+**5. C++ GUI / JSON API**
+
+Guest PID, process bilgileri, bellek bölgeleri, handle tablosu ve olay geçmişi.
+
+Benim önerdiğim kullanım modeli şöyle olur:
+
+```
+// Konsept: Host tarafındaki kendi VMI API'miz.
+
+auto process = vmi.FindProcess("Test_64.exe");
+
+if (process.IsValid())
+{
+    auto peb = vmi.ReadPeb(process);
+    auto modules = vmi.EnumerateModules(process);
+
+    auto data = vmi.ReadMemory(
+        process,
+        targetAddress,
+        64
+    );
+
+    // Yalnızca kendi test programımızın kontrollü
+    // bellek alanlarında değişiklik yap.
+}
+```
+
+Buradaki `vmi` bizim oluşturacağımız C++ arayüzü. Bunlar repoda hazır fonksiyon isimleri olarak bulunmuyor.
+
+### **Son kararım**
+
+Senin 7 sorunun içerisinden asıl doğru yaklaşım **5 ve 7'nin VMI tarafındaki karşılığı**, yani guest kernel adres alanını ve EPROCESS/DTB yapılarını host'tan çözümlemek.
+
+Handle edinmek zorunda değilsin. Guest process belleğine erişmek için guest OpenProcess çağırmak zorunda değilsin.
+
+Hatta mevcut repo'daki `vg_handles.cpp` ve `calluser.cpp` birbirinden bağımsız iki yeteneği zaten gösteriyor: handle tablosunu analiz etmek ve mevcut guest thread bağlamında fonksiyon çağrısı gerçekleştirmek.
+
+**Ama kernel kontrolünü de doğru tanımlayalım:** Guest RAM'ine yazabilmek ve belirli kernel kodlarını çalıştırabilmek, guest kernel'in tüm mekanizmalarını kararlı, desteklenen ve sınırsız şekilde kontrol ettiğimiz anlamına gelmiyor. ObRegisterCallbacks için henüz ayrı bir başarı kanıtımız yok; ayrıca CE-GUARD'ın kernel-mode sürücüler karşısındaki sınırı belgelenmiş durumda.
+
+## **İncelediğim repo dosyaları**
+
+Kaynak kodları doğrudan açabilmen için:
+
+- [GitHub – Ana README](https://github.com/0xByteDeveloper/Laptop_VMWare_Central/blob/main/README.md?utm_source=chatgpt.com)
+- [Yöntemler.md](https://github.com/0xByteDeveloper/Laptop_VMWare_Central/blob/main/Y%C3%B6ntemler.md?utm_source=chatgpt.com)
+- [vg_kernel.cpp](https://github.com/0xByteDeveloper/Laptop_VMWare_Central/blob/main/vmxgate/src/core/vg_kernel.cpp?utm_source=chatgpt.com)
+- [vg_handles.cpp](https://github.com/0xByteDeveloper/Laptop_VMWare_Central/blob/main/vmxgate/src/core/vg_handles.cpp?utm_source=chatgpt.com)
+- [calluser.cpp](https://github.com/0xByteDeveloper/Laptop_VMWare_Central/blob/main/vmxgate/src/cli/calluser.cpp?utm_source=chatgpt.com)
+- [CE_GUARD.md](https://github.com/0xByteDeveloper/Laptop_VMWare_Central/blob/main/vmxgate/docs/CE_GUARD.md?utm_source=chatgpt.com)
+- [MovePlayer deney raporu](https://github.com/0xByteDeveloper/Laptop_VMWare_Central/blob/main/MovePlayer_Deney_Raporu_29112026.md?utm_source=chatgpt.com)
+
+**Özellikle önemli bir not:** GitHub'daki dosyalar arasında sürüm etiketleri tutarsız: README'de v1.5, Yöntemler'de v5.2, CE_GUARD belgesinde v1.6.1 ifadeleri bulunuyor. Bu nedenle eski v5.2 deneyinin tüm ayrıntılarının şu anki `main` dalındaki kaynakla birebir eşleştiğini varsaymamak gerekiyor.
+
+Bundan sonraki en mantıklı geliştirme, mevcut `vmxgate` motoruna **guest PID üzerinden tamamen handlesiz&#x20;**`ReadGuestMemory`**&#x20;/&#x20;**`WriteGuestMemory`**&#x20;API'sini** oturtmak. Böylece Cheat Engine'in host tarafında guest process handle'ı istemesi sorununu da kendi VMI arayüzümüzle aşmış oluruz.
