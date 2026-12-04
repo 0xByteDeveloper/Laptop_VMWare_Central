@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Evet, \"Process List\" penceresi açıldı.\n\n- **Başlık çubuğu:** \"Process List\", ~x=1474, y=367 (kapatma X düğmesi ~x=1650, y=367)\n- **Filtre kutusu (Filter):** Görünmüyor / pencerede yok\n- **Süreç listesi:** ~x=1460–1650, y=428–667 arası; sekmeler: Applications / Processes / Windows (~y=414)\n- **Open/OK düğmesi:** Görünür durumda değil (listenin altında ekran dışında kesilmiş)\n- **notepad.exe:** Listede YOK. Görünen satırlar: StartMenuExperienceHost, RuntimeBroker (x2), SearchUI, svchost (x2), vmmodule, SgrmBroker, svchost.exe (x2), cheatengine-x86_64, cheatengine-i386, Taskmgr, svchost, TrustedInstaller ve seçili **00000658-TIWorker.exe** (~x=1500, y=667).\n\nNot: Listeyi kaydırarak notepad.exe aranmalı; görünür kısımda yok.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796026197,
+  "id": "20261130160947a71d023da8014365",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "20261130160947a71d023da8014365",
+  "usage": {
+    "completion_tokens": 277,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 2830,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 3107
+  }
+}

@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Konuk ekran durumu analizi:\n\n**1) Process List penceresi:** HAYIR, açık değil.\n\n**2) Error diyaloğu/penceresi:** EVET, var. Ekranın üst kısmında, araç çubuğunun hemen altında \"Error\" başlıklı bir diyalog çubuğu/alanı görünüyor. Ancak bunun \"yeni\" olup olmadığı kesin olarak söylenemez — önceki karelerle karşılaştırma yapılmadan tek karede belirlenemez.\n\n**3) Görünen pencereler (başlıklarıyla):**\n- **Cheat Engine 7.3** — ana pencere (menüleri: File, Edit, Table, D3D, Help)\n- **Error** — ana pencere içindeki diyalog/alan başlığı (ayrı bir açılır pencere gibi duruyor, başlık çubuğundaki \"Error\" metni)\n- Sağ kenarda **Settings** paneli/kısayolu görünür (sanal tuş olarak)\n\nNot: Ayrı bir Process List penceresi yok.\n\n**4) CE başlığında süreç adı:** HAYIR. Başlık sadece **\"Cheat Engine 7.3\"** — yani bir işleme bağlı değildir (piyasa/süreç seçilmemiş, \"Found: 0\" ve boş adres listesi de bunu destekliyor).\n\n**Özet:** CE açık ancak hiçbir sürece bağlı değil; hedef süreç seçmek için Process List (bilgisayar ikonu) açılmalı ve \"Error\" diyaloğunun kaynağı incelenmelidir.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796042815,
+  "id": "20261130204646fb90b7d63d3e44a2",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "20261130204646fb90b7d63d3e44a2",
+  "usage": {
+    "completion_tokens": 374,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1145,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1519
+  }
+}
