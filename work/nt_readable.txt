@@ -1,0 +1,100 @@
+11:39:17.843 INF [DLL     ] vmxgate.dll yuklendi (surum: vmxgate 1.5)
+[CLI] vmxgate.dll yuklendi (LoadLibrary -> DLL yoluyla baglaniyoruz)
+[CLI] vmxgate v1.5 — komut: read
+[CLI] DLL'e baglaniliyor (vgInit -> tam erisim zinciri)...
+
+11:39:17.843 INF [INIT    ] ===============================================
+11:39:17.843 INF [INIT    ]  vmxgate — VMware konuk erisim zinciri basliyor
+11:39:17.843 INF [INIT    ]  (LeechCore device_vmware.c mimarisi, host usermode)
+11:39:17.843 INF [INIT    ] ===============================================
+11:39:17.843 INF [PRIV    ] SeDebugPrivilege isteniyor (yönetici/yükseltilmiş olmali)...
+11:39:17.844 INF [PRIV    ] SeDebugPrivilege etkinlestirildi (ring-3/yetki seviyesi OK)
+11:39:17.844 INF [VMX     ] Host surec listesi taraniyor (Toolhelp32, vmware-vmx.exe araniyor)...
+11:39:17.846 INF [VMX     ]   aday #1: PID 6540  (C:\Program Files (x86)\VMware\VMware Workstation\x64\vmware-vmx.exe)
+11:39:17.846 INF [VMX     ] Toplam 1 vmware-vmx sureci bulundu
+11:39:17.846 INF [INIT    ] Kullanici secimi: vmware-vmx PID 6540
+11:39:17.846 INF [VMX     ] vmware-vmx (PID 6540) aciliyor: OpenProcess(0x00001438) [okuma+YAZMA]...
+11:39:17.846 INF [VMX     ] vmware-vmx acildi (handle=00000000000001E0) — konuk RAM'i artik bu surecin
+11:39:17.846 INF [VMX     ] adres alaninda .vmem destekli bir esleme olarak yatiyor.
+11:39:17.846 INF [VMEM    ] vmware-vmx adres alani VirtualQueryEx ile geziliyor
+11:39:17.846 INF [VMEM    ] (filtreler: MEM_COMMIT + PAGE_READWRITE + boyut >= 16MB + '.vmem' destegi)
+11:39:17.891 INF [VMEM    ] Toplam 1327 region gezildi, 1'su filtrelerden gecti.
+11:39:17.891 INF [VMEM    ] KONUK RAM'I BULUNDU:
+11:39:17.891 INF [VMEM    ]   host VA  : 0x18760D10000 (vmware-vmx icinde)
+11:39:17.891 INF [VMEM    ]   boyut    : 0x80000000 (2.00 GB)
+11:39:17.891 INF [VMEM    ]   dosya    : \Device\HarddiskVolume3\Users\Admin\Documents\Virtual Machines\Clone of Admib\Clone of Admib-d195f1ed.vmem
+11:39:17.891 INF [VMEM    ] Erisilebilir konuk RAM'i: 2048 MB (2.00 GB)
+11:39:17.891 INF [INIT    ] Oz-denetim: GPA 0x00000000 okundu (ilk 16 bayt):
+11:39:17.891 INF [INIT    ]   53 FF 00 00 53 FF 00 F0 C3 E2 00 F0 53 FF 00 F0
+11:39:17.891 INF [INIT    ] BAGLANTI HAZIR — konuk fiziksel bellegi okunabilir/yazilabilir.
+11:39:17.891 INF [INIT    ] NOT: konukta henuz HICBIR iz birakilmadi (agentless).
+11:39:17.891 INF [PROC    ] EPROCESS ofset kalibrasyonu (4 aday set):
+11:39:17.891 INF [PROC    ]   set 0: Win10 2004+/Win11 (links=0x448)            links=0x448 name=0x458 ppid=0x540
+11:39:17.891 INF [PROC    ]   set 1: Win10 1903-1909 (links=0x2f0)              links=0x2F0 name=0x450 ppid=0x3C0
+11:39:17.891 INF [PROC    ]   set 2: Win10 1703-1809 (links=0x2e8)              links=0x2E8 name=0x450 ppid=0x3C0
+11:39:17.891 INF [PROC    ]   set 3: Win7 uyumluluk (links=0x188)               links=0x188 name=0x2E0 ppid=0x338
+11:39:17.891 INF [PROC    ] Konuk RAM'i EPROCESS yapi imzasiyla taraniyor (Type3 + DTB)...
+11:39:17.891 INF [PROC    ] (pool tag'e guvenilmiyor — bazi sistemlerde tag sifirlaniyor)
+11:39:18.388 INF [PROC    ] Toplam 144 EPROCESS yapi adayi bulundu
+11:39:18.388 INF [PROC    ]   set 0 dogrulama skoru: 0 / 144 aday
+11:39:18.389 INF [PROC    ]   set 1 dogrulama skoru: 54 / 144 aday
+11:39:18.389 WRN [PHYS    ] GPA 0xC0032003300A0 eslemiyor (delik/bos bolge?) — okuma yarida kesildi
+11:39:18.389 INF [PROC    ]   set 2 dogrulama skoru: 0 / 144 aday
+11:39:18.389 INF [PROC    ]   set 3 dogrulama skoru: 0 / 144 aday
+11:39:18.390 INF [PROC    ] KAZANAN SET: Win10 1903-1909 (links=0x2f0) (skor 54)
+11:39:18.390 INF [PROC    ]   pid=0x2E8 links=0x2F0 name=0x450 ppid=0x3C0 dtb=0x28
+11:39:18.390 INF [PROC    ] Konuk RAM'i EPROCESS yapi imzasiyla taraniyor (Type3 + DTB)...
+11:39:18.390 INF [PROC    ] (pool tag'e guvenilmiyor — bazi sistemlerde tag sifirlaniyor)
+11:39:18.931 INF [PROC    ] Toplam 144 EPROCESS yapi adayi bulundu
+11:39:18.931 INF [PROC    ] Isim ofseti kalibrasyonu: 0x450 (56/56 surecte gecerli isim)
+11:39:18.931 INF [PROC    ] ppid ofseti: 0x3E8 (53/56 makul deger)
+11:39:18.931 INF [PROC    ] System (PID 4) EPROCESS @GPA 0x7CA80300, kernel DTB=0x1AA000
+11:39:18.931 INF [PROC    ] pslist zinciri yurunuyor (ActiveProcessLinks)...
+11:39:18.931 INF [PROC    ] pslist: 55 aktif surec isaretlendi (psscan toplam: 56)
+[CLI] System (PID 4, DTB 0x1AA000) VA 0xFFFFF80246416000, 700 bayt okunuyor...
+  FFFFF80246416000  4D 5A 90 00 03 00 00 00  04 00 00 00 FF FF 00 00  |MZ..............|
+  FFFFF80246416010  B8 00 00 00 00 00 00 00  40 00 00 00 00 00 00 00  |........@.......|
+  FFFFF80246416020  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|
+  FFFFF80246416030  00 00 00 00 00 00 00 00  00 00 00 00 08 01 00 00  |................|
+  FFFFF80246416040  0E 1F BA 0E 00 B4 09 CD  21 B8 01 4C CD 21 54 68  |........!..L.!Th|
+  FFFFF80246416050  69 73 20 70 72 6F 67 72  61 6D 20 63 61 6E 6E 6F  |is program canno|
+  FFFFF80246416060  74 20 62 65 20 72 75 6E  20 69 6E 20 44 4F 53 20  |t be run in DOS |
+  FFFFF80246416070  6D 6F 64 65 2E 0D 0D 0A  24 00 00 00 00 00 00 00  |mode....$.......|
+  FFFFF80246416080  F6 F3 5F 8A B2 92 31 D9  B2 92 31 D9 B2 92 31 D9  |.._...1...1...1.|
+  FFFFF80246416090  E9 FA 37 D8 BB 92 31 D9  E9 FA 30 D8 BC 92 31 D9  |..7...1...0...1.|
+  FFFFF802464160A0  B2 92 30 D9 D3 92 31 D9  B2 92 31 D9 30 92 31 D9  |..0...1...1.0.1.|
+  FFFFF802464160B0  BB EA A2 D9 A9 92 31 D9  E9 FA 3C D8 B4 97 31 D9  |......1...<...1.|
+  FFFFF802464160C0  E9 FA 34 D8 A9 92 31 D9  E9 FA 35 D8 CF 92 31 D9  |..4...1...5...1.|
+  FFFFF802464160D0  E9 FA 32 D8 F7 92 31 D9  E9 FA 31 D8 B3 92 31 D9  |..2...1...1...1.|
+  FFFFF802464160E0  E9 FA CE D9 B3 92 31 D9  E9 FA 33 D8 B3 92 31 D9  |......1...3...1.|
+  FFFFF802464160F0  52 69 63 68 B2 92 31 D9  00 00 00 00 00 00 00 00  |Rich..1.........|
+  FFFFF80246416100  00 00 00 00 00 00 00 00  50 45 00 00 64 86 1B 00  |........PE..d...|
+  FFFFF80246416110  F2 70 95 FC 00 00 00 00  00 00 00 00 F0 00 22 00  |.p............".|
+  FFFFF80246416120  0B 02 0E 0F 00 E0 7F 00  00 E6 18 00 00 00 00 00  |................|
+  FFFFF80246416130  10 70 59 00 00 10 00 00  00 60 41 46 02 F8 FF FF  |.pY......`AF....|
+  FFFFF80246416140  00 10 00 00 00 02 00 00  0A 00 00 00 0A 00 00 00  |................|
+  FFFFF80246416150  0A 00 00 00 00 00 00 00  00 60 AB 00 00 08 00 00  |.........`......|
+  FFFFF80246416160  BE CA 97 00 01 00 60 41  00 00 08 00 00 00 00 00  |......`A........|
+  FFFFF80246416170  00 20 00 00 00 00 00 00  00 00 10 00 00 00 00 00  |. ..............|
+  FFFFF80246416180  00 10 00 00 00 00 00 00  00 00 00 00 10 00 00 00  |................|
+  FFFFF80246416190  00 60 99 00 BB 77 01 00  A8 07 57 00 A4 01 00 00  |.`...w....W.....|
+  FFFFF802464161A0  00 10 A7 00 C0 AA 03 00  00 10 51 00 6C E5 05 00  |..........Q.l...|
+  FFFFF802464161B0  00 5E 97 00 38 21 00 00  00 C0 AA 00 84 47 00 00  |.^..8!.......G..|
+  FFFFF802464161C0  40 CB 37 00 54 00 00 00  00 00 00 00 00 00 00 00  |@.7.T...........|
+  FFFFF802464161D0  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|
+  FFFFF802464161E0  60 48 37 00 08 01 00 00  00 00 00 00 00 00 00 00  |`H7.............|
+  FFFFF802464161F0  00 00 57 00 98 07 00 00  00 00 00 00 00 00 00 00  |..W.............|
+  FFFFF80246416200  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|
+  FFFFF80246416210  2E 74 65 78 74 00 00 00  28 F0 34 00 00 10 00 00  |.text...(.4.....|
+  FFFFF80246416220  00 F2 34 00 00 08 00 00  00 00 00 00 00 00 00 00  |..4.............|
+  FFFFF80246416230  00 00 00 00 20 00 00 68  4B 56 41 53 43 4F 44 45  |.... ..hKVASCODE|
+  FFFFF80246416240  E0 23 00 00 00 10 35 00  00 24 00 00 00 FA 34 00  |.#....5..$....4.|
+  FFFFF80246416250  00 00 00 00 00 00 00 00  00 00 00 00 20 00 00 68  |............ ..h|
+  FFFFF80246416260  52 45 54 50 4F 4C 00 00  40 07 00 00 00 40 35 00  |RETPOL..@....@5.|
+  FFFFF80246416270  00 08 00 00 00 1E 35 00  00 00 00 00 00 00 00 00  |......5.........|
+  FFFFF80246416280  00 00 00 00 20 00 00 68  49 4E 49 54 4B 44 42 47  |.... ..hINITKDBG|
+  FFFFF80246416290  73 95 01 00 00 50 35 00  00 96 01 00 00 26 35 00  |s....P5......&5.|
+  FFFFF802464162A0  00 00 00 00 00 00 00 00  00 00 00 00 20 00 00 68  |............ ..h|
+  FFFFF802464162B0  50 4F 4F 4C 43 4F 44 45  5F 01 00 00              |POOLCODE_...|
+11:39:18.931 INF [INIT    ] vmware-vmx handle kapatiliyor (konuk etkilenmez)
+11:39:19.011 INF [INIT    ] vmxgate kapatildi.

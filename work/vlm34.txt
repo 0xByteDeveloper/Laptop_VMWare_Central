@@ -1,0 +1,31 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Ekran görüntüsünde aslında Cheat Engine'in **başlık çubuğu (title bar) görünmüyor** — görünen kısım üst menü (View/VM/Tabs/Help), araç çubuğu ve alt kısımda bir sekme (\"Clone of Admib\") ile arama kutusu. Yani \"harfi harfine ne yazıyor\" sorusuna bu kareden kesin cevap veremem; başlık çubuğu kesilmiş/üstte değil.\n\nAncak sorunun mantığını netleştireyim:\n\n**Cheat Engine başlık çubuğu formatı (bağlantı BAŞARILIYSA):**\n```\nCheat Engine 7.x - [SüreçAdı] - [PID]\n```\nÖrnek: `Cheat Engine 7.5 - notepad.exe - 1234`\n- \"System\" sürecine (PID **4**) bağlanırsanız ve izin verilirse: `Cheat Engine 7.x - System - 4` yazar.\n\n**Bağlantı BAŞARISIZSA:** başlık çubuğu eski halinde kalır:\n```\nCheat Engine 7.x\n```\n— süreç adı/PID **eklenmez**.\n\n**System'a bağlanma konusu:**\n- System (PID 4), kernel iş parçacıklarının sahibidir; kullanıcı modunda adres alanı yoktur, açık bir \"code page\" yoktur.\n- Normal (yönetici olmayan) CE bunu açamaz; \"Error opening process\" benzeri hata verir ve başlık değişmez.\n- Yönetici + SeDebugPrivilege ile bile handle açılsa, okuma/yazma anlamlı sonuç vermez çünkü System'in kullanıcı adres uzayı pratikte boştur.\n\n**Sonuç:** Başlıkta `- System - 4` yazmıyorsa bağlanma gerçekleşmemiştir; yazıyorsa sadece handle açılmıştır, gerçek bir hook/injection olmaz. Ekran görüntüsünün üst şeridini (başlık çubuğu dahil, pencerenin en üstü) paylaşırsanız harfi harfine ne yazdığını söyleyebilirim.",
+        "reasoning_content": "User asks: in Cheat Engine, attaching to \"System\" from process list without hook — what does title bar exactly show, is there PID? Screenshot doesn't show CE title bar, it shows a tab \"Clone of Admib\". Answer: CE title bar format \"Cheat Engine 7.x - [ProcessName]-[PID]\" or if failed stays \"Cheat Engine\". Attaching to System (PID 4) fails due to permissions. The screenshot lacks title bar info.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796042938,
+  "id": "202611302048447bb00993223a40b5",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "202611302048447bb00993223a40b5",
+  "usage": {
+    "completion_tokens": 603,
+    "completion_tokens_details": {
+      "reasoning_tokens": 100
+    },
+    "prompt_tokens": 175,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 778
+  }
+}

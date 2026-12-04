@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Bu görüntü bir VMware Workstation penceresi değil — bir tarayıcı (Chrome, gizli mod) penceresidir. İçerik:\n\n1. **Açık pencereler/sekme başlıkları:** 9 tarayıcı sekmesi var (üstte, y ≈ 0–30 piksel): \"GitHub - wh...\", \"GitHub - iva...\", \"GitHub - col...\", \"GitHub - bo...\", \"Des files tra...\", \"Transsexuelle...\", \"Baise POV D...\", \"Une femme...\", \"noodlemage...\". Sayfa içinde bir sohbet/arayüz metni var (sol tarafta, y ≈ 145–745 arası).\n\n2. **Cheat Engine penceresi:** Hayır, görünmüyor.\n\n3. **Masaüstü Cheat Engine kısayolu:** Hayır — masaüstü görünmüyor (bu bir web sayfası).\n\n4. **Görev çubuğu:** Görünmüyor. Yalnızca tarayıcı öğeleri var: adres çubuğu, gizli mod etiketi, dosya/paylaş butonları (sağ üst, y ≈ 100–130).\n\nBu, bir ekran görüntüsü alma ve VMware bölgesini kırpma işleminin çalıştığı bir arayüzün metin kaydı gibi görünüyor; gerçek konuk masaüstü içerdiği doğrulanamıyor.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796037118,
+  "id": "20261130191150fe4d335dc7a14f2d",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "20261130191150fe4d335dc7a14f2d",
+  "usage": {
+    "completion_tokens": 318,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1630,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1948
+  }
+}

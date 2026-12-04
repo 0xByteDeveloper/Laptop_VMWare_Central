@@ -1,0 +1,44 @@
+    (park yeri: NtDelayExecution — resume'da kendiliginden uyanir)
+[5] SECILEN CERCEVE: ripSlot GPA 0x35C92C68
+    userRIP=0x7FFB3657C744 userRSP=0x92B98FF858 EFLAGS=0x246 syscall-dogrulama=OK (RIP-2=0F05)
+[6] VERI CAVE: 0x7FF75F9E50E0 (896 bayt, sahibi: dwm.exe .data-sonu)
+[6] sonuc slotlari: RAX->0x0  r9(out)->0x0
+[7] SHELLCODE (61 bayt):
+    48 B9 1E 00 00 00 00 00 00 00 48 BA 00 00 00 00 00 00 00 00 49 B8 00 00 00 00 00 00 00 00 49 B9 00 00 00 00 00 00 00 00 48 83 EC 28 48 B8 D0 A0 2E
+[7] yazildi + geri okundu (dogrulandi)
+[8] userRSP 0x92B98FF858 paritesi: 8 (temiz)
+[9] TRAP FRAME YAMASI: RIP 0x7FFB3657C744 -> 0x7FFB2FB7ABE0 OK | RSP 0x92B98FF858 -> 0x92B98FF858 OK
+[i] Yama slotu (dogrulama icin): 0x35C92C68
+[pro2] VM devam (5 sn, yardimci uyanir — deneme 1)...
+[pro2] tur0 OK: data magarasi 0x7FF75F9E50E0 (0x380 B)
+[pro2] sonuc slotlari sihirle on-dolduruldu (0x600DF00D)
+[2] Konuk donmus (SystemTime @0x7FFE0014 sabit) — guvenli
+[5] Konuk RAM'i KTRAP_FRAME imzasiyla taraniyor ([RIP][CS=33][FL][RSP][SS=2B])...
+[5] Tarama: 2048 MB, 14 aday cerceve (hedef DTB filtresiyle)
+    (park yeri: NtUserGetMessage — resume'da kendiliginden uyanir)
+[5] SECILEN CERCEVE: ripSlot GPA 0x4084DC68
+    userRIP=0x7FFB33471164 userRSP=0x92B91CFA58 EFLAGS=0x246 syscall-dogrulama=OK (RIP-2=0F05)
+[7] SHELLCODE (101 bayt):
+    48 83 EC 38 48 B9 FF FF 1F 00 00 00 00 00 48 BA 00 00 00 00 00 00 00 00 49 B8 F0 13 00 00 00 00 00 00 49 B9 00 00 00 00 00 00 00 00 48 B8 00 00 00
+[7] yazildi + geri okundu (dogrulandi)
+[8] userRSP 0x92B91CFA58 paritesi: 8 (temiz)
+[9] TRAP FRAME YAMASI: RIP 0x7FFB33471164 -> 0x7FFB2FB7ABE0 OK | RSP 0x92B91CFA58 -> 0x92B91CFA58 OK
+[i] Yama slotu (dogrulama icin): 0x4084DC68
+[pro2] VM devam (5 sn, yardimci uyanir — deneme 1)...
+[pro2] turB: dwm.exe -> OpenProcess handle = 0x0
+[pro2] not: dwm.exe handle acamadi (NULL) — sonraki aday
+[HATA] hicbir aday handle acamadi (sihost/explorer/dwm — hepsi NULL/kosmadi)
+[19:44:24] [hj5] aday: rip=0x7FFB3657FA54 rsp=0x92B94FF7A8 efl=0x246 dogrulama=OK ok2=1 b=0F 05 ntdll
+[19:44:24] [hj5] KTRAP tarama: 1 GPA bolgesi, 2048 MB, 14 aday cerceve
+[19:44:24] [hj5] SECIM: rip=0x7FFB33471164 name='NtUserGetMessage' dogrulama=1 rsp=0x92B91CFA58
+[19:44:25] [pro2] VM devam ettiriliyor (konuk cagriyi yurutuyor)...
+[19:44:25] [motor] .vmem tutamagi birakiliyor (vmrun guc islemi oncesi — v2.7)
+[19:44:33] [pro2] konuk calisiyor... 4000/5000 ms (bekleme normal — KURTARMA'ya basmayin)
+[19:44:34] [pro2] VM askiya aliniyor (sonuc/ikinci tur icin)...
+[19:44:34] [pro2] aski oncesi 30 sn vmx oturma bekleme (resume tasfiyesi — v2.9.51)...
+[19:45:04] [motor] CANLI motor kapatiliyor (vmx surec tutamacini birak — v2.9.50)
+[19:45:10] DOSYA (askidaki .vmem) moduna gecildi OK
+[19:45:10] DOSYA (askidaki .vmem) moduna gecildi OK
+[19:45:10] [pro2] VM devam ettiriliyor (konuk cagriyi yurutuyor)...
+[19:45:10] [motor] .vmem tutamagi birakiliyor (vmrun guc islemi oncesi — v2.7)
+[19:45:17] CANLI (vmware-vmx) moduna gecildi OK
