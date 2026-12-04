@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "1) **Hayır** — ekranda Cheat Engine penceresi yok. Önde bir metin/konsol penceresi var (başlıksız görünüyor, üst çubuğunda – □ × düğmeleri var). Başlıkta süreç adı / bağlı süreç göstergesi yok.\n\n2) **Görev çubuğu görünmüyor** (görünür alanın alt kısmında görev çubuğu yok), dolayısıyla açık simgeler tespit edilemiyor.\n\n3) **Görüntülenmiyor** — \"Open Process\" (bilgisayar simgesi) düğmesi bu ekranda yok; konum verilemez.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796051839,
+  "id": "20261130231714caa161270be34b52",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "20261130231714caa161270be34b52",
+  "usage": {
+    "completion_tokens": 161,
+    "completion_tokens_details": {
+      "reasoning_tokens": 1
+    },
+    "prompt_tokens": 1168,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1329
+  }
+}

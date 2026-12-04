@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "1) **AÇIK** — Process List penceresi görünüyor.\n\n2) İlk satır: **00000004-System** (seçili/mavi vurgulu), satır merkez koordinatı yaklaşık **(866, 336)**.\n\n3) **HAYIR** — \"Error while opening this process\" diyalogu kapalı. Üstte bir \"Error\" başlıklı alan görünüyor ama ayrı bir hata diyalog penceresi açık değil.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796043814,
+  "id": "202611302103284d42d0620b7c4921",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "202611302103284d42d0620b7c4921",
+  "usage": {
+    "completion_tokens": 113,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1161,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1274
+  }
+}

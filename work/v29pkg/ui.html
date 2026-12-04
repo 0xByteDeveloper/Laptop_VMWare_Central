@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ControlManager — VM Merkez Ünitesi</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2230; --br:#2d3646;
+    --tx:#dce3ec; --dim:#8b98a9; --acc:#4cc2ff; --ok:#3fb950; --err:#f85149;
+    --warn:#d29922; --dead:#5a6373;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  body{background:var(--bg); color:var(--tx); font:13px/1.45 "Segoe UI",Consolas,monospace; padding:10px}
+  h1{font-size:15px; letter-spacing:.5px}
+  .hdr{display:flex; align-items:center; gap:14px; padding:8px 12px; background:var(--panel);
+       border:1px solid var(--br); border-radius:8px; margin-bottom:10px; flex-wrap:wrap}
+  .badge{padding:2px 10px; border-radius:10px; font-size:12px; border:1px solid var(--br); background:var(--panel2)}
+  .badge b{color:var(--acc)}
+  .badge.on{border-color:var(--ok); color:var(--ok)}
+  .badge.off{color:var(--dim)}
+  .badge.err{border-color:var(--err); color:var(--err)}
+  .row{display:flex; gap:10px; margin-bottom:10px; align-items:stretch; flex-wrap:wrap}
+  .panel{background:var(--panel); border:1px solid var(--br); border-radius:8px; padding:10px; display:flex; flex-direction:column; min-height:120px}
+  .x1{width:330px; height:620px}
+  .x2{width:430px; height:620px}
+  .x3{flex:1; min-width:420px; height:620px}
+  .x4{flex:1; min-width:420px; height:620px}
+  .x5{width:100%; min-height:330px}
+  .pro{flex:2; min-width:460px; min-height:260px}
+  .misc{flex:3; min-width:520px; min-height:260px}
+  .log{width:100%; height:190px}
+  .panel h2{font-size:12px; color:var(--acc); letter-spacing:1px; margin-bottom:8px; text-transform:uppercase}
+  .panel h2 small{color:var(--dim); text-transform:none; letter-spacing:0}
+  button{background:var(--panel2); color:var(--tx); border:1px solid var(--br); border-radius:6px;
+         padding:5px 10px; cursor:pointer; font:12px "Segoe UI",Consolas; transition:.15s}
+  button:hover{border-color:var(--acc); color:var(--acc)}
+  button:disabled{opacity:.4; cursor:default}
+  button.go{border-color:var(--ok); color:var(--ok)}
+  button.stop{border-color:var(--err); color:var(--err)}
+  button.warn{border-color:var(--warn); color:var(--warn)}
+  input,select{background:#0a0e14; color:var(--tx); border:1px solid var(--br); border-radius:6px;
+               padding:5px 8px; font:12px Consolas,monospace}
+  input:focus,select:focus{outline:none; border-color:var(--acc)}
+  .toolbar{display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:8px}
+  .tblwrap{flex:1; overflow:auto; border:1px solid var(--br); border-radius:6px; background:#0a0e14}
+  table{width:100%; border-collapse:collapse; font-size:11.5px}
+  th{position:sticky; top:0; background:var(--panel2); color:var(--dim); text-align:left;
+     padding:5px 8px; font-weight:400; border-bottom:1px solid var(--br); white-space:nowrap; z-index:1}
+  td{padding:4px 8px; border-bottom:1px solid #151a22; white-space:nowrap; font-family:Consolas,monospace}
+  tr.clickable{cursor:pointer}
+  tr.clickable:hover{background:#141b26}
+  tr.sel{background:#0e2a3d !important; outline:1px solid var(--acc)}
+  tr.dead{opacity:.38}
+  tr.dead td{text-decoration:line-through; color:var(--dead)}
+  tr.dead td.died{text-decoration:none; color:var(--warn)}
+  .vm{border:1px solid var(--br); border-radius:8px; padding:8px; margin-bottom:8px; background:var(--panel2)}
+  .vm.run{border-color:var(--ok)}
+  .vm .nm{font-weight:600; font-size:13px}
+  .vm .os{color:var(--dim); font-size:11.5px; margin:2px 0 6px}
+  .st{display:inline-block; padding:1px 8px; border-radius:8px; font-size:10.5px; border:1px solid var(--br)}
+  .st.on{color:var(--ok); border-color:var(--ok)}
+  .st.off{color:var(--dim)}
+  .vmbtns{display:flex; gap:5px; flex-wrap:wrap; margin-top:6px}
+  .vmbtns button{padding:3px 8px; font-size:11px}
+  .expand{background:#0e2a3d; border:1px solid var(--acc); border-radius:6px; padding:8px; margin:6px 0}
+  .expand .path{font-size:11px; color:var(--acc); word-break:break-all; margin-top:6px}
+  .tabs{display:flex; gap:0; margin-bottom:6px}
+  .tabs button{border-radius:6px 6px 0 0; border-bottom:none; font-size:11.5px; padding:4px 12px}
+  .tabs button.act{background:#0e2a3d; color:var(--acc); border-color:var(--acc)}
+  .note{font-size:11px; color:var(--dim); padding:6px 8px; border-left:2px solid var(--warn); margin:6px 0; background:#171307}
+  .kv{display:grid; grid-template-columns:auto 1fr; gap:2px 12px; font-size:11.5px}
+  .kv b{color:var(--dim); font-weight:400}
+  #log{flex:1; overflow:auto; background:#05080d; border:1px solid var(--br); border-radius:6px;
+       padding:8px; font:11.5px Consolas,monospace; white-space:pre-wrap}
+  .scanrow{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px}
+  .obbox{font-size:11.5px}
+  .reshead{color:var(--acc); font-size:11.5px; margin:4px 0}
+  .dirbtns button{padding:6px 12px; font-size:14px}
+  .flexline{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px}
+  label.r{display:flex; gap:4px; align-items:center; cursor:pointer; color:var(--dim); font-size:12px}
+  .sec{border-top:1px dashed var(--br); margin-top:8px; padding-top:8px}
+  .sec b{color:var(--warn); font-size:11.5px}
+</style>
+</head>
+<body>
+<div class="hdr">
+  <h1>CONTROL MANAGER <span style="color:var(--dim)">v2.9</span> — VM MERKEZ ÜNİTESİ</h1>
+  <span class="badge on" id="bVer">exe: <b>?</b></span>
+  <span class="badge" id="bMode">mod: <b>?</b></span>
+  <span class="badge" id="bVmx">vmware-vmx: <b>?</b></span>
+  <span class="badge" id="bBusy">işlem: <b>boşta</b></span>
+  <span class="badge" id="bScan">tarama: <b>yok</b></span>
+  <span class="badge" id="bSel">seçili: <b>yok</b></span>
+  <span class="badge" id="bPort">: <b>8767</b></span>
+</div>
+
+<div class="row">
+  <!-- ==================== x1: VM ENVANTER + KONTROL ==================== -->
+  <div class="panel x1" id="x1">
+    <h2>x1 — Sanal Makineler <small>(envanter + güç kontrolü)</small></h2>
+    <div class="toolbar">
+      <button class="go" onclick="loadVms(true)">Yenile</button>
+      <button class="warn" onclick="vmKillUi()" title="askı testleri için .vmem yazma kilidini bırakır">VMware UI'ı Kapat</button>
+    </div>
+    <div class="tblwrap" id="vmList" style="flex:1"></div>
+    <div class="note" id="x1note">Not: kapat/aç işlemleri <b>vmrun</b> ile yapılır (aç: start, askı: suspend,
+      kapat: guest kapanması, kapat-hard: ani, reset: yeniden başlat).</div>
+  </div>
+
+  <!-- ==================== x2: SÜREÇ LİSTESİ ==================== -->
+  <div class="panel x2" id="x2">
+    <h2>x2 — Süreç Listesi <small>(konuk, RAM'den)</small></h2>
+    <div class="toolbar">
+      <button class="go" onclick="psPull()">Süreç Listesi Çek</button>
+      <label class="r"><input type="checkbox" id="psLive"> canlı çek (30 sn)</label>
+    </div>
+    <div class="tblwrap"><table>
+      <thead><tr><th>AD</th><th>PENCERE ADI</th><th>PID</th><th>BELLEK (commit)</th><th>D</th></tr></thead>
+      <tbody id="psBody"></tbody>
+    </table></div>
+    <div id="psInfo" style="margin-top:6px; font-size:11.5px; color:var(--dim)"></div>
+  </div>
+
+  <!-- ==================== x3: MODÜLLER + MAĞARA/FREE BÖLGELER ==================== -->
+  <div class="panel x3" id="x3">
+    <h2>x3 — Modüller / Mağara &amp; Free Bölgeler <small id="x3sel">(süreç seçilmedi)</small></h2>
+    <div class="tabs">
+      <button id="t3a" class="act" onclick="x3tab('mods')">Modüller</button>
+      <button id="t3b" onclick="x3tab('caves')">Mağaralar</button>
+      <button id="t3c" onclick="x3tab('regions')">Bölgeler (free/commit)</button>
+      <button class="warn" style="margin-left:auto" onclick="x3pull()">Yenile</button>
+    </div>
+    <div class="flexline" style="margin:4px 0">
+      <span id="x3selinfo" style="color:var(--dim)">bölge seçilmedi — satıra tıkla</span>
+      <select id="x3prot" style="width:70px" title="yeni koruma (PAGE_*)">
+        <option value="0x04">RW</option>
+        <option value="0x02">R</option>
+        <option value="0x20">RX</option>
+        <option value="0x40">RWX</option>
+      </select>
+      <button class="warn" onclick="x3protect()">Korumayı Değiştir</button>
+      <button class="stop" onclick="x3free()">Bölgeyi Sil (decommit)</button>
+      <span style="margin-left:8px">yeni bellek (KB):</span>
+      <input id="x3alloc" value="64" style="width:60px">
+      <button class="go" onclick="x3allocDo()">Bellek Oluştur</button>
+    </div>
+    <div class="note" style="margin:2px 0 4px">Bölge işlemleri (koruma/sil/oluştur) sürecin KENDİ
+      kernel32 çağrısıyla (VirtualProtect/VirtualFree/VirtualAlloc) trap-frame hijack zincirinde
+      yürütülür — VAD/PTE'yi konuk çekirdeği kendisi yönetir. Zincir: askı → hijack → devam →
+      sonuç yakala (~1-2 dk, LOG'dan izle).</div>
+    <div class="tblwrap"><table>
+      <thead><tr><th>AD / DURUM</th><th>BASE</th><th>END</th><th>BOYUT</th><th>SİLDİĞİ AN</th></tr></thead>
+      <tbody id="x3Body"></tbody>
+    </table></div>
+    <div class="note">Sayanlar: modüller PEB→Ldr yürüyüşüyle; mağaralar = exec bölüm sonu ölü-dolgu;
+      bölgeler = sayfa tablosundan (FREE/COMMIT/STANDBY/LARGE). <b>Ölü/silinen girdiler soluk + üstü
+      çizili + silindiği saatle kronolojik sırada</b> listenin sonunda kalır.</div>
+  </div>
+
+  <!-- ==================== x4: THREAD / HANDLE / İZİNLER ==================== -->
+  <div class="panel x4" id="x4">
+    <h2>x4 — Thread / Handle / İzinler <small id="x4sel">(süreç seçilmedi)</small></h2>
+    <div class="tabs">
+      <button id="t4a" class="act" onclick="x4tab('thr')">Thread'ler</button>
+      <button id="t4b" onclick="x4tab('hdl')">Handle'lar + izinler</button>
+      <button class="warn" style="margin-left:auto" onclick="x4pull()">Yenile</button>
+      <button class="warn" title="eski oturumdan kalan taramayı atar — önce süreç listesi, sonra thread'ler yeniden taranır (VM yeniden başladıysa / pid'ler değiştiyse bunu kullan)" onclick="x4pull(true)">Taze Tara</button>
+    </div>
+    <div class="tblwrap"><table id="x4Table">
+      <thead id="x4Head"></thead><tbody id="x4Body"></tbody>
+    </table></div>
+    <div class="note">Thread tipi: <b>ANA</b> = sürecin ilk thread'i (en eski oluşturma),
+      <b>sonradan</b> = Win32 başlangıçlı kullanıcı thread'i, <b>sistem</b> = kernel worker.
+      syscall-park bilgisi askıdaki VM'de <b>pencere listesi / op</b> akışında (trap-frame taraması) çıkar.</div>
+  </div>
+</div>
+
+<div class="row">
+  <!-- ==================== x5: BELLEK ARAŞTIRMASI ==================== -->
+  <div class="panel x5" id="x5">
+    <h2>x5 — Bellek Araştırması <small id="x5sel">(süreç seçilmedi)</small> — Cheat-Engine tarzı
+      First / Next / New Scan</h2>
+    <div class="scanrow">
+      <select id="scType">
+        <option value="i32">4bayt (int32)</option>
+        <option value="i8">1bayt (int8)</option>
+        <option value="i16">2bayt (int16)</option>
+        <option value="i64">8bayt (int64)</option>
+        <option value="f32">float (4bayt)</option>
+        <option value="f64">double (8bayt)</option>
+        <option value="str">string (ASCII)</option>
+        <option value="u16str">string (UTF-16)</option>
+        <option value="aob">bayt dizisi (AOB, ?? joker)</option>
+      </select>
+      <input id="scVal" placeholder="değer / desen (48 8B ?? 05)" style="width:260px">
+      <span class="reshead" id="scHits">0 eşleşme</span>
+    </div>
+    <div class="scanrow">
+      <b style="font-size:11.5px;color:var(--warn)">TARANACAK BÖLGE:</b>
+      <select id="scRegion" multiple size="4" style="min-width:270px">
+        <option value="all" selected>ALL (modüller + serbest/heap)</option>
+        <option value="heap">serbest bellek (heap/yığın — modül dışı)</option>
+      </select>
+      <button class="go" onclick="scanDo('first')">First Scan</button>
+      <button class="go" onclick="scanDo('next')">Next Scan</button>
+      <button class="stop" onclick="scanDo('new')">New Scan</button>
+    </div>
+    <div class="row" style="margin:0; min-height:150px">
+      <div style="flex:1; min-width:340px" class="tblwrap"><table>
+        <thead><tr><th>ADRES</th><th>DEĞER</th></tr></thead>
+        <tbody id="scBody"><tr><td colspan="2" style="color:var(--dim)">— önce First Scan —</td></tr></tbody>
+      </table></div>
+      <div style="width:400px">
+        <div class="flexline"><input id="rwVa" placeholder="adres (örn 7FFEB23C0000)" style="width:190px">
+          <input id="rwLen" value="64" style="width:50px">
+          <button onclick="memRead()">Oku</button></div>
+        <div class="tblwrap" style="height:92px"><table><tbody id="rwBody">
+          <tr><td style="color:var(--dim)">— adresi yazıp Oku —</td></tr></tbody></table></div>
+        <div class="flexline" style="margin-top:6px">
+          <select id="rwType" style="width:104px" title="yazma tipi">
+            <option value="bytes">bayt (hex)</option>
+            <option value="u8">1 bayt</option>
+            <option value="u16">2 bayt</option>
+            <option value="u32" selected>4 bayt</option>
+            <option value="u64">8 bayt</option>
+            <option value="f32">float</option>
+            <option value="f64">double</option>
+            <option value="aob">AoB (hex)</option>
+          </select>
+          <input id="rwHex" placeholder="değer (4bayt: 250 / hex: 0F 27 00 00)" style="width:216px">
+          <button class="warn" onclick="memWrite()">Yaz</button>
+        </div>
+        <div class="note" style="margin:4px 0 0">Sonuca tıkla → adres okuma kutusuna düşer.
+          Yazma doğrudan hedef DTB'siyle fiziksel sayfa yürüyüşüyle yapılır.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <!-- ==================== x6: API İZLE (v2.5) ==================== -->
+  <div class="panel" id="x6" style="width:100%; min-height:300px">
+    <h2>x6 — API İZLE <small>(usermode → kernel geçişleri, canlı — sürücüsüz, debugStub yok)</small></h2>
+    <div class="toolbar">
+      <b style="font-size:11.5px;color:var(--warn)">YÖNTEM:</b>
+      <select id="awMode" style="width:430px"
+        title="Yol 2: seçili sürecin her syscall DÖNÜŞÜ (SSN + NTSTATUS + çağıran modül). Yol 3: çekirdeğin kendi ETW oturumu — tüm süreçlerin SysClEnter'ları (TID+CPU, CSwitch korelasyonlu)">
+        <option value="y2">Yol 2 — Instrumentation Callback (seçili süreç; dönüş: SSN+NTSTATUS+çağıran)</option>
+        <option value="y3">Yol 3 — ETW NT Kernel Logger (çekirdek içi; tüm süreçler, TID+CPU)</option>
+      </select>
+      <button class="go" onclick="awAction('go')">KUR / BAŞLAT</button>
+      <button class="stop" onclick="awAction('rm')">KALDIR / DURDUR</button>
+      <button onclick="awStatus()">DURUM</button>
+      <button class="warn" title="Yol 3: WMI_LOGGER_CONTEXT'i RAM'den yeniden bulur (oturum açık ama bağlam görünmüyorsa)" onclick="awScan()">Tarama (Yol 3)</button>
+      <label class="r"><input type="checkbox" id="awLive" checked> canlı akış</label>
+      <select id="awIv" title="yoklama aralığı (RAM okuma sıklığı)">
+        <option value="500">500 ms</option>
+        <option value="1000" selected>1 sn</option>
+        <option value="2000">2 sn</option>
+        <option value="5000">5 sn</option>
+      </select>
+      <button onclick="awClear()">Temizle</button>
+      <span class="reshead" id="awInfo">kapalı</span>
+    </div>
+    <div class="tblwrap" style="max-height:220px"><table>
+      <thead><tr>
+        <th style="width:80px">SAAT</th><th style="width:66px">YÖNTEM</th><th style="width:70px">TID</th>
+        <th style="width:46px">CPU</th><th style="width:170px">SÜREÇ</th><th>API (SSN)</th>
+        <th style="width:110px">NTSTATUS</th><th>ÇAĞIRAN / NOT</th>
+      </tr></thead>
+      <tbody id="awBody"><tr><td colspan="8" style="color:var(--dim)">— kurulum bekleniyor — (YÖNTEM seç, x2'den süreç seç, KUR / BAŞLAT)</td></tr></tbody>
+    </table></div>
+    <div class="note"><b>Yol 2 (v2.5):</b> hedef sürecin
+      <b>KPROCESS→InstrumentationCallback</b> mekanizması (Microsoft'un kendi kanalı, kayıt
+      NtSetInformationProcess'in kullandığı alanın doğrudan yazımıyla — 18363 ofseti 0x2D0, doğrulanamazsa
+      hijack ile NtSetInformationProcess(0x28) yedeği var). Kernel her syscall <u>dönüşünde</u> konuğun
+      80 baytlık stub'ımıza atlar: R10=ntdll stub+10, RAX=NTSTATUS, RSP dokunulmaz; stub olayı 32B×1024
+      halka tampona yazar, <b>jmp r10</b> ile kaldığı yerden devam eder. Host bu tamponu vmware-vmx
+      RAM'inden okur. <b>SSDT yaması yok → PatchGuard riski yok.</b> Kurulum zinciri (~2-3 dk):
+      askı → VirtualAlloc(RWX 64KB) → stub+ring yazımı → alan kaydı.
+      <b>Yol 3 (v2.5):</b> hijack ile konukta ntdll!RtlAdjustPrivilege(SeSystemProfile=11) +
+      ntdll!NtTraceControl(1=Start) çağrılır (SystemTraceControlGuid, "NT Kernel Logger",
+      SYSTEMCALL+CSWITCH+PROCESS+THREAD+IMAGE bayrakları) → kernel <b>kendi</b>
+      WMI_LOGGER_CONTEXT/WMI_BUFFER_HEADER tamponlarına yazar; host tamponları RAM'den okur
+      (konukta tüketici yok, EtwpLoggerContext dizisi imza taramasıyla bulunur). TID'ler CSwitch
+      korelasyonuyla çözülür — TID→PID için x4 <b>Taze Tara</b> canlı tutar.
+      <b>Dürüst sınırlar:</b> Yol 2 yalnız seçili süreci izler ve <u>dönüş</u> tarafını verir
+      (giriş argümanları v2.6 planı; ntdll'e hiç dokunulmaz); "⚠DIREKT" satırları stub dışı dönüş =
+      doğrudan syscall kullanımı sinyalidir. Yol 3 giriş anını gösterir ama argüman vermez; oturum
+      başlatma taşıyıcısı admin değilse STATUS_PRIVILEGE_NOT_HELD ile reddedilir; oturum kapatana
+      kadar çalışır (DURDUR hedef süreç hayattayken kullanılmalı).</div>
+  </div>
+</div>
+
+<div class="row">
+  <!-- ==================== PRO PANEL: İZLEME ==================== -->
+  <div class="panel pro" id="pro">
+    <h2>PRO PANEL — Anlık İzleme <small>(ObRegisterCallbacks + guard telemetrisi + süreç doğum/ölüm)</small></h2>
+    <div class="flexline">
+      <label class="r"><input type="radio" name="pmon" checked> her şeyi izle</label>
+      <label class="r"><input type="radio" name="pmon" id="pmonSel"> yalnız seçili süreç</label>
+      <button class="go" id="monBtn" onclick="monToggle()">İzlemeyi Başlat</button>
+      <button onclick="obPull()">Ob envanterini çek</button>
+      <span class="reshead" id="monState">kapalı</span>
+    </div>
+    <div class="obbox">
+      <div class="kv" id="guardKv"></div>
+      <div class="tblwrap" style="max-height:130px; margin-top:6px"><table>
+        <thead><tr><th>ENTRY</th><th>OPS</th><th>PRE-OPERATION</th><th>POST</th><th>MODÜL</th></tr></thead>
+        <tbody id="obBody"></tbody>
+      </table></div>
+    </div>
+    <div class="note"><b>Sınır (dürüst):</b> salt-okunur RAM kayıt <u>listesini</u> ve SSDT-stub'un
+      izlediği NtOpenProcess çağrılarını anlık gösterir; Ob callback'lerin <u>çağrı anlarını</u>
+      yakalamak yürütme olayı ister (WinDbg/EPT) — kayıt/kaldırma anları 250 ms içinde burada yakalanır.</div>
+  </div>
+
+  <!-- ==================== OLAY PANELİ (v1.7): kim ne yaptı ==================== -->
+  <div class="panel" id="evPanel">
+    <h2>OLAY PANELİ — kim ne yaptı <small id="evState">(izleme açık)</small></h2>
+    <div class="flexline">
+      <button class="go" id="evBtn" onclick="evToggle()">İzlemeyi Durdur</button>
+      <button onclick="evClear()">Temizle</button>
+      <button class="warn" id="obwBtn" title="ObRegisterCallbacks kayıtlarını 4 sn'de bir taze okur, KAYIT/KALDI farklarını bu panele düşürür. Guard kurulmasına gerek yok, hiçbir şey engellemez — sadece izler."
+        onclick="obwToggle()">Ob İzle (4 sn)</button>
+      <button class="warn" title="guard kuruluysa NtOpenProcess telemetrisini şimdi okur — sayaç farkındaki çağrı/engelleme olayları bu panele düşer (sunucu arka planda motor çağrısı YAPMAZ)"
+        onclick="guardDo('status')">Guard Telem Oku</button>
+      <span class="reshead" id="evInfo">olay bekleniyor</span>
+    </div>
+    <div class="tblwrap" style="max-height:230px"><table>
+      <thead><tr><th style="width:86px">SAAT</th><th>OLAY</th></tr></thead>
+      <tbody id="evBody"><tr><td colspan="2" style="color:var(--dim)">— olay bekleniyor —</td></tr></tbody>
+    </table></div>
+    <div class="note">Kaynaklar: <b>süreç doğum/ölümü</b> (süreç listesi her çekildiğinde fark —
+      x2 "Yenile"/"canlı çek" taramaları besler; guard'sız da çalışır) + <b>guard kuruluysa</b>
+      SSDT telemetrisinden NtOpenProcess çağrıları/engellemeleri — bunun için <b>"Guard Telem Oku"</b>
+      ya da guard panelindeki <b>"Durum"</b> düğmesine basın (sunucu arka planda motor çağrısı
+      <b>yapmaz</b> — hiçbir istek kilit bekletemez).
+      <b>Dürüst sınır:</b> Ob callback'lerin <u>çağrı anlarını</u> yakalamak yürütme olayı gerektirir
+      (WinDbg/EPT) — bu panel çağrı sayaçlarını ve kimin çağırdığını gösterir.</div>
+  </div>
+
+  <!-- ==================== MISC PANEL ==================== -->
+  <div class="panel misc" id="misc">
+    <h2>MISC PANEL — Araçlar</h2>
+    <div class="sec"><b>OpenProcess Engelleyici (CE-GUARD) — NtOpenProcess'i HAVADA yakalar</b>
+      <div class="flexline" style="margin-top:4px">
+        <button class="warn" title="NtOpenProcess çağrıları SSDT kancasıyla havada yakalanır; SADECE adı önek (chea) ile BAŞLAYAN hedef sürece açılıyorsa ENGELLENİR. Diğer çağrılar serbest geçer (izleme sayacı yine artar)." onclick="guardDo('install','ce')">Kur (Önekli: chea)</button>
+        <button class="warn" title="TÜM NtOpenProcess çağrıları reddedilir (blockAll) — sistem kritik çağrılar DAHİL. Boot sırasında asla kurma (BSOD dersi 30.11)." onclick="guardDo('install','all')">Kur (TÜMÜNÜ ENGELLE)</button>
+        <button class="go" onclick="guardDo('on')">Korumayı Aç</button>
+        <button onclick="guardDo('off')">Kapat (izleme sürer)</button>
+        <button class="stop" onclick="guardDo('remove')">Kaldır</button>
+        <button onclick="guardDo('status')">Durum</button>
+        <input id="gPfx" placeholder="önek (chea)" style="width:110px">
+        <button onclick="guardDo('prefix')">Önek Ayarla</button>
+      </div>
+      <div id="guardInfo" class="kv" style="margin-top:4px"></div>
+      <div class="note" style="margin-top:4px"><b>Nasıl çalışır:</b> SSDT'deki NtOpenProcess girdisi
+        stub'a çevrilir — çağrı <b>havada</b> yakalanır, hedef süreç adı <b>önek</b> (chea = Cheat Engine)
+        ile eşleşirse <b>reddedilir</b>, değilse orijinale geçer. <b>Sınırlar (kanıtlı):</b>
+        (1) CE'de <b>Ayarlar &gt; System &gt; "Use kernel mode OpenProcess" KAPALI olmalı</b> — açıkken CE
+        sürücüyle (cedriver64) açar, syscall hiç yapılmaz, kanca göremez; (2) çağıran <b>adı görmek</b>
+        için süreç listesi taze olmalı (Durum'u tıkla → olay paneline düşer);
+        (3) <b>PatchGuard</b>: kanca ~2,5-4 dk canlı kalınca konuk BSOD yapabilir — işin bitince
+        <b>Kaldır</b>'a bas, gereksiz uzun süre kurulu bırakma.</div>
+    </div>
+    <div class="sec"><b>Test_64.exe — MovePlayer çağırımı</b> (yön girişi: karakteri oynatır)
+      <div class="flexline dirbtns" style="margin-top:4px">
+        <button onclick="moveDo(1)">◀ SOL</button>
+        <button onclick="moveDo(2)">SAĞ ▶</button>
+        <button onclick="moveDo(3)">▲ YUKARI</button>
+        <button onclick="moveDo(4)">▼ AŞAĞI</button>
+        <input id="gCav" placeholder="mağara 0x... (boş=otomatik)" style="width:190px"
+          title="v2.4: boş bırak = otomatik (bölüm-sonu boşluğu ≥0x60 + exec bölüm içi ölü-dolgu taraması). x3'teki mağara adresini buraya yazarsan o mağara kullanılır (ölü-dolgu/kalıntı doğrulanır).">
+        <span style="color:var(--dim);font-size:11px">= trap-frame hijack ile oyunun kendi fonksiyonu, kendi thread'inde</span>
+      </div>
+    </div>
+    <div class="sec"><b>Mesaj Kutusu (MessageBox)</b> + <b>Pencere Listesi</b> (EnumWindows hijack — ekran görüntüsü YOK)
+      <div class="flexline" style="margin-top:4px">
+        <input id="mbText" value="ControlManager UI: RAM üzerinden tetiklendi" style="width:280px">
+        <input id="mbCap" value="Yürütme Düzlemi" style="width:150px">
+        <button class="go" onclick="msgDo()">MessageBox Gönder</button>
+        <button class="go" onclick="winDo()">Pencere Listesi Çek</button>
+        <button onclick="kinfoDo()">Kernel Bilgisi</button>
+        <button class="stop" title="asılı kalan bir op 'başka op sürüyor' kilidi bırakmadıysa (01.12 dersi) kilit açılır — LOG'dan '=== OP BITTI' gelmiyorsa kullan"
+          onclick="opReset()">Op Kurtarma (kilit aç)</button>
+      </div>
+    </div>
+    <div class="note" style="margin-top:6px">MovePlayer/MessageBox/Pencere/Sonlandır işlemleri <b>otomatik
+      zincir</b>: VM askıya alınır → .vmem dosya modu → trap-frame hijack → VM devamı → sonuç LOG'a düşer.
+      Test_64 için konukta oyun açık olmalı. <b>Op sürerken x1'den VM'i elle başlatmayın</b> (zinciri
+      bozar — VMware çökebilir); x1 düğmeleri op sürerken kilitli, LOG'da '=== OP BITTI' görünce serbest kalır.
+      <b>Neden anında değil (konsol oyunlarının ENTER sırrı):</b> hijack edilen thread <b>fgets'te park eder</b>
+      (konsol girişi bekler) — shellcode ancak o syscall <b>dönerken</b> çalışır. Yani komutun işlemesi için
+      oyunun konsolunda <b>bir tuşa basın</b> (ENTER basılı tutmayla yer değiştirmesi bunun kanıtı).
+      Girdisiz tetik (<b>special user APC</b> — hiçbir tuş gerektirmeyen çekirdek tarafı tetik) motor
+      çalışması olarak planlandı; hazır olunca buraya gelir.</div>
+  </div>
+</div>
+
+<!-- ==================== LOG ==================== -->
+<div class="panel log" id="logPanel">
+  <h2>GENEL LOG <small>(exe konsolunun birebir aynası — motor çıktıları + izleme olayları + çöküş satırı)</small><br>
+  <small style="color:var(--dim)">Bu log exe'nin yanındaki <b>ControlManagerUI.log</b> dosyasına da yazılır (çöküş olsa bile son satırlar orada kalır)</small></h2>
+  <div id="log"></div>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let SEL = 0, SELNAME = "", MODE = "?", BUSY = 0, SCANNING = 0, MONITOR = false;
+
+async function api(p, tmo){
+  try{
+    const c = new AbortController();
+    const t = setTimeout(()=>c.abort(), tmo || 12000);
+    const r = await fetch(p, {signal:c.signal});
+    clearTimeout(t);
+    return await r.json();
+  }catch(e){ return {ok:false, error:(e && e.name === "AbortError") ? "zaman aşımı (exe meşgul?)" : "bağlantı yok (exe kapandı mı?)"}; }
+}
+
+/* ---------- durum döngüsü ---------- */
+setInterval(async ()=>{
+  const s = await api('/api/ping');
+  MODE = s.mode || '?'; BUSY = s.busy; SCANNING = s.scanning;
+  if(s.ver) $('bVer').innerHTML = 'exe: <b>'+s.ver+'</b>';   // hangi exe calisiyor — kafa karisikligi bitsin
+  $('bMode').innerHTML = 'mod: <b>'+(MODE==='file'?'DOSYA (.vmem)':(MODE==='live'?'CANLI (vmx)':'? (bağlantı yok)'))+'</b>';
+  $('bMode').className = 'badge '+(MODE==='file'?'':'on');
+  $('bBusy').innerHTML = 'işlem: <b>'+(BUSY?'OP SÜRÜYOR…':'boşta')+'</b>';
+  $('bBusy').className = 'badge '+(BUSY?'err':'off');
+  $('bScan').innerHTML = 'tarama: <b>'+(SCANNING?'sürüyor…':(SELNAME?SELNAME:'yok'))+'</b>';
+  $('bScan').className = 'badge '+(SCANNING?'on':'off');
+}, 2500);
+
+let logSeen = 0;
+setInterval(async ()=>{
+  const s = await api('/api/log?seq='+logSeen, 8000);
+  if(s.ok && s.seq !== undefined) logSeen = s.seq;
+  if(s.ok && s.text){
+    const el = $('log');
+    const wasBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
+    let t = s.text; if(t.length > 65536) t = t.slice(-65536);   // sekme donmasin
+    el.textContent = t;
+    if(wasBottom) el.scrollTop = el.scrollHeight;
+  }
+}, 1500);
+
+/* ---------- x1: VM'ler ---------- */
+function vmBtn(op, vmx, label, cls){
+  return `<button class="${cls||''}" onclick="vmDo('${op}','${vmx.replace(/\\/g,'\\\\').replace(/'/g,"\\'")}')">${label}</button>`;
+}
+let VMSERR = 1, VMSBUSY = 0;
+async function loadVms(force){
+  if(VMSBUSY) return; VMSBUSY = 1;   // ayni sekmeden ust uste cekilmez (binme yarisi onlenir)
+  try{
+    const s = await api('/api/vms');
+    VMSERR = !(s.ok && s.vms);
+    let html = '';
+    if(s.ok && s.vms){
+      for(const v of s.vms){
+        html += `<div class="vm ${v.running?'run':''}">
+          <div class="nm">${v.name} <span class="st ${v.running?'on':'off'}">${v.running?'ÇALIŞIYOR':'kapalı'}</span></div>
+          <div class="os">${v.os||'?'} — ${v.vmx}</div>
+          <div class="vmbtns">
+            ${vmBtn('select', v.vmx, 'SEÇ')}
+            ${vmBtn('play', v.vmx, '▶ Başlat', 'go')}
+            ${vmBtn('suspend', v.vmx, '⏸ Askıya Al', 'warn')}
+            ${vmBtn('resume', v.vmx, '⏵ Devam')}
+            ${vmBtn('shutdown', v.vmx, '⏻ Kapat (guest)')}
+            ${vmBtn('stop', v.vmx, '⏻ Kapat (hard)', 'stop')}
+            ${vmBtn('reset', v.vmx, '⟳ Reset')}
+            ${vmBtn('pause', v.vmx, '⏲ Pause')}
+            ${vmBtn('unpause', v.vmx, '⏲ Unpause')}
+          </div></div>`;
+      }
+      if(!s.vms.length) html = '<div style="color:var(--dim);padding:12px">VM bulunamadı (inventory.vmls yok?)</div>';
+      $('bVmx').innerHTML = 'vmware-vmx: <b>'+(s.vmwareRunning?('çalışıyor ×'+s.vmwareRunning):'KAPALI')+'</b>';
+      $('bVmx').className = 'badge '+(s.vmwareRunning?'on':'err');
+    } else html = '<div style="color:var(--dim);padding:12px">'+(s.error||'?')+'</div>';
+    $('vmList').innerHTML = html;
+  } finally { VMSBUSY = 0; }
+}
+async function vmDo(op, vmx){
+  const s = await api('/api/vm?op='+encodeURIComponent(op)+'&vmx='+encodeURIComponent(vmx));
+  $('x1note').textContent = s.ok ? ('vmrun: '+s.vmrun+(s.exitCode?' (exit '+s.exitCode+')':'')) : ('HATA: '+(s.error||'vmrun'));
+  setTimeout(loadVms, 5000); setTimeout(loadVms, 20000);
+}
+async function vmKillUi(){
+  await api('/api/vmkillui'); $('x1note').textContent = 'VMware UI kapatıldı (askı testleri için).';
+}
+setInterval(()=>{ if($('x1').offsetParent) loadVms(); }, 25000);
+setInterval(()=>{ if(VMSERR) loadVms(); }, 4000);   // hata durumunda hizli toparlanma
+loadVms();
+
+/* ---------- x2: süreçler ---------- */
+async function psPull(){
+  $('psInfo').textContent = 'taranıyor… (canlı VM: 1-4 dk; askıda: saniyeler)';
+  await api('/api/g/ps?refresh=1');
+  setTimeout(psRender, 1500);
+}
+async function psRender(){
+  const s = await api('/api/g/ps');
+  if(!s.ok){ $('psInfo').textContent = 'HATA: '+(s.error||'?'); return; }
+  const rows = (s.procs||[]).map(p=>{
+    const dead = p.active ? '' : 'd';
+    return `<tr class="clickable ${SEL===p.pid?'sel':''}" onclick="pick(${p.pid},'${p.name.replace(/'/g,'')}')">
+      <td>${p.name}${p.active?'':' <span class="st off">gizli/sonlandı</span>'}</td>
+      <td>${p.win?('&quot;'+p.win+'&quot;'):'—'}</td>
+      <td>${p.pid}</td>
+      <td>${fmtKB(p.commitKB)}</td><td>${dead}</td></tr>`;
+  }).join('');
+  $('psBody').innerHTML = rows || '<tr><td colspan="5" style="color:var(--dim)">— çek için buton —</td></tr>';
+  $('psInfo').textContent = (s.procs?s.procs.length:0)+' süreç ('+(MODE==='file'?'dosya modu':'canlı')+
+    (s.scanning?'; tarama sürüyor…':(s.ageMs>=0?'; yaş '+(s.ageMs/1000).toFixed(0)+' sn':''))+')';
+  if(s.scanning) setTimeout(psRender, 4000); else buildRegionOpts();
+  if(SEL) x3pull(), x4pull();
+}
+setInterval(()=>{ if($('psLive').checked) psPull(); }, 30000);
+
+async function pick(pid, name){
+  SEL = pid; SELNAME = name;
+  $('bSel').innerHTML = 'seçili: <b>'+name+' ('+pid+')</b>';
+  for(const tr of document.querySelectorAll('#psBody tr')) tr.classList.remove('sel');
+  $('x3sel').textContent = '('+name+' pid '+pid+')';
+  $('x4sel').textContent = '('+name+')';
+  $('x5sel').textContent = '('+name+')';
+  await psRender();
+  const path = await api('/api/g/path?pid='+pid);
+  const ex = document.getElementById('psx'+pid);
+  const info = `<div class="expand" id="psx${pid}">
+      <b>${name}</b> — pid ${pid}
+      <button class="stop" style="margin-left:12px" onclick="killDo(${pid})">SONLANDIR</button>
+      <button style="margin-left:6px" onclick="pathDo(${pid})">DOSYA KONUMU ÇEK</button>
+      <div class="path" id="path${pid}">${path.ok?('📂 '+path.path):''}</div>
+    </div>`;
+  const old = document.querySelector('.expand'); if(old) old.remove();
+  $('x2').insertAdjacentHTML('afterbegin', info);
+}
+async function pathDo(pid){
+  const s = await api('/api/g/path?pid='+pid);
+  $('path'+pid).textContent = s.ok ? ('📂 '+s.path) : 'okunamadı (PEB pagefile\'da?)';
+}
+async function killDo(pid){
+  if(!confirm('pid '+pid+' konukta SONLANDIRILSIN MI? (askıya al + hijack ExitProcess + devam zinciri — 2-4 dk)')) return;
+  const s = await api('/api/op?kind=kill&pid='+pid);
+  $('path'+pid).textContent = s.ok ? 'kill op başladı — LOG panelini izle' : ('HATA: '+s.error);
+}
+
+/* ---------- x3: modüller + mağara + bölgeler ---------- */
+let X3TAB = 'mods', X3PREV = {}, X3DATA = null;
+function x3tab(t){ X3TAB = t; ['t3a','t3b','t3c'].forEach(x=>$(x).classList.remove('act'));
+  $({mods:'t3a',caves:'t3b',regions:'t3c'}[t]).classList.add('act'); x3render(); }
+let X3RETR = 0;                      // v2.3: tarama ortasında "bi çekiyor bi boş" düzeltmesi
+async function x3pull(){
+  if(!SEL){ return; }
+  const [m, r] = await Promise.all([api('/api/g/mods?pid='+SEL), api('/api/g/regions?pid='+SEL)]);
+  X3DATA = {mods: m.ok?(m.mods||[]):[], caves: m.ok?(m.caves||[]):[], regions: r.ok?(r.regions||[]):[]};
+  buildRegionOpts(); x3render();
+  // v2.3 DERS: süreç listesi arka plan taramasıyla yeniden kurulurken pid bir an
+  // bulunamıyor → modüller boş dönüyordu ("Yenile" düzeltiyordu). Boş dönüşte
+  // 1.5 sn sonra kendini tekrar dener (4 kez); hâlâ boşsa olay paneline not düşer.
+  const empty = !m.ok || (m.mods||[]).length===0;
+  if(empty && X3RETR < 4){ X3RETR++; setTimeout(x3pull, 1500); }
+  else if(empty){ X3RETR = 0; evAdd('x3: modüller boş döndü (4 deneme) — süreç yenilendi mi? x2\'den yeniden seç'); }
+  else X3RETR = 0;
+}
+function fmtKB(kb){ return kb>=1024*1024 ? (kb/1024/1024).toFixed(2)+' GB' : kb>=1024 ? (kb/1024).toFixed(1)+' MB' : kb+' KB'; }
+function fmtSize(b){ return b>=1024*1024 ? (b/1024/1024).toFixed(1)+' MB' : (b/1024).toFixed(1)+' KB'; }
+function x3render(){
+  const now = new Date().toLocaleTimeString('tr-TR');
+  let cur = [];               // şu an var olanlar (key -> satır verisi)
+  let list = [];
+  if(X3TAB==='mods')       list = (X3DATA&&X3DATA.mods)||[];
+  else if(X3TAB==='caves') list = (X3DATA&&X3DATA.caves)||[];
+  else                     list = (X3DATA&&X3DATA.regions)||[];
+  const keyOf = e => X3TAB==='regions' ? e.state+':'+e.base : (e.name+':'+e.base);
+  const seen = {};
+  for(const e of list){ const k = keyOf(e); seen[k]=1; cur.push({k, e}); }
+  // yeni ölüler: önce vardı, şimdi yok
+  for(const k in X3PREV) if(!seen[k] && !X3PREV[k].dead){
+    X3PREV[k].dead = true; X3PREV[k].diedAt = now;
+  }
+  // yenileri kaydet
+  for(const c of cur) X3PREV[c.k] = {e:c.e, dead:false, diedAt:null};
+  const alive = cur.map(c=>X3PREV[c.k]);
+  const dead = Object.keys(X3PREV).filter(k=>X3PREV[k].dead)
+      .sort((a,b)=>X3PREV[b].diedAt.localeCompare(X3PREV[a].diedAt)).map(k=>X3PREV[k]);
+  const row = (it, isDead)=>{
+    const e = it.e;
+    const nm = X3TAB==='regions' ? e.state : e.name;
+    const size = e.sizeKB!==undefined ? fmtKB(e.sizeKB) : fmtSize(e.size||0);
+    const isSel = X3SEL && X3SEL.base===e.base && !isDead;
+    return `<tr class="clickable ${isDead?'dead':''} ${isSel?'sel':''}"
+      onclick="x3pick('${e.base}','${e.end||''}',${e.size||0})">
+      <td>${nm}</td><td>${e.base}</td><td>${e.end||''}</td><td>${size}</td>
+      <td class="died">${isDead?('⌛ '+it.diedAt):''}</td></tr>`;
+  };
+  $('x3Body').innerHTML =
+    alive.sort((a,b)=>a.e.base.localeCompare(b.e.base)).map(x=>row(x,false)).join('') +
+    dead.map(x=>row(x,true)).join('') ||
+    '<tr><td colspan="5" style="color:var(--dim)">— veri yok —</td></tr>';
+}
+
+/* ---------- x3: bölge işlemleri (koruma/sil/oluştur — hijack zinciri) ---------- */
+let X3SEL = null;
+function x3pick(base, end, size){
+  X3SEL = { base, end, size: end ? Number(BigInt(end)-BigInt(base)) : (size||0) };
+  $('x3selinfo').innerHTML = 'seçili: <b>'+base+'</b>'+
+    (X3SEL.size ? (' ('+fmtSize(X3SEL.size)+')') : '');
+  x3render();
+}
+async function x3protect(){
+  if(!SEL){ alert('önce x2\'den süreç seç'); return; }
+  if(!X3SEL){ alert('önce x3 listesinden bir satıra tıkla (bölge seç)'); return; }
+  if(!confirm(X3SEL.base+' bölgesinin koruması '+$('x3prot').selectedOptions[0].text+
+    ' yapılsın mı? (VirtualProtect hijack zinciri — askı/yürüt/devam, ~1-2 dk)')) return;
+  const s = await api('/api/op?kind=vprotect&pid='+SEL+'&addr='+X3SEL.base+
+    '&size='+X3SEL.size+'&prot='+$('x3prot').value);
+  alert(s.ok ? 'koruma op\'u başladı — LOG\'u izle (SONUC satırı düşecek)' : 'HATA: '+s.error);
+}
+async function x3free(){
+  if(!SEL){ alert('önce x2\'den süreç seç'); return; }
+  if(!X3SEL){ alert('önce x3 listesinden bir satıra tıkla (bölge seç)'); return; }
+  if(!confirm(X3SEL.base+' bölgesi DECOMMIT edilsin mi?\n(kullanımdaki bir modül/yığın'+
+    ' bölgesiyse süreç ÇÖKEBİLİR — kendi sorumluluğunda)')) return;
+  const s = await api('/api/op?kind=vfree&pid='+SEL+'&addr='+X3SEL.base+'&size='+X3SEL.size);
+  alert(s.ok ? 'silme op\'u başladı — LOG\'u izle; bölge x3 Yenile ile kaybolur' : 'HATA: '+s.error);
+}
+async function x3allocDo(){
+  if(!SEL){ alert('önce x2\'den süreç seç'); return; }
+  const kb = parseInt($('x3alloc').value||'0', 10);
+  if(!kb || kb<1 || kb>16384){ alert('1-16384 KB arası bir değer gir'); return; }
+  if(!confirm('Seçili süreçte '+kb+' KB yeni bellek ayrılsın mı? (VirtualAlloc — hijack zinciri, ~1-2 dk)')) return;
+  const s = await api('/api/op?kind=valloc&pid='+SEL+'&size='+(kb*1024));
+  alert(s.ok ? 'oluşturma op\'u başladı — LOG\'u izle; SONUC satırında adresi düşer, x3 Yenile ile görünür'
+    : 'HATA: '+s.error);
+}
+
+/* ---------- x4: thread + handle ---------- */
+let X4TAB = 'thr', X4PREV = {};
+function x4tab(t){ X4TAB = t; ['t4a','t4b'].forEach(x=>$(x).classList.remove('act'));
+  $(t==='thr'?'t4a':'t4b').classList.add('act'); x4render(); }
+const WAITREASONS = {0:'Executive',1:'FreePage',2:'PageIn',3:'PoolAllocation',4:'DelayExecution',
+  5:'Suspended',6:'UserRequest',7:'Executive',8:'FreePage',9:'PageIn',10:'PoolAllocation',
+  11:'DelayExecution',12:'Suspended',13:'UserRequest',14:'EventPairHigh',15:'EventPairLow',
+  16:'LPCReceive',17:'LPCReply',18:'VirtualMemory',19:'PageOut',20:'Spare1',22:'Spare3',23:'Spare4',
+  26:'Spare7',34:'UserRequest',42:'Spare14',43:'Spare15',64:'QoS'};
+let X4RETR = 0;                      // v1.7: tarama sırasında kopan zinciri kurtar
+async function x4pull(fresh){
+  if(!SEL){ return; }
+  const q = '/api/g/threads?pid='+SEL+(fresh?'&fresh=1':'');
+  const [t, hd] = await Promise.all([api(q), api('/api/g/handles?pid='+SEL)]);
+  // v1.7 DERS: ilk denemede thread taraması sürerken kilit bekleyip zaman aşımına
+  // düşen istek zinciri koparıyordu → panel boş kalıyordu. Tarama sürerken /
+  // istek başarısızken tekrar dene (tarama: 25 kez × 3 sn); taze tarama eski
+  // oturumun listesini atar.
+  X4DATA = {thr: t.ok?(t.threads||[]):[], hdl: hd.ok?(hd.handles||[]):[], scanning: t.scanning,
+            total: t.totalScanned||0, scanAge: t.scanAgeMs||0, failed: !t.ok};
+  if(fresh && t.ok) { for(const k in X4PREV) if(k[0]==='t') delete X4PREV[k]; }
+  x4render();
+  if(X4DATA.scanning && X4RETR < 25){ X4RETR++; setTimeout(()=>x4pull(false), 3000); }
+  else if(!t.ok && X4RETR < 3){ X4RETR++; setTimeout(()=>x4pull(false), 3500); }
+  else X4RETR = 0;
+}
+let X4DATA = null;
+function accStr(a){
+  const bits = [[0x1FFFFF,'ALL'],[0xF0000,'INHERIT'],[0x1F0FFF,'ALL+INH'],[0x80000,'SETINFO'],[0x40000,'QUERY'],
+    [0x1,'TERMINATE'],[0x2,'THREAD'],[0x8,'VM_OP'],[0x10,'VM_READ'],[0x20,'VM_WRITE'],
+    [0x100,'QUERY_LIM'],[0x200,'SET_QUOTA'],[0x400,'SUS_RES'],[0x800,'QUERY_ATTR']];
+  const hit = bits.find(b=>a===b[0]); if(hit) return hit[1];
+  let s=[]; for(const b of bits.slice(4)) if(a&b[0]) s.push(b[1]);
+  return s.join('|')||'?';
+}
+function x4render(){
+  if(X4TAB==='thr'){
+    $('x4Head').innerHTML = '<tr><th>TID</th><th>TİP</th><th>BAŞLANGIÇ (base)</th><th>TEB</th><th>DURUM</th><th>BEKLEME</th><th>PYO</th></tr>';
+    const now = new Date().toLocaleTimeString('tr-TR');
+    const seen = {};
+    const rows = [];
+    for(const t of X4DATA.thr){ const k = 't'+t.tid; seen[k]=1;
+      if(!X4PREV[k]) X4PREV[k] = {e:t, dead:false}; else X4PREV[k].e = t; }
+    for(const k in X4PREV) if(k[0]==='t' && !seen[k] && !X4PREV[k].dead){ X4PREV[k].dead=true; X4PREV[k].diedAt=now; }
+    const alive = Object.keys(X4PREV).filter(k=>k[0]==='t'&&!X4PREV[k].dead).map(k=>X4PREV[k]);
+    const dead = Object.keys(X4PREV).filter(k=>k[0]==='t'&&X4PREV[k].dead).sort((a,b)=>X4PREV[b].diedAt.localeCompare(X4PREV[a].diedAt)).map(k=>X4PREV[k]);
+    const mk = (it,isDead)=>{const t=it.e; return `<tr class="${isDead?'dead':''}"><td>${t.tid}</td>
+      <td>${t.kind}</td><td title="${t.startAddr}">${t.start}</td><td>${t.teb||'—'}</td>
+      <td>${t.state}</td><td>${WAITREASONS[t.waitReason]||t.waitReason}</td><td>${t.priority}</td>
+      <td class="died">${isDead?('⌛ '+it.diedAt):''}</td></tr>`;};
+    // v1.7: tarama bağlamı — toplam kaç thread tarandı, kaçı bu sürece ait?
+    // (kullanıcı "thread'ler buna ait değil" diyordu — artık sayılar görünür;
+    //  0 gelirse tarama eski oturumdan kalmıştır → "Taze Tara")
+    const ctx = X4DATA.total
+      ? `<tr><td colspan="8" style="color:var(--dim)">son tarama: ${Math.round((X4DATA.scanAge||0)/1000)} sn önce — toplam <b>${X4DATA.total}</b> thread tarandı, bu sürece ait: <b>${X4DATA.thr.length}</b></td></tr>` : '';
+    const empty = alive.length ? '' :
+      `<tr><td colspan="8" style="color:var(--dim)">— yok — ${X4DATA.scanning?'tarama sürüyor':(X4DATA.total?'(0 thread — yanlış süreç mi seçili? "Taze Tara" ile yenile)':'')}</td></tr>`;
+    $('x4Body').innerHTML = ctx + alive.sort((a,b)=>a.e.tid-b.e.tid).map(x=>mk(x,false)).join('')
+      + dead.map(x=>mk(x,true)).join('') + empty;
+  } else {
+    $('x4Head').innerHTML = '<tr><th>HANDLE</th><th>TİP</th><th>NESNE (base)</th><th>ERİŞİM (izinler)</th><th>REF</th></tr>';
+    const now = new Date().toLocaleTimeString('tr-TR');
+    const seen = {};
+    for(const h of X4DATA.hdl){ const k='h'+h.handle+'t'+h.type; seen[k]=1;
+      if(!X4PREV[k]) X4PREV[k]={e:h,dead:false}; else X4PREV[k].e=h; }
+    for(const k in X4PREV) if(k[0]==='h'&&!seen[k]&&!X4PREV[k].dead){X4PREV[k].dead=true;X4PREV[k].diedAt=now;}
+    const alive=Object.keys(X4PREV).filter(k=>k[0]==='h'&&!X4PREV[k].dead).map(k=>X4PREV[k]);
+    const dead=Object.keys(X4PREV).filter(k=>k[0]==='h'&&X4PREV[k].dead).sort((a,b)=>X4PREV[b].diedAt.localeCompare(X4PREV[a].diedAt)).map(k=>X4PREV[k]);
+    const mk=(it,isDead)=>{const h=it.e;return `<tr class="${isDead?'dead':''}"><td>${h.handle}</td>
+      <td>${h.type}</td><td>${h.object}</td><td title="${h.access}">${accStr(h.access)}</td><td>${h.refs}</td>
+      <td class="died">${isDead?('⌛ '+it.diedAt):''}</td></tr>`;};
+    $('x4Body').innerHTML = alive.map(x=>mk(x,false)).join('') + dead.map(x=>mk(x,true)).join('')
+      || '<tr><td colspan="6" style="color:var(--dim)">— yok —</td></tr>';
+  }
+}
+
+/* ---------- x5: tarama ---------- */
+function buildRegionOpts(){
+  if(!X3DATA) return;
+  const sel = $('scRegion'); const keep = [...sel.selectedOptions].map(o=>o.value);
+  sel.innerHTML = '<option value="all">ALL (modüller + serbest/heap)</option>'+
+    '<option value="heap">serbest bellek (heap/yığın — modül dışı)</option>';
+  for(const m of X3DATA.mods)
+    sel.innerHTML += `<option value="mod:${m.name}">${m.name}</option>`;
+  for(const o of sel.options) if(keep.includes(o.value)) o.selected = true;
+  if(keep.includes('all')||!keep.length) sel.options[0].selected = true;
+}
+async function scanDo(act){
+  if(!SEL){ alert('önce x2\'den süreç seç'); return; }
+  if(act!=='new' && !$('scVal').value){ alert('değer gir'); return; }
+  // bölge: multi-seçim
+  const vals=[...$('scRegion').selectedOptions].map(o=>o.value);
+  let reg = 'all';
+  if(!vals.includes('all') && vals.length){
+    if(vals.length===1 && vals[0]==='heap') reg='heap';
+    else if(!(vals.length===1 && vals[0]!=='heap')) reg = vals.join(',');
+    else if(vals.includes('heap')) reg = vals.join(',');
+    else reg = vals.join(',');
+  }
+  const s = await api('/api/g/scan?act='+act+'&type='+$('scType').value+
+    '&val='+encodeURIComponent($('scVal').value)+'&reg='+encodeURIComponent(reg)+'&pid='+SEL);
+  if(!s.ok){ $('scHits').textContent = 'HATA: '+(s.error||'?'); return; }
+  $('scHits').textContent = (s.hits!==undefined?s.hits:0)+' eşleşme';
+  if(s.list){
+    $('scBody').innerHTML = s.list.map(h=>`<tr class="clickable" onclick="hitPick('${h.addr}')">
+      <td>${h.addr}</td><td>${h.val}</td></tr>`).join('') ||
+      '<tr><td colspan="2" style="color:var(--dim)">eşleşme yok</td></tr>';
+  }
+}
+function hitPick(addr){ $('rwVa').value = addr.replace('0x',''); memRead(); }
+async function memRead(){
+  if(!SEL){ alert('süreç seç'); return; }
+  const va = $('rwVa').value.trim(); if(!va){alert('adres gir'); return;}
+  const s = await api('/api/g/read?pid='+SEL+'&va='+encodeURIComponent(va)+'&len='+($('rwLen').value||64));
+  $('rwBody').innerHTML = s.ok ? hexdump(parseInt(va,16), s.hex) :
+    '<tr><td style="color:var(--err)">okunamadı</td></tr>';
+}
+function hexdump(base, hexStr){
+  const bytes = hexStr.trim().split(/\s+/).filter(Boolean);
+  let out = '';
+  for(let i=0;i<bytes.length;i+=16){
+    let line = `<tr><td style="color:var(--dim)">${(base+i).toString(16).toUpperCase().padStart(12,'0')}</td><td>`;
+    let ascii = '';
+    for(let j=0;j<16;j++){
+      const b = bytes[i+j];
+      if(b!==undefined){ line += b+' '; const v=parseInt(b,16); ascii += (v>=0x20&&v<0x7f)?String.fromCharCode(v):'.'; }
+      else line += '   ';
+      if(j===7) line+=' ';
+    }
+    line += `</td><td style="color:var(--dim)">${ascii}</td></tr>`;
+    out += line;
+  }
+  return out;
+}
+async function memWrite(){
+  if(!SEL){ alert('süreç seç'); return; }
+  const va = $('rwVa').value.trim(), val = $('rwHex').value.trim();
+  const type = $('rwType').value;
+  if(!va||!val){ alert('adres + değer gir'); return; }
+  // v1.6: TİPLİ YAZMA — combobox'tan seçilen tipe göre değer çözümlenir
+  let q = '/api/g/write?pid='+SEL+'&va='+encodeURIComponent(va)+'&type='+type;
+  if(type==='bytes'||type==='aob') q += '&hex='+encodeURIComponent(val);
+  else q += '&val='+encodeURIComponent(val);
+  const s = await api(q);
+  alert(s.ok ? ('yazıldı ('+s.written+' bayt, tip: '+type+') — Oku ile doğrula') : ('HATA: '+s.error));
+}
+
+/* ---------- PRO PANEL ---------- */
+async function monToggle(){
+  // SÜREKLİ İZLEME GECICI OLARAK KAPALI: 250ms'lik yürüyüş sunucu belleğini
+  // yavaşça bozup ~dk içinde ÇÖKERTİYOR (iki kez canlı teyit: 03:03→03:07, ~03:37→03:39:53
+  // heap corruption). Motor okuma yolu onarilana kadar kapali — tek çekim "Ob envanterini
+  // çek" serbest.
+  if(!MONITOR){
+    $('monState').textContent = 'ONARIMDA: sürekli izleme sunucuyu ~dk içinde çökertiyordu (bellek bozulması, 2 kez teyitli) — motor onarılana kadar kapalı. Tek çekim: "Ob envanterini çek"';
+    $('monState').style.color = 'var(--err)';
+    return;
+  }
+  MONITOR = false;
+  $('monBtn').textContent = 'İzlemeyi Başlat';
+  $('monBtn').className = 'go';
+  $('monState').textContent = 'kapalı';
+  $('monState').style.color = '';
+  await api('/api/ob?op=stop');
+  psPull();
+}
+async function obPull(){
+  const s = await api('/api/ob');
+  let rows = '';
+  if(s.ok && s.nodes) rows = s.nodes.map(n=>`<tr><td>${n.entry}</td><td>${n.opsS}</td>
+    <td>${n.pre}${n.mod&&n.mod!=='cozulmedi'?' ('+n.mod+')':''}</td><td>${n.post||'NULL'}</td><td>${n.mod}</td></tr>`).join('');
+  $('obBody').innerHTML = rows || `<tr><td colspan="5" style="color:var(--dim)">${
+    s.ok?('boş — kayıtlı Ob callback yok (liste self-loop doğrulamalı)'):(s.error||'?')}</td></tr>`;
+  const g = await api('/api/guard?op=status');
+  $('guardKv').innerHTML = g.ok && g.installed ?
+    `<b>GUARD</b><span>kurulu (SSDT[${g.prefix}]) — mod: ${g.mode}, görülen: ${g.seen}, engellenen: ${g.caught}</span>`+
+    `<b>son çağıran</b><span>${g.lastCaller||'—'} @ ${g.lastAccess||'—'}</span>` :
+    '<b>GUARD</b><span>kurulu değil (Misc panelinden kur)</span>';
+}
+setInterval(()=>{ if(MONITOR){ obPull(); psRender(); } }, 2500);
+
+/* ---------- v1.7 OLAY PANELİ: kim ne yaptı ---------- */
+let EVON = true, EVSEQ = 0, EVROWS = [];
+setInterval(()=>{ if(EVON) evPull(); }, 2000);
+async function evPull(){
+  const s = await api('/api/events?seq='+EVSEQ);
+  if(!s.ok || !s.seq) return;
+  EVSEQ = s.seq;
+  for(const e of (s.events||[])) EVROWS.push(e);
+  if(EVROWS.length > 400) EVROWS = EVROWS.slice(-400);
+  evRender();
+}
+function evRender(){   // ortak çizim (sunucu halkası + yerel olaylar)
+  $('evInfo').textContent = EVROWS.length+' olay'+(EVROWS.length?(' — son: '+EVROWS[EVROWS.length-1].time):'');
+  $('evBody').innerHTML = EVROWS.length
+    ? EVROWS.slice().reverse().map(e=>`<tr><td style="color:var(--dim)">${e.time}</td><td>${e.text}</td></tr>`).join('')
+    : '<tr><td colspan="2" style="color:var(--dim)">— olay bekleniyor —</td></tr>';
+}
+function evAdd(text){  // yerel olay (Ob izleme farkı, x3 retry notu) — sunucuya gitmez
+  EVROWS.push({time: new Date().toLocaleTimeString('tr-TR'), text});
+  if(EVROWS.length > 400) EVROWS = EVROWS.slice(-400);
+  evRender();
+}
+
+/* ---------- v2.3 OB CANLI İZLEME: ObRegisterCallbacks kayıt/kaldırma farkları ----------
+   Suradan istedigin buydu: hangi surucu ObRegisterCallbacks ile ne zaman KAYDETTI/kaldirdi.
+   /api/ob her cagrıda konugun Ob callback kayit tablosunu TAZE okur (tek cekim, sahada
+   kanitli yol); fark CLIENT tarafinda cikarilir → sunucuda yeni yuruyus yok, kilit yok.
+   Guard KURULU OLMASINA gerek yok — sadece izler. (Cagri ANLARINI yakalamak icin
+   EPT/WinDbg gerekir; burada kayit/kaldirma anlari ~4 sn cozunurlukle yakalanir.) */
+let OBW = false, OBDIFF = null, OBRETR = 0;
+setInterval(()=>{ if(OBW && !BUSY) obWatch(); }, 4000);
+async function obWatch(){
+  const s = await api('/api/ob');
+  if(!s.ok || !s.nodes){ if(++OBRETR < 3) return; OBDIFF = null; return; }
+  OBRETR = 0;
+  const cur = {}; for(const n of s.nodes) cur[n.entry] = n;
+  if(OBDIFF === null){
+    evAdd('Ob izleme taban cizgisi: ' + s.nodes.length + ' ObRegisterCallbacks kaydi izleniyor');
+  } else {
+    for(const e in cur) if(!OBDIFF[e])
+      evAdd('<b>Ob KAYIT: ' + (cur[e].mod||'cozulmedi') + '</b> — ' + (cur[e].opsS||'-') +
+            ' pre@0x' + (cur[e].pre||0).toString(16) + ' post@0x' + (cur[e].post||0).toString(16));
+    for(const e in OBDIFF) if(!cur[e])
+      evAdd('Ob KALDI: ' + (OBDIFF[e].mod||'?') + ' — pre@0x' + (OBDIFF[e].pre||0).toString(16));
+  }
+  OBDIFF = cur;
+}
+function obwToggle(){
+  OBW = !OBW; OBDIFF = null;
+  $('obwBtn').textContent = OBW ? 'Ob İzlemeyi Durdur' : 'Ob İzle (4 sn)';
+  if(OBW) obWatch();
+}
+function evToggle(){
+  EVON = !EVON;
+  $('evBtn').textContent = EVON ? 'İzlemeyi Durdur' : 'İzlemeyi Başlat';
+  $('evState').textContent = EVON ? '(izleme açık)' : '(durduruldu)';
+}
+function evClear(){ EVROWS = []; $('evBody').innerHTML = '<tr><td colspan="2" style="color:var(--dim)">— temizlendi —</td></tr>'; }
+
+/* ---------- x6: API İZLE (v2.5) — Yol 2 + Yol 3 ---------- */
+let AWROWS = [], AWLAST = 0;
+function awEsc(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function awTime(){ return new Date().toLocaleTimeString('tr-TR'); }
+async function awStatus(){
+  const s = await api('/api/aw?op=status');
+  if(!s.ok){ $('awInfo').textContent = 'HATA: '+(s.error||'?'); return; }
+  const t = [];
+  t.push(s.y2 ? ('Yol2 KURULU: '+s.name+' pid '+s.pid+' · SSN haritası '+s.ssnMap+' · okunan '+s.seen+(s.lost?(' · kayıp '+s.lost):'')) : 'Yol2 kapalı');
+  t.push(s.y3 ? ('Yol3 AÇIK: ctx '+(s.ctx||'?')+' · '+s.bufs+' tampon · okunan '+s.seen3) : 'Yol3 kapalı');
+  $('awInfo').textContent = t.join(' | ');
+}
+async function awAction(act){
+  const mode = $('awMode').value;
+  if(mode === 'y2'){
+    if(!SEL){ alert('Yol 2 için önce x2\'den hedef süreci seç (x64 süreç olmalı — WoW64 değil)'); return; }
+    if(act === 'go'){
+      if(!confirm(SELNAME+' (pid '+SEL+') içinde syscall dönüş izleyicisi kurulsun mu?\n\nZincir (2-4 DK, sırasında sessizdir — LOG\'u izle, KURTARMA düğmesine BASMA):\naskı → VirtualAlloc(RWX 64KB) → devam(10 sn) → tekrar askı → stub+ring yazımı → KPROCESS kaydı.\nSSDT yaması YOK, PatchGuard riski YOK, debugStub YOK.\n02.12 çöküş dersi: op sürerken KURTARMA + ikinci op = motor yarışı = vmx 0xc0000005.')) return;
+      const s = await api('/api/op?kind=apiinst&pid='+SEL);
+      alert(s.ok ? 'KUR op\'u başladı — LOG\'u izle; "=== OP BITTI" sonrası canlı akış başlar (konuk syscalls yaparsa satırlar düşer)' : 'HATA: '+s.error);
+    } else {
+      if(!confirm('İzleyici kaldırılsın mı? (KPROCESS->InstrumentationCallback = NULL)')) return;
+      const s = await api('/api/op?kind=awremove&pid='+SEL);
+      alert(s.ok ? 'KALDIR op\'u başladı — LOG\'u izle' : 'HATA: '+s.error);
+    }
+  } else {
+    if(act === 'go'){
+      if(!SEL){ alert('Yol 3 için taşıyıcı süreç seç (x2) — admin haklı bir süreç olmalı (oyun/Explorer değil de kendi admin sürecin)'); return; }
+      if(!confirm('NT Kernel Logger oturumu başlatılsın mı? (taşıyıcı: '+SELNAME+' pid '+SEL+')\n\nZincir (2-4 DK, sırasında sessizdir — LOG\'u izle, KURTARMA\'ya BASMA):\naskı → VirtualAlloc(RWX 8KB props) → devam → tekrar askı → RtlAdjustPrivilege(SeSystemProfile) + NtTraceControl(Start, flags 0x97) → devam → tekrar askı → sonuç.\nKernel kendi WMI tamponlarına SysClEnter/CSwitch yazar → host RAM\'den okur.\n02.12 çöküş dersi: op sürerken KURTARMA + ikinci op = motor yarışı = vmx 0xc0000005.')) return;
+      const s = await api('/api/op?kind=etwstart&pid='+SEL+'&dir=0x97');
+      alert(s.ok ? 'BAŞLAT op\'u başladı — LOG\'u izle (PRIVILEGE hatası = taşıyıcı süreç admin değil)' : 'HATA: '+s.error);
+    } else {
+      if(!confirm('NT Kernel Logger oturumu durdurulsun mu? (NtTraceControl Stop — taşıyıcı süreç hayattayken)')) return;
+      const s = await api('/api/op?kind=etwstop&pid='+(SEL||0));
+      alert(s.ok ? 'DURDUR op\'u başladı — LOG\'u izle' : 'HATA: '+s.error);
+    }
+  }
+  setTimeout(awStatus, 4000); setTimeout(awStatus, 20000);
+}
+async function awScan(){
+  const s = await api('/api/aw?op=etwscan');
+  $('awInfo').textContent = s.ok ? ('Yol3 bağlam bulundu: '+s.ctx) : ('tarama HATA: '+(s.error||'?'));
+}
+function awClear(){ AWROWS = []; $('awBody').innerHTML = '<tr><td colspan="8" style="color:var(--dim)">— temizlendi —</td></tr>'; }
+async function awPoll(){
+  if(!$('awLive').checked || BUSY) return;
+  const iv = parseInt($('awIv').value, 10) || 1000;
+  const now = Date.now();
+  if(now - AWLAST < iv) return;
+  AWLAST = now;
+  const mode = $('awMode').value;
+  const s = await api('/api/aw?op='+(mode === 'y2' ? 'poll' : 'etwpoll'), 8000);
+  if(!s.ok){
+    if(s.error && s.error.indexOf('kurulu') < 0) $('awInfo').textContent = 'HATA: '+s.error;
+    return;
+  }
+  for(const r of (s.rows || []))
+    AWROWS.push({t: awTime(), m: mode === 'y2' ? 'Y2' : 'Y3', tid: r.tid, pid: r.pid, cpu: r.cpu,
+                 ssn: r.ssn, api: r.api, nts: r.nts, extra: r.extra, proc: r.proc, kind: r.kind});
+  if(AWROWS.length > 400) AWROWS = AWROWS.slice(-400);
+  let info = 'okunan '+s.seen;
+  if(s.lost !== undefined) info += ' · kayıp '+s.lost;
+  if(s.exit !== undefined) info += ' · exit(gizli) '+s.exit;
+  $('awInfo').textContent = info;
+  $('awBody').innerHTML = AWROWS.length ? AWROWS.slice().reverse().map(r =>
+    '<tr><td style="color:var(--dim)">'+r.t+'</td>'+
+    '<td style="color:'+(r.m === 'Y3' ? 'var(--acc)' : 'var(--ok)')+'">'+r.m+(r.kind === 2 ? ' ⚠DIREKT' : '')+'</td>'+
+    '<td>'+(r.tid || '—')+'</td><td>'+(r.m === 'Y3' ? (r.cpu !== undefined ? r.cpu : '—') : '—')+'</td>'+
+    '<td>'+awEsc(r.proc || '')+'</td>'+
+    '<td>'+awEsc(r.api || '')+(r.ssn !== undefined && r.ssn !== 0xFFFFFFFF ? ' <span style="color:var(--dim)">(0x'+r.ssn.toString(16)+')</span>' : '')+'</td>'+
+    '<td>'+(r.nts ? '<span style="color:var(--err)">'+r.nts+'</span>' : '<span style="color:var(--ok)">OK</span>')+'</td>'+
+    '<td style="color:var(--dim)">'+awEsc(r.extra || '')+'</td></tr>').join('')
+    : '<tr><td colspan="8" style="color:var(--dim)">— olay bekleniyor — ('+($('awMode').value === 'y2' ? 'Yol 2: hedef süreç syscall yapıyor mu? LOG\'da OP BITTI göründü mü?' : 'Yol 3: oturum açık mı? hedef konukta işlem var mı?')+' TID→PID için x4 Taze Tara)</td></tr>';
+}
+setInterval(awPoll, 300);
+awStatus();
+
+/* ---------- MISC ---------- */
+async function guardDo(op, mode){
+  let q = '/api/guard?op='+op;
+  if(op==='install') q += '&mode='+mode;
+  if(op==='prefix') q += '&p='+encodeURIComponent($('gPfx').value||'chea');
+  const s = await api(q);
+  $('guardInfo').innerHTML = s.ok ?
+    Object.entries(s).filter(([k])=>k!=='ok').map(([k,v])=>`<b>${k}</b><span>${v}</span>`).join('') :
+    ('<b>HATA</b><span>'+(s.error||'?')+'</span>');
+  if(s.note) $('guardInfo').innerHTML += '<b>not</b><span>'+s.note+'</span>';
+  if(op==='install') $('guardInfo').innerHTML += '<b>PG</b><span>SSDT yaması saatler içinde 0x109 BSOD tetikleyebilir (bilinen)</span>';
+  obPull();
+}
+async function moveDo(dir){
+  if(!SELNAME){ alert('önce x2\'den Test_64.exe\'yi seç'); return; }
+  if(!confirm(SELNAME+' içinde MovePlayer('+dir+') çağrılsın mı? (askı-hijack-devam zinciri; LOG\'u izle)')) return;
+  const cav = ($('gCav').value||'').trim().replace(/^0x/i,'');
+  const s = await api('/api/op?kind=move&pid='+SEL+'&dir='+dir+(cav?'&addr=0x'+cav:''));
+  alert(s.ok ? 'op başladı (~15 sn: askı 7sn + dosya modu 5sn + motor <1sn + devam 6sn) — LOG\'u izle. Konsol oyunuysa: op bittikten sonra oyunun konsolunda bir tuşa bas (fgets parkı — tetik girdiyle uyanır, o yüzden anında değil)' : 'HATA: '+s.error);
+}
+async function msgDo(){
+  if(!SEL){ alert('süreç seç'); return; }
+  const cav = ($('gCav').value||'').trim().replace(/^0x/i,'');
+  const s = await api('/api/op?kind=msgbox&pid='+SEL+
+    '&text='+encodeURIComponent($('mbText').value)+'&caption='+encodeURIComponent($('mbCap').value)+(cav?'&addr=0x'+cav:''));
+  alert(s.ok ? 'gönderildi — LOG\'u izle' : 'HATA: '+s.error);
+}
+async function winDo(){
+  if(!SEL){ alert('önce x2\'den bir süreç seç (taşıyıcı zinciri hedef listesinden kurar)'); return; }
+  const s = await api('/api/op?kind=windows&pid='+SEL);
+  alert(s.ok ? 'pencere listesi op\'u başladı (EnumWindows hijack) — LOG\'u izle' : 'HATA: '+s.error);
+}
+async function kinfoDo(){
+  const s = await api('/api/kinfo');
+  alert(s.ok ? s.kinfo : 'HATA: '+(s.error||'?'));
+}
+async function opReset(){
+  // v1.7: asılı kalan bir op g_busy'yi sonsuza dek kilitli tutuyordu
+  // (01.12 dersi: [9] konsol onayı getchar'da asılı) — elle kilit açma
+  // v2.6 (02.12 saha dersi): canlı op'a basılırsa İKİNCİ op paralel koşar →
+  // motor yarışı → .vmem bozulması → vmware-vmx 0xc0000005 çöküşü. Sunucu artık
+  // 4 dk'dan genç canlı op'ta kurtarmayı REDDERİYOR; bu düğme yalnız gerçek asılma için.
+  if(!confirm('Asılı kalan op\'un kilidi açılsın mı?\n\nDİKKAT (02.12 çöküş dersı): x6 op\'ları 2-4 dk sürer ve sırasında sessiz kalır — kurtarma düğmesine basıp yeni op başlatmak İKİ MOTORU yarıştırır ve VMware\'i çökertir (saha kanıtlı). Yalnız LOG\'da 4+ dakikadır hiç satır gelmiyorsa kullan.')) return;
+  const s = await api('/api/op?reset=1');
+  alert(s.ok ? 'Kilit açıldı — artık yeni op başlayabilir' : 'RED: '+(s.error||'?')+'\n\n'+(s.note||''));
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "1) Hata penceresi yok — hiçbir hata mesajı görünmüyor.\n2) Process List penceresi kapalı (süreç seçimi tamamlanmış, ana pencereye dönülmüş).\n3) Başlık çubuğunda: **00000B4C-msdtc.exe** bağlı süreç olarak görünüyor.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796037738,
+  "id": "20261130192215599bf440bd5c40ba",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "20261130192215599bf440bd5c40ba",
+  "usage": {
+    "completion_tokens": 80,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1168,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1248
+  }
+}

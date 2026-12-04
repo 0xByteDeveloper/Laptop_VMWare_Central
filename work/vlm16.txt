@@ -1,0 +1,30 @@
+🚀 Initializing Z-AI SDK...
+🚀 Sending vision chat request...
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "1) Hayır, hata penceresi yok.\n2) Evet, Process List kapandı.\n3) Başlıkta \"Cheat Engine 7.3\" yazıyor; süreç göstergesi üstte \"00000B4C-msdtc.exe\" olarak bağlı (msdtc.exe seçildi).",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1796037303,
+  "id": "202611301915001e42ab1e0eba45e6",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "202611301915001e42ab1e0eba45e6",
+  "usage": {
+    "completion_tokens": 70,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1169,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1239
+  }
+}
